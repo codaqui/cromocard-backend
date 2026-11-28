@@ -1,8 +1,10 @@
 import { listingPurchaseService } from '@/domains/marketplace/listings/listing-detail.module';
 import { addressesService } from '@/domains/users/addresses/addresses.module';
 import { env } from '@/config/env';
+import { logger } from '@/config/logger';
 import { prisma } from '@/lib/prisma';
 import { runInTransaction } from '@/lib/transaction';
+import { mailProvider } from '@/providers/mail/mail.factory';
 import { paymentProvider } from '@/providers/payment/payment-provider.instance';
 import { createShippingProvider } from '@/providers/shipping/shipping.factory';
 import type { DomainModule } from '@/shared/types/domain-module';
@@ -19,6 +21,9 @@ import { createOrdersRoutes } from './orders.routes';
 import { OrdersService, type PaymentReturn } from './orders.service';
 import { registerOrdersDocs } from './orders.swagger';
 import { ShippingQuoter } from './shipping-quoter';
+import { simulateLocalPayment } from './local-payment-simulator';
+import { PrismaOrderPaymentsRepository } from './order-payments.repository';
+import { OrderPaymentsService } from './order-payments.service';
 
 const buyersRepository = new PrismaBuyersRepository(prisma);
 const quoter = new ShippingQuoter(createShippingProvider());
@@ -41,6 +46,17 @@ export const checkoutModule: DomainModule = {
 const resultUrl = (orderId: string, outcome: PaymentReturn) =>
   `${env.FRONTEND_URL}/pedidos/${orderId}/pagamento?retorno=${outcome}`;
 
+export const orderPaymentsService = new OrderPaymentsService({
+  repository: new PrismaOrderPaymentsRepository(prisma),
+  listings: listingPurchaseService,
+  transaction: runInTransaction,
+  mail: mailProvider,
+  orderUrl: (orderId) => `${env.FRONTEND_URL}/pedidos/${orderId}`,
+  logger,
+});
+
+const simulatesPayment = env.PAYMENT_DRIVER === 'fake' && env.NODE_ENV === 'development';
+
 export const ordersService = new OrdersService({
   buyers,
   buyersRepository,
@@ -51,6 +67,7 @@ export const ordersService = new OrdersService({
   payments: paymentProvider,
   transaction: runInTransaction,
   resultUrl,
+  onSessionOpened: simulatesPayment ? simulateLocalPayment(orderPaymentsService) : undefined,
 });
 
 export const ordersModule: DomainModule = {

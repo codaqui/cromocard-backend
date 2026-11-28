@@ -1,4 +1,5 @@
 import { env } from '@/config/env';
+import { orderPaymentsService } from '@/domains/marketplace/orders/orders.module';
 import { prisma } from '@/lib/prisma';
 import { paymentProvider } from '@/providers/payment/payment-provider.instance';
 import type { DomainModule } from '@/shared/types/domain-module';
@@ -31,6 +32,7 @@ export const connectedAccountsModule: DomainModule = {
 const webhookService = new PaymentsWebhookService({
   provider: paymentProvider,
   connectedAccounts: connectedAccountsService,
+  orders: orderPaymentsService,
 });
 
 export const paymentsWebhookModule: DomainModule = {

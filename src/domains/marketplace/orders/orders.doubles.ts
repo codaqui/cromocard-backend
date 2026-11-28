@@ -138,9 +138,10 @@ export class MemoryOrdersStore implements OrdersRepository {
 
 export interface ServiceOptions extends Partial<Omit<MemoryState, 'payments'>> {
   gateway?: OrdersDeps['payments'];
+  onSessionOpened?: OrdersDeps['onSessionOpened'];
 }
 
-export function ordersServiceWith({ gateway, ...initial }: ServiceOptions = {}) {
+export function ordersServiceWith({ gateway, onSessionOpened, ...initial }: ServiceOptions = {}) {
   const store = new MemoryOrdersStore(initial);
   const provider = new FakePaymentProvider();
   const findById = () =>
@@ -161,6 +162,7 @@ export function ordersServiceWith({ gateway, ...initial }: ServiceOptions = {}) 
     transaction: store.transaction,
     resultUrl: (orderId, outcome) => `https://web/pedidos/${orderId}/pagamento?retorno=${outcome}`,
     now: () => new Date('2026-11-28T15:00:00Z'),
+    onSessionOpened,
   });
   return { service, store, provider };
 }

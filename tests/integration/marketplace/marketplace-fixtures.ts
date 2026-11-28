@@ -42,6 +42,10 @@ export class MarketplaceFixtures {
     return this.cardId;
   }
 
+  emailOf(key: string): string {
+    return `${this.marker}-${key}@cromocard.dev`;
+  }
+
   async createUser(
     key: string,
     role: UserRole = 'CUSTOMER',
@@ -50,7 +54,7 @@ export class MarketplaceFixtures {
     const user = await prisma.user.create({
       data: {
         name: `${this.marker} ${key}`,
-        email: `${this.marker}-${key}@cromocard.dev`,
+        email: this.emailOf(key),
         username: `${this.marker}_${key}`.slice(0, 30),
         role,
         ...data,

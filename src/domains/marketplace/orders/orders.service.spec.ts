@@ -113,6 +113,17 @@ describe('OrdersService.create', () => {
     expect(store.state).toMatchObject({ orders: [], payments: [], stock: 1, cpf: null });
   });
 
+  it('CA14: avisa a sessão aberta só depois de gravar o pedido', async () => {
+    const opened: string[] = [];
+    const { service } = ordersServiceWith({ onSessionOpened: (id) => opened.push(id) });
+    const failing = ordersServiceWith({ stock: 0, onSessionOpened: (id) => opened.push(id) });
+
+    await service.create('buyer', input);
+    await failing.service.create('buyer', input).catch(() => undefined);
+
+    expect(opened).toEqual(['cs_fake_1']);
+  });
+
   it('CA10: frete que não existe mais para o endereço responde NO_SHIPPING_AVAILABLE', async () => {
     const { service } = ordersServiceWith();
 

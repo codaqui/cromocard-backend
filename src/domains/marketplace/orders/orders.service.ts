@@ -1,6 +1,6 @@
 import type { ListingPurchaseService } from '@/domains/marketplace/listings/listing-purchase.service';
 import type { AddressesService } from '@/domains/users/addresses/addresses.service';
-import type { Transaction, TransactionRunner } from '@/lib/transaction';
+import { afterCommit, type Transaction, type TransactionRunner } from '@/lib/transaction';
 import type { PaymentProvider } from '@/providers/payment/payment.provider';
 import { isUniqueConstraintError } from '@/shared/errors/unique-constraint';
 
@@ -30,6 +30,7 @@ export interface OrdersDeps {
   transaction: TransactionRunner;
   resultUrl: (orderId: string, outcome: PaymentReturn) => string;
   now?: () => Date;
+  onSessionOpened?: (sessionId: string) => void;
 }
 
 export interface PlacedOrder {
@@ -63,6 +64,7 @@ export class OrdersService {
     const paymentId = await this.deps.repository.createPayment(tx, order.id, order.totalAmount);
     const session = await this.openSession(order, plan);
     await this.deps.repository.setGatewayReference(tx, paymentId, session.id);
+    afterCommit(tx, () => this.deps.onSessionOpened?.(session.id));
     return { order: toOrderResult(order), checkoutUrl: session.url };
   }
 
