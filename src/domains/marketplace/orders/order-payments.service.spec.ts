@@ -58,7 +58,7 @@ function setup(mail: MailProvider = new InMemoryMailProvider()) {
       error: (_d, message) => logs.push(message),
     },
   });
-  return { service, order, listing, logs };
+  return { service, order, listing, logs, repository };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -130,5 +130,36 @@ describe('OrderPaymentsService.expire', () => {
 
     expect(order.status).toBe('PAID');
     expect(listing.stock).toBe(0);
+  });
+
+  it('R12: evento sem cobrança grava o pagamento aprovado com chargeId nulo', async () => {
+    const { service, order } = setup();
+
+    await service.complete({ id: 'evt_2', sessionId: 'cs_1' });
+
+    expect(order).toMatchObject({ status: 'PAID', payment: 'APPROVED', chargeId: null });
+  });
+
+  it('R21: pedido sem os dados da venda não manda e-mail', async () => {
+    const mail = new InMemoryMailProvider();
+    const { service, order, repository } = setup(mail);
+    repository.findSaleNotice = () => Promise.resolve(null);
+
+    await service.complete(completed);
+    await settle();
+
+    expect(order.status).toBe('PAID');
+    expect(mail.sent).toEqual([]);
+  });
+});
+
+describe('OrderPaymentsService.expire — sessão desconhecida', () => {
+  it('R13: expired de uma sessão sem pedido só registra o aviso e não muda nada', async () => {
+    const { service, order, listing, logs } = setup();
+
+    await service.expire({ id: 'evt_3', sessionId: 'cs_outra' });
+
+    expect([order.status, listing.stock]).toEqual(['AWAITING_PAYMENT', 0]);
+    expect(logs).toEqual(['Evento de pagamento sem pedido']);
   });
 });

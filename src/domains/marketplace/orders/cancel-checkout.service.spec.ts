@@ -9,7 +9,7 @@ import { OrderNotFoundError } from './orders.errors';
 
 type Status = OrderResult['status'];
 
-function setup(status: Status, expireFails = false) {
+function setup(status: Status, expireFails = false, sessionId: string | null = 'cs_1') {
   const order: OrderResult = {
     id: 'order-1',
     code: 1,
@@ -28,7 +28,7 @@ function setup(status: Status, expireFails = false) {
           ? Promise.resolve({ ...order })
           : Promise.reject(new OrderNotFoundError()),
     },
-    sessions: { findSessionId: () => Promise.resolve('cs_1') },
+    sessions: { findSessionId: () => Promise.resolve(sessionId) },
     payments: {
       expireCheckoutSession: (sessionId) => {
         if (expireFails) return Promise.reject(new PaymentProviderError());
@@ -80,5 +80,14 @@ describe('CancelCheckoutService', () => {
       statusCode: 404,
       code: 'ORDER_NOT_FOUND',
     });
+  });
+
+  it('CA11: pedido sem sessão aberta na Stripe é cancelado sem chamar a Stripe', async () => {
+    const { service, expired } = setup('AWAITING_PAYMENT', false, null);
+
+    const order = await service.cancel('order-1', 'buyer');
+
+    expect(expired).toEqual([]);
+    expect(order).toMatchObject({ status: 'CANCELED' });
   });
 });
