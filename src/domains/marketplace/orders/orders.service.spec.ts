@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+
+import type { Prisma } from '@/generated/prisma/client';
+import { PaymentProviderError } from '@/providers/payment/payment.errors';
+
+import { ordersServiceWith } from './orders.doubles';
+
+const input = {
+  listingId: 'listing',
+  addressId: 'casa',
+  shippingServiceId: '2',
+  cpf: '529.982.247-25',
+};
+
+describe('OrdersService.create', () => {
+  it('CA2: grava o pedido aguardando pagamento com carta + frete, o pagamento com a sessão e reserva a carta', async () => {
+    const { service, store, provider } = ordersServiceWith();
+
+    const { order, checkoutUrl } = await service.create('buyer', input);
+
+    const [stored] = store.state.orders;
+    expect(order).toMatchObject({
+      code: 1,
+      status: 'AWAITING_PAYMENT',
+      cardName: 'Lionel Messi',
+      totalAmount: '1788.40',
+    });
+    expect(stored).toMatchObject({
+      shippingMethod: 'Correios SEDEX',
+      shippingService: '2',
+      sellerId: 'seller',
+      shippingAddressId: 'casa',
+    });
+    expect(String(stored?.shippingAmount as Prisma.Decimal)).toBe('38.4');
+    expect(store.state.payments[0]).toMatchObject({ gatewayReference: 'cs_fake_1' });
+    expect(store.state.stock).toBe(0);
+    expect(checkoutUrl).toBe(`https://web/pedidos/${order.id}/pagamento?retorno=sucesso`);
+    expect(provider.sessionById('cs_fake_1')).toMatchObject({
+      orderId: order.id,
+      cancelUrl: `https://web/pedidos/${order.id}/pagamento?retorno=cancelado`,
+      expiresAt: new Date('2026-11-28T15:30:00Z'),
+      lineItems: [
+        { name: 'Lionel Messi', amountInCents: 175000, quantity: 1 },
+        { name: 'Frete Correios SEDEX', amountInCents: 3840, quantity: 1 },
+      ],
+    });
+  });
+
+  it('CA5: sem CPF no cadastro e sem informar, recusa no campo cpf e nada é gravado', async () => {
+    const { service, store } = ordersServiceWith();
+
+    await expect(service.create('buyer', { ...input, cpf: undefined })).rejects.toMatchObject({
+      statusCode: 400,
+      details: [{ field: 'cpf', message: 'Informe o CPF.' }],
+    });
+    expect(store.state.orders).toHaveLength(0);
+  });
+
+  it('CA27: CPF com dígitos errados responde "CPF inválido." e nada é gravado', async () => {
+    const { service, store } = ordersServiceWith();
+
+    await expect(
+      service.create('buyer', { ...input, cpf: '529.982.247-26' }),
+    ).rejects.toMatchObject({
+      details: [{ field: 'cpf', message: 'CPF inválido.' }],
+    });
+    expect([store.state.orders.length, store.state.stock]).toEqual([0, 1]);
+  });
+
+  it('CA5: o CPF informado fica gravado só com os dígitos', async () => {
+    const { service, store } = ordersServiceWith();
+
+    await service.create('buyer', input);
+
+    expect(store.state.cpf).toBe('52998224725');
+  });
+
+  it('CA5: quem já tem CPF não precisa informar e o cadastro não muda', async () => {
+    const { service, store } = ordersServiceWith({ cpf: '94670928244' });
+
+    await service.create('buyer', { ...input, cpf: undefined });
+
+    expect(store.state.cpf).toBe('94670928244');
+  });
+
+  it('CA27: CPF de outra conta responde 409 CPF_IN_USE e desfaz tudo', async () => {
+    const { service, store } = ordersServiceWith({ takenCpfs: ['52998224725'] });
+
+    await expect(service.create('buyer', input)).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'CPF_IN_USE',
+    });
+    expect([store.state.orders.length, store.state.cpf]).toEqual([0, null]);
+  });
+
+  it('CA9: a carta que esgotou antes do pagamento responde LISTING_UNAVAILABLE e não grava pedido nem CPF', async () => {
+    const { service, store } = ordersServiceWith({ stock: 0 });
+
+    await expect(service.create('buyer', input)).rejects.toMatchObject({
+      code: 'LISTING_UNAVAILABLE',
+    });
+    expect([store.state.orders.length, store.state.cpf]).toEqual([0, null]);
+  });
+
+  it('CA2: se a Stripe falha, o pedido, o pagamento e a reserva são desfeitos', async () => {
+    const failing = { createCheckoutSession: () => Promise.reject(new PaymentProviderError()) };
+    const { service, store } = ordersServiceWith({ gateway: failing });
+
+    await expect(service.create('buyer', input)).rejects.toMatchObject({
+      statusCode: 502,
+      code: 'PAYMENT_PROVIDER_ERROR',
+    });
+    expect(store.state).toMatchObject({ orders: [], payments: [], stock: 1, cpf: null });
+  });
+
+  it('CA10: frete que não existe mais para o endereço responde NO_SHIPPING_AVAILABLE', async () => {
+    const { service } = ordersServiceWith();
+
+    await expect(
+      service.create('buyer', { ...input, shippingServiceId: '99' }),
+    ).rejects.toMatchObject({
+      code: 'NO_SHIPPING_AVAILABLE',
+    });
+  });
+});
