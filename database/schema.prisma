@@ -813,6 +813,7 @@ model ListingPhoto {
 
 model Order {
   id                 String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  code               Int         @unique @default(autoincrement())
   listingId          String      @map("listing_id") @db.Uuid
   buyerId            String      @map("buyer_id") @db.Uuid
   sellerId           String      @map("seller_id") @db.Uuid
