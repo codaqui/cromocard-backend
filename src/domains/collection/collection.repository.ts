@@ -1,5 +1,5 @@
 import type { Prisma, PrismaClient } from '@/generated/prisma/client';
-import type { CollectionCardStatus } from '@/generated/prisma/enums';
+import { CardStatus, type CollectionCardStatus } from '@/generated/prisma/enums';
 import { NotFoundError } from '@/shared/errors/http-errors';
 import { isUniqueConstraintError } from '@/shared/errors/unique-constraint';
 import { notDeleted } from '@/shared/utils/soft-delete';
@@ -61,6 +61,7 @@ export function activeAlbumsOf(collectionId: string) {
 export function activeCardsOf(collectionId: string) {
   return {
     ...notDeleted,
+    status: CardStatus.ACTIVE,
     album: { ...notDeleted, userAlbums: { some: { collectionId, ...notDeleted } } },
   } satisfies Prisma.CardWhereInput;
 }
@@ -111,7 +112,7 @@ export class PrismaCollectionRepository implements CollectionRepository {
                AS "extraCopies",
              max(cc.updated_at) AS "lastMarkedAt"
         FROM collection_cards cc
-        JOIN cards c ON c.id = cc.card_id AND c.deleted_at IS NULL
+        JOIN cards c ON c.id = cc.card_id AND c.deleted_at IS NULL AND c.status = 'ACTIVE'
         JOIN albums a ON a.id = c.album_id AND a.deleted_at IS NULL
         JOIN user_albums ua ON ua.album_id = a.id
                            AND ua.collection_id = cc.collection_id

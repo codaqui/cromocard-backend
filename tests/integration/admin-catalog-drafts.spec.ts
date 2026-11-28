@@ -202,6 +202,46 @@ describe('rascunho de carta (CCD106)', () => {
     expect((res.body as { data: unknown[] }).data).toEqual([]);
   });
 
+  it('CA1, R3: o rascunho fica fora da busca de cartas, do perfil, do total do álbum e da contagem da franquia', async () => {
+    const album = await prisma.album.create({
+      data: { title: `${MARKER} Fossil`, categoryId: publishable.categoryId },
+    });
+    const draft = await createDraft({ name: `${MARKER} Invisível`, albumId: album.id });
+    const customer = {
+      Authorization: `Bearer ${signAccessToken({ id: crypto.randomUUID(), role: 'CUSTOMER' })}`,
+    };
+
+    const search = await request(app)
+      .get(`/api/v1/cards?q=${encodeURIComponent(`${MARKER} Invisível`)}`)
+      .set(customer);
+    const profile = await request(app).get(`/api/v1/cards/${draft.id}`);
+    const categories = await asAdmin().get(`/categories?q=${encodeURIComponent(MARKER)}`);
+    const counted = (categories.body as { data: { id: string; cardsCount: number }[] }).data;
+
+    expect((search.body as { meta: { total: number } }).meta.total).toBe(0);
+    expect(profile.status).toBe(404);
+    expect((await prisma.album.findUniqueOrThrow({ where: { id: album.id } })).totalCards).toBe(0);
+    expect(counted.find(({ id }) => id === publishable.categoryId)?.cardsCount ?? 0).toBe(
+      await prisma.card.count({
+        where: { categoryId: publishable.categoryId, status: 'ACTIVE', deletedAt: null },
+      }),
+    );
+  });
+
+  it('R3: depois de publicado, o rascunho entra no total do álbum', async () => {
+    const album = await prisma.album.create({ data: { title: `${MARKER} Rocket` } });
+    const draft = await createDraft({
+      ...publishable,
+      albumId: album.id,
+      number: '001',
+      frontImageUrl: FRONT_IMAGE_URL,
+    });
+
+    await asAdmin().post(`/cards/${draft.id}/publish`);
+
+    expect((await prisma.album.findUniqueOrThrow({ where: { id: album.id } })).totalCards).toBe(1);
+  });
+
   it('CA8: CUSTOMER em publicar e em duplicatas responde 403; visitante, 401', async () => {
     const customer = {
       Authorization: `Bearer ${signAccessToken({ id: crypto.randomUUID(), role: 'CUSTOMER' })}`,

@@ -30,11 +30,13 @@ const countCards = Prisma.sql`
     SELECT tree.root_id, card.id
     FROM tree
     JOIN cards card ON card.category_id = tree.node_id AND card.deleted_at IS NULL
+                   AND card.status = 'ACTIVE'
     UNION
     SELECT tree.root_id, card.id
     FROM tree
     JOIN albums album ON album.category_id = tree.node_id AND album.deleted_at IS NULL
     JOIN cards card ON card.album_id = album.id AND card.deleted_at IS NULL
+                   AND card.status = 'ACTIVE'
   ) found
   GROUP BY found.root_id`;
 

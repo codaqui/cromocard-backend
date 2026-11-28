@@ -104,7 +104,10 @@ function collectionCardsJoins(collectionId: string): Prisma.Sql {
 }
 
 function whereOf(filter: CollectionCardsFilter): Prisma.Sql {
-  const conditions = [Prisma.sql`c.deleted_at IS NULL`, ...filterConditions(filter)];
+  const conditions = [
+    Prisma.sql`c.deleted_at IS NULL AND c.status = 'ACTIVE'`,
+    ...filterConditions(filter),
+  ];
   return Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`;
 }
 
