@@ -13,7 +13,10 @@ const uploadsPaths: RouteConfig[] = [
     request: { body: { content: { 'multipart/form-data': { schema: uploadImageFormSchema } } } },
     responses: {
       201: { description: 'Imagem guardada; devolve `{ data: { url, key } }`' },
-      400: { description: 'Tipo de arquivo, pasta ou arquivo ausente' },
+      400: {
+        description:
+          'Tipo de arquivo, pasta ou arquivo ausente; IMAGE_TOO_SMALL: imagem de carta abaixo de 1200×1600 px (CCD106)',
+      },
       401: { description: 'Autenticação necessária' },
       403: { description: 'Apenas administradores; o vendedor só envia para a pasta listings' },
       413: { description: `Arquivo acima de ${MAX_UPLOAD_SIZE_IN_MEGABYTES} MB` },

@@ -6,10 +6,20 @@ import type {
   StoredFile,
 } from '@/providers/storage/storage.provider';
 
-import { InvalidImageTypeError, UploadFolderForbiddenError } from './uploads.errors';
+import {
+  ImageTooSmallError,
+  InvalidImageTypeError,
+  UploadFolderForbiddenError,
+} from './uploads.errors';
 import { UploadsService } from './uploads.service';
 
-const pngImage = () => Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+const pngImage = (width = 1200, height = 1600) => {
+  const content = Buffer.alloc(24);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(content);
+  content.writeUInt32BE(width, 16);
+  content.writeUInt32BE(height, 20);
+  return content;
+};
 const jpegImage = () => Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00]);
 const webpImage = () =>
   Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPVP8 ')]);
@@ -98,6 +108,29 @@ describe('UploadsService', () => {
 
     await expect(service.uploadImage(upload)).rejects.toThrow(UploadFolderForbiddenError);
     expect(storage.files).toHaveLength(0);
+  });
+
+  it('CCD106 CA7: recusa imagem de carta de 800×1000 px sem guardar o arquivo', async () => {
+    const upload = {
+      folder: 'cards' as const,
+      content: pngImage(800, 1000),
+      uploaderId: 'admin-1',
+      uploaderRole: 'ADMIN' as const,
+    };
+
+    await expect(service.uploadImage(upload)).rejects.toThrow(ImageTooSmallError);
+    expect(storage.files).toHaveLength(0);
+  });
+
+  it('CCD106 L9: recusa imagem de carta cujo tamanho não dá para ler', async () => {
+    await expect(
+      service.uploadImage({
+        folder: 'cards',
+        content: jpegImage(),
+        uploaderId: 'admin-1',
+        uploaderRole: 'ADMIN',
+      }),
+    ).rejects.toThrow(ImageTooSmallError);
   });
 
   it('recusa um arquivo que não é PNG, JPG nem WEBP', async () => {
