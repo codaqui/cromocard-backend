@@ -20,3 +20,13 @@ export function simulateLocalPayment(
     }, delayMs);
   };
 }
+
+export interface PaymentRuntime {
+  PAYMENT_DRIVER: string;
+  NODE_ENV: string;
+}
+
+export function localPaymentFor(runtime: PaymentRuntime, completer: PaymentCompleter) {
+  const simulates = runtime.PAYMENT_DRIVER === 'fake' && runtime.NODE_ENV === 'development';
+  return simulates ? simulateLocalPayment(completer) : undefined;
+}

@@ -22,7 +22,7 @@ import { createOrdersRoutes } from './orders.routes';
 import { OrdersService, type PaymentReturn } from './orders.service';
 import { registerOrdersDocs } from './orders.swagger';
 import { ShippingQuoter } from './shipping-quoter';
-import { simulateLocalPayment } from './local-payment-simulator';
+import { localPaymentFor } from './local-payment-simulator';
 import { PrismaOrderPaymentsRepository } from './order-payments.repository';
 import { OrderPaymentsService } from './order-payments.service';
 
@@ -58,8 +58,6 @@ export const orderPaymentsService = new OrderPaymentsService({
   logger,
 });
 
-const simulatesPayment = env.PAYMENT_DRIVER === 'fake' && env.NODE_ENV === 'development';
-
 export const ordersService = new OrdersService({
   buyers,
   buyersRepository,
@@ -70,7 +68,7 @@ export const ordersService = new OrdersService({
   payments: paymentProvider,
   transaction: runInTransaction,
   resultUrl,
-  onSessionOpened: simulatesPayment ? simulateLocalPayment(orderPaymentsService) : undefined,
+  onSessionOpened: localPaymentFor(env, orderPaymentsService),
 });
 
 const cancelCheckoutService = new CancelCheckoutService({

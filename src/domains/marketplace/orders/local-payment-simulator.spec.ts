@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CompletedPayment } from './order-payments.service';
-import { simulateLocalPayment } from './local-payment-simulator';
+import { localPaymentFor, simulateLocalPayment } from './local-payment-simulator';
 
 describe('simulateLocalPayment', () => {
   beforeEach(() => {
@@ -29,4 +29,19 @@ describe('simulateLocalPayment', () => {
       { id: 'evt_local_cs_fake_1', sessionId: 'cs_fake_1', chargeId: 'ch_local_cs_fake_1' },
     ]);
   });
+});
+
+describe('localPaymentFor', () => {
+  const completer = { complete: () => Promise.resolve() };
+
+  it.each([
+    { PAYMENT_DRIVER: 'fake', NODE_ENV: 'development', simulates: true },
+    { PAYMENT_DRIVER: 'fake', NODE_ENV: 'test', simulates: false },
+    { PAYMENT_DRIVER: 'stripe', NODE_ENV: 'development', simulates: false },
+  ])(
+    'CA14: com $PAYMENT_DRIVER em $NODE_ENV, simula o pagamento: $simulates',
+    ({ simulates, ...runtime }) => {
+      expect(typeof localPaymentFor(runtime, completer) === 'function').toBe(simulates);
+    },
+  );
 });

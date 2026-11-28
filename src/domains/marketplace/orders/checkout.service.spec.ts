@@ -99,6 +99,18 @@ describe('CheckoutService.getCheckout', () => {
     expect(checkout.defaultAddressId).toBe('casa');
   });
 
+  it('CA26: vendedor sem endereço principal ainda abre o checkout, sem a cidade', async () => {
+    const listing = { ...messi, seller: { ...messi.seller, addresses: [] } };
+
+    const checkout = await checkoutWith({ listing }).getCheckout('listing', 'buyer');
+
+    expect(checkout.listing.seller).toEqual({
+      id: 'seller',
+      username: 'tiago_trocas',
+      location: null,
+    });
+  });
+
   it('CA5: pede o CPF só quando o cadastro não tem', async () => {
     const withoutCpf = await checkoutWith().getCheckout('listing', 'buyer');
     const withCpf = await checkoutWith({ cpf: '94670928244' }).getCheckout('listing', 'buyer');
