@@ -116,3 +116,39 @@ describe('POST /api/v1/payments/webhook — pedidos', () => {
     expect(order.listing.availableQuantity).toBe(0);
   });
 });
+
+describe('GET /api/v1/orders/:id e POST /api/v1/orders/:id/cancel-checkout', () => {
+  const asBuyer = (req: request.Test) => req.set('Authorization', `Bearer ${buyer.token}`);
+
+  it('CA3: o comprador lê o pedido; o vendedor recebe 404', async () => {
+    const mine = await asBuyer(request(app).get(`/api/v1/orders/${current.orderId}`));
+    const theirs = await request(app)
+      .get(`/api/v1/orders/${current.orderId}`)
+      .set('Authorization', `Bearer ${seller.token}`);
+
+    expect(mine.status).toBe(200);
+    expect((mine.body as { data: { status: string; cardName: string } }).data).toMatchObject({
+      status: 'AWAITING_PAYMENT',
+    });
+    expect(theirs.status).toBe(404);
+  });
+
+  it('CA11: a volta pelo cancel_url expira a sessão e cancela na hora, devolvendo a unidade', async () => {
+    const res = await asBuyer(
+      request(app).post(`/api/v1/orders/${current.orderId}/cancel-checkout`),
+    );
+
+    const order = await stored();
+    expect((res.body as { data: { status: string } }).data.status).toBe('CANCELED');
+    expect(fake.sessionById(current.sessionId)?.status).toBe('expired');
+    expect([order.payment?.status, order.listing.availableQuantity]).toEqual(['REJECTED', 1]);
+  });
+
+  it('CA4: o expired que chega depois do cancelamento não devolve a unidade de novo', async () => {
+    await asBuyer(request(app).post(`/api/v1/orders/${current.orderId}/cancel-checkout`));
+
+    await send(fake.webhookFor(current.sessionId, 'expired'));
+
+    expect((await stored()).listing.availableQuantity).toBe(1);
+  });
+});

@@ -20,6 +20,7 @@ export interface SaleNotice {
 
 export interface OrderPaymentsRepository {
   findOrderIdBySession(sessionId: string): Promise<string | null>;
+  findSessionId(orderId: string): Promise<string | null>;
   markPaid(tx: Transaction, change: PaidChange): Promise<boolean>;
   cancelUnpaid(tx: Transaction, orderId: string): Promise<string | null>;
   findSaleNotice(orderId: string): Promise<SaleNotice | null>;
@@ -36,6 +37,14 @@ export class PrismaOrderPaymentsRepository implements OrderPaymentsRepository {
       select: { orderId: true },
     });
     return payment?.orderId ?? null;
+  }
+
+  async findSessionId(orderId: string): Promise<string | null> {
+    const payment = await this.prisma.payment.findUnique({
+      where: { orderId },
+      select: { gatewayReference: true },
+    });
+    return payment?.gatewayReference ?? null;
   }
 
   async markPaid(tx: Transaction, { orderId, chargeId, paidAt }: PaidChange): Promise<boolean> {

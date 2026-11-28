@@ -134,3 +134,25 @@ describe('OrdersService.create', () => {
     });
   });
 });
+
+describe('OrdersService.findForBuyer', () => {
+  it('CA3: o comprador lê o número, a carta e o total do pedido', async () => {
+    const { service } = ordersServiceWith();
+    const { order } = await service.create('buyer', input);
+
+    await expect(service.findForBuyer(order.id, 'buyer')).resolves.toMatchObject({
+      code: 1,
+      cardName: 'Lionel Messi',
+      totalAmount: '1788.40',
+    });
+  });
+
+  it('R14: outra pessoa recebe ORDER_NOT_FOUND', async () => {
+    const { service } = ordersServiceWith();
+    const { order } = await service.create('buyer', input);
+
+    await expect(service.findForBuyer(order.id, 'vendedor')).rejects.toMatchObject({
+      code: 'ORDER_NOT_FOUND',
+    });
+  });
+});

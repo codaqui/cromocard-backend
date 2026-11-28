@@ -2,7 +2,7 @@ import type { OpenAPIRegistry, RouteConfig } from '@asteasolutions/zod-to-openap
 
 import { z } from '@/lib/zod';
 
-import { createOrderSchema } from './orders.validator';
+import { createOrderSchema, orderIdParamSchema } from './orders.validator';
 
 const tags = ['Marketplace - Pedidos'];
 const security = [{ bearerAuth: [] }];
@@ -41,6 +41,35 @@ export const ordersPaths: RouteConfig[] = [
           'LISTING_UNAVAILABLE, OWN_LISTING, NO_SHIPPING_AVAILABLE ou SELLER_WITHOUT_ADDRESS',
       },
       502: { description: 'SHIPPING_PROVIDER_ERROR ou PAYMENT_PROVIDER_ERROR' },
+    },
+  },
+  {
+    method: 'get',
+    path: '/orders/{id}',
+    tags,
+    security,
+    summary: 'Resultado do pedido para o comprador: número, carta, total e situação (CCD072)',
+    request: { params: orderIdParamSchema },
+    responses: {
+      200: { description: 'Pedido', ...json(z.object({ data: orderResultSchema })) },
+      401: { description: 'UNAUTHORIZED' },
+      404: { description: 'ORDER_NOT_FOUND: inexistente ou de outra pessoa' },
+    },
+  },
+  {
+    method: 'post',
+    path: '/orders/{id}/cancel-checkout',
+    tags,
+    security,
+    summary: 'Volta da Stripe sem pagar: expira a sessão e cancela o pedido na hora (CCD072, L4)',
+    request: { params: orderIdParamSchema },
+    responses: {
+      200: {
+        description: 'Pedido como ficou; o já pago ou cancelado volta sem mudança',
+        ...json(z.object({ data: orderResultSchema })),
+      },
+      401: { description: 'UNAUTHORIZED' },
+      404: { description: 'ORDER_NOT_FOUND' },
     },
   },
 ];

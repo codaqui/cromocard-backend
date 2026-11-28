@@ -10,6 +10,7 @@ import { createShippingProvider } from '@/providers/shipping/shipping.factory';
 import type { DomainModule } from '@/shared/types/domain-module';
 
 import { BuyerGuard } from './buyer-guard';
+import { CancelCheckoutService } from './cancel-checkout.service';
 import { PrismaBuyersRepository } from './buyers.repository';
 import { CheckoutController } from './checkout.controller';
 import { createCheckoutRoutes } from './checkout.routes';
@@ -46,8 +47,10 @@ export const checkoutModule: DomainModule = {
 const resultUrl = (orderId: string, outcome: PaymentReturn) =>
   `${env.FRONTEND_URL}/pedidos/${orderId}/pagamento?retorno=${outcome}`;
 
+const orderPaymentsRepository = new PrismaOrderPaymentsRepository(prisma);
+
 export const orderPaymentsService = new OrderPaymentsService({
-  repository: new PrismaOrderPaymentsRepository(prisma),
+  repository: orderPaymentsRepository,
   listings: listingPurchaseService,
   transaction: runInTransaction,
   mail: mailProvider,
@@ -70,8 +73,17 @@ export const ordersService = new OrdersService({
   onSessionOpened: simulatesPayment ? simulateLocalPayment(orderPaymentsService) : undefined,
 });
 
+const cancelCheckoutService = new CancelCheckoutService({
+  orders: ordersService,
+  sessions: orderPaymentsRepository,
+  payments: paymentProvider,
+  cancelUnpaid: orderPaymentsService.cancelUnpaid,
+  transaction: runInTransaction,
+  logger,
+});
+
 export const ordersModule: DomainModule = {
   basePath: '/orders',
-  router: createOrdersRoutes(new OrdersController(ordersService)),
+  router: createOrdersRoutes(new OrdersController(ordersService, cancelCheckoutService)),
   registerDocs: registerOrdersDocs,
 };

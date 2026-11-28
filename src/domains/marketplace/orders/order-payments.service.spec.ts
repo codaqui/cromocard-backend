@@ -19,6 +19,7 @@ function setup(mail: MailProvider = new InMemoryMailProvider()) {
   const listing = { stock: 0 };
   const logs: string[] = [];
   const repository: OrderPaymentsRepository = {
+    findSessionId: () => Promise.resolve('cs_1'),
     findOrderIdBySession: (sessionId) => Promise.resolve(sessionId === 'cs_1' ? order.id : null),
     markPaid: (_tx, { chargeId }: PaidChange) => {
       if (order.status !== 'AWAITING_PAYMENT') return Promise.resolve(false);
