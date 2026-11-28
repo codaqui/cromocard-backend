@@ -8,3 +8,7 @@ export interface CatalogAuditLog {
 export interface CardUsage {
   cardIdsInCollections(cardIds: string[]): Promise<string[]>;
 }
+
+export interface DefaultBacksReader {
+  read(): Promise<Record<string, string>>;
+}

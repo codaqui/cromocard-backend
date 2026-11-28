@@ -145,3 +145,9 @@ export class DefaultCategoryNotRootError extends BusinessRuleError {
     );
   }
 }
+
+export class CardAlreadyPublishedError extends ConflictError {
+  constructor() {
+    super('A carta já está publicada no catálogo', 'ALREADY_PUBLISHED');
+  }
+}

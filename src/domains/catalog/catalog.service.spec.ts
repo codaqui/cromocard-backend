@@ -10,6 +10,7 @@ import type {
   AlbumCardNumber,
   Card,
   CardCodeOwner,
+  CardDuplicate,
   CardIdentity,
   CardNumberOwner,
   CardsPage,
@@ -18,6 +19,7 @@ import type {
 import {
   AlbumHasCardsError,
   AlbumNotFoundError,
+  CardAlreadyPublishedError,
   CardCategoryMismatchError,
   CardCodeTakenError,
   CardInUseError,
@@ -32,9 +34,11 @@ import {
   SlugTakenError,
 } from './catalog.errors';
 import type { CatalogSummary, CatalogSummaryRepository } from './catalog-summary.repository';
-import type { CardUsage } from './catalog.ports';
+import type { CardUsage, DefaultBacksReader } from './catalog.ports';
+import { ValidationError } from '@/shared/errors/http-errors';
 import { CatalogService } from './catalog.service';
 import type {
+  CardDuplicatesQuery,
   CreateAlbumInput,
   CreateCardInput,
   CreateCategoryInput,
@@ -85,12 +89,14 @@ function buildCard(input: CreateCardInput): Stored<Card> {
     code: input.code ?? null,
     variants: input.variants ?? null,
     description: input.description ?? null,
-    frontImageUrl: input.frontImageUrl,
+    releaseYear: input.releaseYear ?? null,
+    status: input.status,
+    frontImageUrl: input.frontImageUrl ?? null,
     backImageUrl: input.backImageUrl ?? null,
     albumId: input.albumId ?? null,
-    categoryId: input.categoryId,
-    rarityId: input.rarityId,
-    languageId: input.languageId,
+    categoryId: input.categoryId ?? null,
+    rarityId: input.rarityId ?? null,
+    languageId: input.languageId ?? null,
     album: null,
     category: null,
     rarity: null,
@@ -188,6 +194,21 @@ class InMemoryCardsRepository implements CardsRepository {
 
   update(id: string, input: UpdateCardInput): Promise<Card> {
     return Promise.resolve(Object.assign(findStored(this.cards, id), input));
+  }
+
+  publish(id: string, backImageUrl: string | null): Promise<Card> {
+    return Promise.resolve(
+      Object.assign(findStored(this.cards, id), { status: 'ACTIVE' as const, backImageUrl }),
+    );
+  }
+
+  findDuplicates({ name, albumId }: CardDuplicatesQuery): Promise<CardDuplicate[]> {
+    const same = this.cards.filter(
+      (card) => !card.deletedAt && card.name === name && card.albumId === (albumId ?? null),
+    );
+    return Promise.resolve(
+      same.map(({ id, number, code, status }) => ({ id, name, number, code, status })),
+    );
   }
 
   softDelete(id: string): Promise<void> {
@@ -343,8 +364,11 @@ describe('CatalogService', () => {
   let cardCounts: InMemoryCardCounts;
   let service: CatalogService;
   let franchise: Stored<Category>;
+  let backs: Record<string, string>;
+  const defaultBacks: DefaultBacksReader = { read: () => Promise.resolve(backs) };
 
   beforeEach(() => {
+    backs = {};
     albums = new InMemoryAlbumsRepository();
     cards = new InMemoryCardsRepository();
     categories = new InMemoryCategoriesRepository();
@@ -361,6 +385,7 @@ describe('CatalogService', () => {
       auditLog,
       summary: new FixedCatalogSummary(SUMMARY),
       cardUsage,
+      defaultBacks,
     });
     franchise = buildCategory({ name: 'Pokémon' });
   });
@@ -373,6 +398,7 @@ describe('CatalogService', () => {
     return franchise.id;
   };
   const publishableCard = (): CreateCardInput => ({
+    status: 'ACTIVE',
     name: 'Pikachu',
     frontImageUrl: FRONT_IMAGE_URL,
     categoryId: franchiseId(),
@@ -700,6 +726,150 @@ describe('CatalogService', () => {
 
       await expect(service.findCard(card.id)).rejects.toThrow(CardNotFoundError);
       expect(auditLog.actions()).toContain('CARD_DELETED');
+    });
+  });
+
+  describe('rascunho de carta (CCD106)', () => {
+    const DEFAULT_BACK = 'http://localhost:3000/uploads/cards/verso-pokemon.png';
+    const newDraft = (input: Partial<CreateCardInput> = {}) =>
+      service.createCard(ADMIN_ID, { status: 'DRAFT', name: 'Charizard', ...input });
+    const completeDraft = (input: Partial<CreateCardInput> = {}) =>
+      newDraft({ ...publishableCard(), name: 'Charizard', status: 'DRAFT', ...input });
+    const errorOf = (promise: Promise<unknown>) => promise.catch((error: unknown) => error);
+
+    it('CA1: grava o rascunho só com o nome, como DRAFT', async () => {
+      const draft = await newDraft();
+
+      expect(draft).toMatchObject({ name: 'Charizard', status: 'DRAFT', categoryId: null });
+      expect(auditLog.entries.map(({ action }) => action)).toEqual(['CARD_CREATED']);
+    });
+
+    it('R2: edita o rascunho sem exigir os obrigatórios', async () => {
+      const draft = await newDraft();
+
+      const updated = await service.updateCard(ADMIN_ID, draft.id, { releaseYear: 1999 });
+
+      expect(updated).toMatchObject({ status: 'DRAFT', releaseYear: 1999 });
+    });
+
+    it('CA3: publica o rascunho completo e registra CARD_PUBLISHED', async () => {
+      const draft = await completeDraft();
+
+      const published = await service.publishCard(ADMIN_ID, draft.id);
+
+      expect(published.status).toBe('ACTIVE');
+      expect(auditLog.entries.at(-1)).toEqual({
+        adminId: ADMIN_ID,
+        action: 'CARD_PUBLISHED',
+        entityType: 'card',
+        entityId: draft.id,
+      });
+    });
+
+    it('CA4: publicar sem raridade responde 400 no campo e mantém o DRAFT', async () => {
+      const draft = await completeDraft({ rarityId: null });
+
+      const error = await errorOf(service.publishCard(ADMIN_ID, draft.id));
+
+      expect(error).toBeInstanceOf(ValidationError);
+      expect((error as ValidationError).details).toEqual([
+        { field: 'rarityId', message: 'Selecione a raridade.' },
+      ]);
+      expect((await service.findCard(draft.id)).status).toBe('DRAFT');
+    });
+
+    it('R5: cadastrar direto como ACTIVE exige todos os obrigatórios', async () => {
+      const error = await errorOf(
+        service.createCard(ADMIN_ID, { status: 'ACTIVE', name: 'Charizard' }),
+      );
+
+      expect((error as ValidationError).details?.map(({ field }) => field)).toEqual([
+        'categoryId',
+        'rarityId',
+        'languageId',
+        'frontImageUrl',
+      ]);
+      expect(cards.cards).toHaveLength(0);
+    });
+
+    it('R5: carta publicada não pode perder um obrigatório na edição', async () => {
+      const card = await newCard();
+
+      await expect(service.updateCard(ADMIN_ID, card.id, { languageId: null })).rejects.toThrow(
+        ValidationError,
+      );
+    });
+
+    it('L10: publicar carta já ACTIVE responde ALREADY_PUBLISHED', async () => {
+      const card = await newCard();
+
+      await expect(service.publishCard(ADMIN_ID, card.id)).rejects.toThrow(
+        CardAlreadyPublishedError,
+      );
+    });
+
+    it('CA5: publica sem verso usando o verso padrão da franquia', async () => {
+      backs = { [franchiseId()]: DEFAULT_BACK };
+      const draft = await completeDraft();
+
+      const published = await service.publishCard(ADMIN_ID, draft.id);
+
+      expect(published.backImageUrl).toBe(DEFAULT_BACK);
+    });
+
+    it('CA5: cadastrar direto sem verso também usa o verso padrão', async () => {
+      backs = { [franchiseId()]: DEFAULT_BACK };
+
+      const card = await newCard();
+
+      expect(card.backImageUrl).toBe(DEFAULT_BACK);
+    });
+
+    it('R9: o verso enviado prevalece sobre o padrão', async () => {
+      backs = { [franchiseId()]: DEFAULT_BACK };
+      const ownBack = 'http://localhost:3000/uploads/cards/verso-proprio.png';
+
+      const card = await newCard({ backImageUrl: ownBack });
+
+      expect(card.backImageUrl).toBe(ownBack);
+    });
+
+    it('CA11: subcategoria sem verso usa o verso da categoria raiz', async () => {
+      backs = { [franchiseId()]: DEFAULT_BACK };
+      const subcategory = await service.createCategory(ADMIN_ID, {
+        name: 'Base Set',
+        parentCategoryId: franchise.id,
+      });
+      const draft = await completeDraft({ categoryId: subcategory.id });
+
+      const published = await service.publishCard(ADMIN_ID, draft.id);
+
+      expect(published.backImageUrl).toBe(DEFAULT_BACK);
+    });
+
+    it('R9: sem verso padrão cadastrado, o verso fica vazio', async () => {
+      const card = await newCard();
+
+      expect(card.backImageUrl).toBeNull();
+    });
+
+    it('CA10: rascunho com a numeração já usada no álbum responde 409', async () => {
+      const album = await newAlbum();
+      await newCard({ albumId: album.id, number: '004' });
+
+      await expect(newDraft({ albumId: album.id, number: '004' })).rejects.toThrow(
+        CardNumberTakenError,
+      );
+    });
+
+    it('CA6: devolve as cartas com o mesmo nome como possíveis duplicatas', async () => {
+      const draft = await newDraft();
+
+      const duplicates = await service.findCardDuplicates({ name: 'Charizard' });
+
+      expect(duplicates).toEqual([
+        { id: draft.id, name: 'Charizard', number: null, code: null, status: 'DRAFT' },
+      ]);
     });
   });
 

@@ -1,12 +1,15 @@
 import type { AuditAction } from '@/domains/admin/audit-logs/audit-logs.validator';
+import { CardStatus } from '@/generated/prisma/enums';
 import type { AppError } from '@/shared/errors/app-error';
 import { buildPaginationMeta, type Paginated } from '@/shared/utils/pagination';
 
 import type { Album, AlbumsRepository } from './catalog-albums.repository';
-import type { Card, CardsRepository } from './catalog-cards.repository';
+import type { Card, CardDuplicate, CardsRepository } from './catalog-cards.repository';
+import { ensurePublishable, type PublishableCard } from './card-publication';
 import {
   AlbumHasCardsError,
   AlbumNotFoundError,
+  CardAlreadyPublishedError,
   CardCategoryMismatchError,
   CardCodeTakenError,
   CardInUseError,
@@ -23,6 +26,7 @@ import {
   rejectDuplicateCard,
 } from './catalog.errors';
 import type {
+  CardDuplicatesQuery,
   CreateAlbumInput,
   CreateCardInput,
   CreateCategoryInput,
@@ -38,7 +42,7 @@ import type { CategoriesRepository, Category } from './catalog-categories.reposi
 import type { CategoryCardCounts } from './catalog-category-counts.repository';
 import type { CatalogReference, ReferencesRepository } from './catalog-references.repository';
 import type { CatalogSummary, CatalogSummaryRepository } from './catalog-summary.repository';
-import type { CardUsage, CatalogAuditLog } from './catalog.ports';
+import type { CardUsage, CatalogAuditLog, DefaultBacksReader } from './catalog.ports';
 
 export type CategoryWithCount = Category & { cardsCount: number };
 
@@ -51,6 +55,7 @@ export interface CatalogServiceDeps {
   auditLog: CatalogAuditLog;
   summary: CatalogSummaryRepository;
   cardUsage: CardUsage;
+  defaultBacks: DefaultBacksReader;
 }
 
 interface AuditedChange {
@@ -64,6 +69,10 @@ interface CardReferences {
   categoryId?: string | null;
   rarityId?: string | null;
   languageId?: string | null;
+}
+
+interface CardToPublish extends PublishableCard {
+  backImageUrl?: string | null;
 }
 
 interface CardCategory {
@@ -158,7 +167,8 @@ export class CatalogService {
     const album = await this.ensureCardReferences(input);
     ensureSameCategoryAsAlbum({ album, categoryId: input.categoryId });
     await this.ensureCodeAvailable(input.code);
-    const card = await this.saveNewCard(input).catch(rejectDuplicateCard);
+    const toSave = input.status === CardStatus.ACTIVE ? await this.readyToPublish(input) : input;
+    const card = await this.saveNewCard(toSave).catch(rejectDuplicateCard);
     await this.audit(adminId, { action: 'CARD_CREATED', entityType: 'card', entityId: card.id });
     return card;
   }
@@ -176,9 +186,23 @@ export class CatalogService {
       number: keepOrReplace(input.number, current.number),
     });
     await this.ensureCodeAvailable(input.code, id);
+    if (current.status === CardStatus.ACTIVE) ensurePublishable({ ...current, ...input });
     const card = await this.deps.cards.update(id, input).catch(rejectDuplicateCard);
     await this.audit(adminId, { action: 'CARD_UPDATED', entityType: 'card', entityId: id });
     return card;
+  }
+
+  async publishCard(adminId: string, id: string): Promise<Card> {
+    const draft = await this.findCard(id);
+    if (draft.status === CardStatus.ACTIVE) throw new CardAlreadyPublishedError();
+    const { backImageUrl } = await this.readyToPublish(draft);
+    const card = await this.deps.cards.publish(id, backImageUrl ?? null);
+    await this.audit(adminId, { action: 'CARD_PUBLISHED', entityType: 'card', entityId: id });
+    return card;
+  }
+
+  findCardDuplicates(query: CardDuplicatesQuery): Promise<CardDuplicate[]> {
+    return this.deps.cards.findDuplicates(query);
   }
 
   async deleteCard(adminId: string, id: string): Promise<void> {
@@ -255,6 +279,19 @@ export class CatalogService {
 
   listLanguages(): Promise<CatalogReference[]> {
     return this.deps.references.listLanguages();
+  }
+
+  private async readyToPublish<T extends CardToPublish>(card: T): Promise<T> {
+    ensurePublishable(card);
+    if (card.backImageUrl) return card;
+    return { ...card, backImageUrl: await this.defaultBackFor(card.categoryId) };
+  }
+
+  private async defaultBackFor(categoryId: string | null | undefined): Promise<string | null> {
+    if (!categoryId) return null;
+    const backs = await this.deps.defaultBacks.read();
+    const withBack = (await this.ancestorsFrom(categoryId)).find((id) => backs[id]);
+    return withBack ? (backs[withBack] ?? null) : null;
   }
 
   private async saveNewCard(input: CreateCardInput): Promise<Card> {

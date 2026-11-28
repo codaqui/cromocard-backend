@@ -10,6 +10,7 @@ import type { CatalogImportService } from './catalog-import.service';
 import type { CardsBulkDeleteService } from './catalog-bulk-delete.service';
 import {
   bulkDeleteCardsSchema,
+  cardDuplicatesQuerySchema,
   catalogItemIdParamSchema,
   createAlbumSchema,
   createCardSchema,
@@ -88,6 +89,15 @@ export class CatalogController {
   updateCard = async (req: Request, res: Response): Promise<void> => {
     const input = updateCardSchema.parse(req.body);
     ok(res, await this.catalogService.updateCard(adminIdOf(req), itemIdOf(req), input));
+  };
+
+  publishCard = async (req: Request, res: Response): Promise<void> => {
+    ok(res, await this.catalogService.publishCard(adminIdOf(req), itemIdOf(req)));
+  };
+
+  findCardDuplicates = async (req: Request, res: Response): Promise<void> => {
+    const query = cardDuplicatesQuerySchema.parse(req.query);
+    ok(res, await this.catalogService.findCardDuplicates(query));
   };
 
   deleteCard = async (req: Request, res: Response): Promise<void> => {

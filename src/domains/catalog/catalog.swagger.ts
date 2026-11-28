@@ -1,10 +1,12 @@
 import type { OpenAPIRegistry, RouteConfig } from '@asteasolutions/zod-to-openapi';
 
 import { MAX_UPLOAD_SIZE_IN_MEGABYTES } from '@/domains/uploads/uploads.module';
+import { CardStatus } from '@/generated/prisma/enums';
 import { z } from '@/lib/zod';
 
 import {
   bulkDeleteCardsSchema,
+  cardDuplicatesQuerySchema,
   catalogItemIdParamSchema,
   CATEGORY_BADGES,
   createAlbumSchema,
@@ -55,6 +57,8 @@ const cardResponse = z.object({
   code: z.string().nullable(),
   variants: z.string().nullable(),
   description: z.string().nullable(),
+  releaseYear: z.number().int().nullable(),
+  status: z.enum(CardStatus).openapi({ description: 'DRAFT = rascunho fora do catálogo (CCD106)' }),
   frontImageUrl: z.url().nullable(),
   backImageUrl: z.url().nullable(),
   albumId: z.uuid().nullable(),
@@ -324,6 +328,50 @@ const bulkDeleteResponse = z.object({
   skipped: z.array(z.object({ id: z.uuid(), name: z.string(), number: z.string().nullable() })),
 });
 
+const cardDuplicateResponse = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  number: z.string().nullable(),
+  code: z.string().nullable(),
+  status: z.enum(CardStatus),
+});
+
+const cardDraftPaths: RouteConfig[] = [
+  {
+    method: 'post',
+    path: `${BASE_PATH}/cards/{id}/publish`,
+    tags,
+    security,
+    summary:
+      'Publica o rascunho: valida os obrigatórios, aplica o verso padrão da franquia e registra CARD_PUBLISHED (CCD106)',
+    request: itemRequest,
+    responses: {
+      200: { description: 'Carta publicada', ...single(cardResponse) },
+      400: { description: 'VALIDATION_ERROR: `details` lista os campos obrigatórios que faltam' },
+      ...accessErrors,
+      404: { description: 'CARD_NOT_FOUND' },
+      409: { description: 'ALREADY_PUBLISHED: a carta já está no catálogo' },
+    },
+  },
+  {
+    method: 'get',
+    path: `${BASE_PATH}/cards/duplicates`,
+    tags,
+    security,
+    summary:
+      'Possíveis duplicatas: mesmo nome no álbum, ou sem álbum, sem diferenciar maiúsculas e acentos (CCD106)',
+    request: { query: cardDuplicatesQuerySchema },
+    responses: {
+      200: {
+        description: 'Até 5 cartas, rascunhos inclusive',
+        ...json(z.object({ data: z.array(cardDuplicateResponse) })),
+      },
+      ...validationError,
+      ...accessErrors,
+    },
+  },
+];
+
 const cardsMaintenancePaths: RouteConfig[] = [
   {
     method: 'get',
@@ -356,6 +404,7 @@ const cardsMaintenancePaths: RouteConfig[] = [
 const catalogPaths: RouteConfig[] = [
   ...resources.flatMap(resourcePaths),
   ...cardsMaintenancePaths,
+  ...cardDraftPaths,
   ...importPaths,
   referencePath('/rarities', 'Lista as raridades do seed, na ordem de exibição (CCD061)'),
   referencePath('/languages', 'Lista os idiomas do seed (CCD061)'),

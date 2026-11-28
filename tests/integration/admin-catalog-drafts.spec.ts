@@ -1,0 +1,219 @@
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { createApp } from '@/app';
+import { SETTING_KEYS } from '@/domains/admin/settings/setting-schemas';
+import { signAccessToken } from '@/lib/jwt';
+import { prisma } from '@/lib/prisma';
+
+const app = createApp();
+const BASE = '/api/v1/admin/catalog';
+const MARKER = `rascunho-${crypto.randomUUID().slice(0, 8)}`;
+const FRONT_IMAGE_URL = 'http://localhost:3000/uploads/cards/frente.png';
+const DEFAULT_BACK_URL = 'http://localhost:3000/uploads/cards/verso-padrao.png';
+
+let adminId: string;
+let adminToken: string;
+let previousBacks: string | null;
+let publishable: { categoryId: string; rarityId: string; languageId: string };
+
+interface CardBody {
+  data: {
+    id: string;
+    name: string;
+    status: string;
+    releaseYear: number | null;
+    backImageUrl: string | null;
+  };
+}
+
+interface ErrorBody {
+  error: string;
+  details?: { field: string; message: string }[];
+}
+
+function asAdmin() {
+  const auth = { Authorization: `Bearer ${adminToken}` };
+  return {
+    get: (path: string) => request(app).get(`${BASE}${path}`).set(auth),
+    post: (path: string, body: object = {}) =>
+      request(app).post(`${BASE}${path}`).set(auth).send(body),
+  };
+}
+
+async function createDraft(fields: object = {}) {
+  const res = await asAdmin().post('/cards', {
+    status: 'DRAFT',
+    name: `${MARKER} Charizard`,
+    ...fields,
+  });
+  return (res.body as CardBody).data;
+}
+
+async function readBacksSetting() {
+  const setting = await prisma.globalSetting.findUnique({
+    where: { key: SETTING_KEYS.defaultBacks },
+  });
+  return setting?.value ?? null;
+}
+
+async function writeBacksSetting(value: string) {
+  await prisma.globalSetting.upsert({
+    where: { key: SETTING_KEYS.defaultBacks },
+    update: { value, deletedAt: null },
+    create: { key: SETTING_KEYS.defaultBacks, value },
+  });
+}
+
+beforeAll(async () => {
+  const admin = await prisma.user.create({
+    data: { name: 'Admin Rascunho', email: `${MARKER}@cromocard.dev`, role: 'ADMIN' },
+  });
+  adminId = admin.id;
+  adminToken = signAccessToken({ id: admin.id, role: 'ADMIN' });
+  const rarity = await prisma.rarity.upsert({
+    where: { name: 'Comum' },
+    update: {},
+    create: { name: 'Comum', sortOrder: 1 },
+  });
+  const language = await prisma.language.upsert({
+    where: { code: 'pt-BR' },
+    update: {},
+    create: { name: 'Português', code: 'pt-BR' },
+  });
+  const franchise = await prisma.category.create({ data: { name: `${MARKER} franquia` } });
+  publishable = { categoryId: franchise.id, rarityId: rarity.id, languageId: language.id };
+  previousBacks = await readBacksSetting();
+  await writeBacksSetting(JSON.stringify({ [franchise.id]: DEFAULT_BACK_URL }));
+});
+
+afterAll(async () => {
+  if (previousBacks === null) {
+    await prisma.globalSetting.deleteMany({ where: { key: SETTING_KEYS.defaultBacks } });
+  } else {
+    await writeBacksSetting(previousBacks);
+  }
+  await prisma.auditLog.deleteMany({ where: { adminId } });
+  await prisma.card.deleteMany({ where: { name: { startsWith: MARKER } } });
+  await prisma.album.deleteMany({ where: { title: { startsWith: MARKER } } });
+  await prisma.category.deleteMany({ where: { name: { startsWith: MARKER } } });
+  await prisma.user.delete({ where: { id: adminId } });
+});
+
+describe('rascunho de carta (CCD106)', () => {
+  it('CA1: salva o rascunho só com o nome, como DRAFT e com o ano', async () => {
+    const res = await asAdmin().post('/cards', {
+      status: 'DRAFT',
+      name: `${MARKER} só nome`,
+      releaseYear: 1999,
+    });
+
+    expect(res.status).toBe(201);
+    expect((res.body as CardBody).data).toMatchObject({ status: 'DRAFT', releaseYear: 1999 });
+  });
+
+  it('CA2: o filtro de status lista só os rascunhos', async () => {
+    const draft = await createDraft();
+
+    const res = await asAdmin().get(`/cards?status=DRAFT&q=${MARKER}`);
+    const items = (res.body as { data: { id: string; status: string }[] }).data;
+
+    expect(items.map(({ id }) => id)).toContain(draft.id);
+    expect(items.every(({ status }) => status === 'DRAFT')).toBe(true);
+  });
+
+  it('CA3, CA5: publica o rascunho completo com o verso padrão e registra CARD_PUBLISHED', async () => {
+    const draft = await createDraft({ ...publishable, frontImageUrl: FRONT_IMAGE_URL });
+
+    const res = await asAdmin().post(`/cards/${draft.id}/publish`);
+    const log = await prisma.auditLog.findFirst({
+      where: { adminId, entityId: draft.id, action: 'CARD_PUBLISHED' },
+    });
+
+    expect(res.status).toBe(200);
+    expect((res.body as CardBody).data).toMatchObject({
+      status: 'ACTIVE',
+      backImageUrl: DEFAULT_BACK_URL,
+    });
+    expect(log).not.toBeNull();
+  });
+
+  it('CA4: publicar sem raridade responde 400 no campo e a carta continua DRAFT', async () => {
+    const draft = await createDraft({
+      ...publishable,
+      rarityId: null,
+      frontImageUrl: FRONT_IMAGE_URL,
+    });
+
+    const res = await asAdmin().post(`/cards/${draft.id}/publish`);
+    const stored = await prisma.card.findUniqueOrThrow({ where: { id: draft.id } });
+
+    expect(res.status).toBe(400);
+    expect((res.body as ErrorBody).details).toEqual([
+      { field: 'rarityId', message: 'Selecione a raridade.' },
+    ]);
+    expect(stored.status).toBe('DRAFT');
+  });
+
+  it('L10: publicar de novo responde 409 ALREADY_PUBLISHED', async () => {
+    const draft = await createDraft({ ...publishable, frontImageUrl: FRONT_IMAGE_URL });
+    await asAdmin().post(`/cards/${draft.id}/publish`);
+
+    const res = await asAdmin().post(`/cards/${draft.id}/publish`);
+
+    expect(res.status).toBe(409);
+    expect((res.body as ErrorBody).error).toBe('ALREADY_PUBLISHED');
+  });
+
+  it('CA10: rascunho com a numeração já usada no álbum responde 409', async () => {
+    const album = await prisma.album.create({ data: { title: `${MARKER} Base Set` } });
+    await createDraft({ albumId: album.id, number: '004' });
+
+    const res = await asAdmin().post('/cards', {
+      status: 'DRAFT',
+      name: `${MARKER} outra`,
+      albumId: album.id,
+      number: '004',
+    });
+
+    expect(res.status).toBe(409);
+    expect((res.body as ErrorBody).error).toBe('CARD_NUMBER_TAKEN');
+  });
+
+  it('CA6: acha a duplicata pelo nome sem diferenciar maiúsculas e acentos, rascunhos inclusive', async () => {
+    const album = await prisma.album.create({ data: { title: `${MARKER} Jungle` } });
+    const draft = await createDraft({ name: `${MARKER} Pokémon Ação`, albumId: album.id });
+    const query = new URLSearchParams({ name: `${MARKER} POKEMON acao`, albumId: album.id });
+
+    const res = await asAdmin().get(`/cards/duplicates?${query.toString()}`);
+
+    expect(res.status).toBe(200);
+    expect((res.body as { data: { id: string; status: string }[] }).data).toEqual([
+      expect.objectContaining({ id: draft.id, status: 'DRAFT' }),
+    ]);
+  });
+
+  it('CA6: a carta em edição não é duplicata dela mesma', async () => {
+    const draft = await createDraft({ name: `${MARKER} Zapdos` });
+    const query = new URLSearchParams({ name: `${MARKER} Zapdos`, excludeId: draft.id });
+
+    const res = await asAdmin().get(`/cards/duplicates?${query.toString()}`);
+
+    expect((res.body as { data: unknown[] }).data).toEqual([]);
+  });
+
+  it('CA8: CUSTOMER em publicar e em duplicatas responde 403; visitante, 401', async () => {
+    const customer = {
+      Authorization: `Bearer ${signAccessToken({ id: crypto.randomUUID(), role: 'CUSTOMER' })}`,
+    };
+    const id = crypto.randomUUID();
+
+    const responses = await Promise.all([
+      request(app).post(`${BASE}/cards/${id}/publish`).set(customer),
+      request(app).get(`${BASE}/cards/duplicates?name=X`).set(customer),
+      request(app).post(`${BASE}/cards/${id}/publish`),
+    ]);
+
+    expect(responses.map(({ status }) => status)).toEqual([403, 403, 401]);
+  });
+});
