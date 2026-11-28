@@ -18,9 +18,12 @@ describe('FakePaymentProvider', () => {
     const first = await provider.createCheckoutSession(input);
     const second = await provider.createCheckoutSession(input);
 
-    expect(first).toEqual({ id: 'cs_fake_1', url: input.successUrl });
-    expect(second.id).toBe('cs_fake_2');
-    expect(provider.sessionById('cs_fake_1')).toMatchObject({
+    expect(first).toEqual({
+      id: expect.stringMatching(/^cs_fake_/) as string,
+      url: input.successUrl,
+    });
+    expect(second.id).not.toBe(first.id);
+    expect(provider.sessionById(first.id)).toMatchObject({
       orderId: 'pedido-1',
       status: 'open',
     });

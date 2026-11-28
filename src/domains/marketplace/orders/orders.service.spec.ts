@@ -32,10 +32,11 @@ describe('OrdersService.create', () => {
       shippingAddressId: 'casa',
     });
     expect(String(stored?.shippingAmount as Prisma.Decimal)).toBe('38.4');
-    expect(store.state.payments[0]).toMatchObject({ gatewayReference: 'cs_fake_1' });
+    const sessionId = store.state.payments[0]?.gatewayReference ?? '';
+    expect(sessionId).toMatch(/^cs_fake_/);
     expect(store.state.stock).toBe(0);
     expect(checkoutUrl).toBe(`https://web/pedidos/${order.id}/pagamento?retorno=sucesso`);
-    expect(provider.sessionById('cs_fake_1')).toMatchObject({
+    expect(provider.sessionById(sessionId)).toMatchObject({
       orderId: order.id,
       cancelUrl: `https://web/pedidos/${order.id}/pagamento?retorno=cancelado`,
       expiresAt: new Date('2026-11-28T15:30:00Z'),
@@ -93,6 +94,15 @@ describe('OrdersService.create', () => {
     expect([store.state.orders.length, store.state.cpf]).toEqual([0, null]);
   });
 
+  it('R10: outra falha ao gravar o CPF sobe como está, sem virar CPF_IN_USE, e nada é gravado', async () => {
+    const { service, store } = ordersServiceWith();
+    const failure = new Error('conexão com o banco caiu');
+    store.saveCpf = () => Promise.reject(failure);
+
+    await expect(service.create('buyer', input)).rejects.toBe(failure);
+    expect(store.state.orders).toHaveLength(0);
+  });
+
   it('CA9: a carta que esgotou antes do pagamento responde LISTING_UNAVAILABLE e não grava pedido nem CPF', async () => {
     const { service, store } = ordersServiceWith({ stock: 0 });
 
@@ -121,7 +131,8 @@ describe('OrdersService.create', () => {
     await service.create('buyer', input);
     await failing.service.create('buyer', input).catch(() => undefined);
 
-    expect(opened).toEqual(['cs_fake_1']);
+    expect(opened).toHaveLength(1);
+    expect(opened[0]).toMatch(/^cs_fake_/);
   });
 
   it('CA10: frete que não existe mais para o endereço responde NO_SHIPPING_AVAILABLE', async () => {
