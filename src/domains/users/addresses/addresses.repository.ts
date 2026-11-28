@@ -20,6 +20,7 @@ export type Address = Prisma.AddressGetPayload<{ select: typeof addressSelect }>
 
 export interface AddressesRepository {
   listByUser(userId: string): Promise<Address[]>;
+  findOwned(userId: string, id: string): Promise<Address | null>;
   create(userId: string, input: CreateAddressInput & { isPrimary: boolean }): Promise<Address>;
 }
 
@@ -31,6 +32,13 @@ export class PrismaAddressesRepository implements AddressesRepository {
       where: { userId, ...notDeleted },
       select: addressSelect,
       orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
+    });
+  }
+
+  findOwned(userId: string, id: string): Promise<Address | null> {
+    return this.prisma.address.findFirst({
+      where: { id, userId, ...notDeleted },
+      select: addressSelect,
     });
   }
 

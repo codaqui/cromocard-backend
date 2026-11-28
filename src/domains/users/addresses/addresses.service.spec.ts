@@ -11,6 +11,7 @@ function memoryRepository(initial: Address[] = []): AddressesRepository {
   return {
     listByUser: () =>
       Promise.resolve([...rows].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))),
+    findOwned: (_userId, id) => Promise.resolve(rows.find((row) => row.id === id) ?? null),
     create: (_userId, input) => {
       const address = { ...input, id: `addr-${rows.length + 1}` };
       rows.push(address);
@@ -55,6 +56,26 @@ describe('AddressesService', () => {
       ['Studio Campinas', true],
       ['Trabalho', false],
     ]);
+  });
+});
+
+describe('AddressesService.findOwned', () => {
+  it('CA25: devolve o endereço do usuário', async () => {
+    const service = new AddressesService(memoryRepository());
+    const created = await service.create(USER, input);
+
+    await expect(service.findOwned(USER, created.id)).resolves.toMatchObject({
+      label: 'Studio Campinas',
+    });
+  });
+
+  it('R26: endereço que não é do usuário responde ADDRESS_NOT_FOUND', async () => {
+    const service = new AddressesService(memoryRepository());
+
+    await expect(service.findOwned(USER, 'outro')).rejects.toMatchObject({
+      statusCode: 404,
+      code: 'ADDRESS_NOT_FOUND',
+    });
   });
 });
 

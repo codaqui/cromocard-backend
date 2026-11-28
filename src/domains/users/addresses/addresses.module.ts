@@ -7,10 +7,10 @@ import { createAddressesRoutes } from './addresses.routes';
 import { AddressesService } from './addresses.service';
 import { registerAddressesDocs } from './addresses.swagger';
 
+export const addressesService = new AddressesService(new PrismaAddressesRepository(prisma));
+
 export const addressesModule: DomainModule = {
   basePath: '/me',
-  router: createAddressesRoutes(
-    new AddressesController(new AddressesService(new PrismaAddressesRepository(prisma))),
-  ),
+  router: createAddressesRoutes(new AddressesController(addressesService)),
   registerDocs: registerAddressesDocs,
 };
