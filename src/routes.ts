@@ -11,6 +11,7 @@ import {
 } from '@/domains/chat/contact-moderation.module';
 import { authModule, authService } from '@/domains/auth/auth.module';
 import { cardsModule } from '@/domains/catalog/cards/cards.module';
+import { listingDetailModule } from '@/domains/marketplace/listings/listing-detail.module';
 import { catalogModule } from '@/domains/catalog/catalog.module';
 import {
   cardConditionsModule,
@@ -45,6 +46,7 @@ const sharedModules: DomainModule[] = [
   cardsModule,
   cardOptionsModule,
   cardConditionsModule,
+  listingDetailModule,
   catalogRequestsModule,
   catalogRequestVotesModule,
   collectionModule,
