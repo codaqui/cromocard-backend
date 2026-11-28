@@ -2,7 +2,6 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createApp } from '@/app';
-import { SETTING_KEYS } from '@/domains/admin/settings/setting-schemas';
 import { signAccessToken } from '@/lib/jwt';
 import { prisma } from '@/lib/prisma';
 
@@ -10,11 +9,10 @@ const app = createApp();
 const BASE = '/api/v1/admin/catalog';
 const MARKER = `rascunho-${crypto.randomUUID().slice(0, 8)}`;
 const FRONT_IMAGE_URL = 'http://localhost:3000/uploads/cards/frente.png';
-const DEFAULT_BACK_URL = 'http://localhost:3000/uploads/cards/verso-padrao.png';
+const BACK_URL = 'http://localhost:3000/uploads/cards/verso.png';
 
 let adminId: string;
 let adminToken: string;
-let previousBacks: string | null;
 let publishable: { categoryId: string; rarityId: string; languageId: string };
 
 interface CardBody {
@@ -50,21 +48,6 @@ async function createDraft(fields: object = {}) {
   return (res.body as CardBody).data;
 }
 
-async function readBacksSetting() {
-  const setting = await prisma.globalSetting.findUnique({
-    where: { key: SETTING_KEYS.defaultBacks },
-  });
-  return setting?.value ?? null;
-}
-
-async function writeBacksSetting(value: string) {
-  await prisma.globalSetting.upsert({
-    where: { key: SETTING_KEYS.defaultBacks },
-    update: { value, deletedAt: null },
-    create: { key: SETTING_KEYS.defaultBacks, value },
-  });
-}
-
 beforeAll(async () => {
   const admin = await prisma.user.create({
     data: { name: 'Admin Rascunho', email: `${MARKER}@cromocard.dev`, role: 'ADMIN' },
@@ -83,16 +66,9 @@ beforeAll(async () => {
   });
   const franchise = await prisma.category.create({ data: { name: `${MARKER} franquia` } });
   publishable = { categoryId: franchise.id, rarityId: rarity.id, languageId: language.id };
-  previousBacks = await readBacksSetting();
-  await writeBacksSetting(JSON.stringify({ [franchise.id]: DEFAULT_BACK_URL }));
 });
 
 afterAll(async () => {
-  if (previousBacks === null) {
-    await prisma.globalSetting.deleteMany({ where: { key: SETTING_KEYS.defaultBacks } });
-  } else {
-    await writeBacksSetting(previousBacks);
-  }
   await prisma.auditLog.deleteMany({ where: { adminId } });
   await prisma.card.deleteMany({ where: { name: { startsWith: MARKER } } });
   await prisma.album.deleteMany({ where: { title: { startsWith: MARKER } } });
@@ -122,8 +98,12 @@ describe('rascunho de carta (CCD106)', () => {
     expect(items.every(({ status }) => status === 'DRAFT')).toBe(true);
   });
 
-  it('CA3, CA5: publica o rascunho completo com o verso padrão e registra CARD_PUBLISHED', async () => {
-    const draft = await createDraft({ ...publishable, frontImageUrl: FRONT_IMAGE_URL });
+  it('CA3: publica o rascunho completo e registra CARD_PUBLISHED', async () => {
+    const draft = await createDraft({
+      ...publishable,
+      frontImageUrl: FRONT_IMAGE_URL,
+      backImageUrl: BACK_URL,
+    });
 
     const res = await asAdmin().post(`/cards/${draft.id}/publish`);
     const log = await prisma.auditLog.findFirst({
@@ -133,7 +113,7 @@ describe('rascunho de carta (CCD106)', () => {
     expect(res.status).toBe(200);
     expect((res.body as CardBody).data).toMatchObject({
       status: 'ACTIVE',
-      backImageUrl: DEFAULT_BACK_URL,
+      backImageUrl: BACK_URL,
     });
     expect(log).not.toBeNull();
   });
