@@ -34,7 +34,7 @@ beforeAll(async () => {
     seller: await fixtures.createUser('tiago', 'SELLER'),
     sellerBuyer: await fixtures.createUser('igor', 'SELLER'),
     suspended: await fixtures.createUser('diego', 'CUSTOMER', { status: 'SUSPENDED' }),
-    withCpf: await fixtures.createUser('elisa', 'CUSTOMER', { cpf: '52998224725' }),
+    withCpf: await fixtures.createUser('elisa', 'CUSTOMER', { cpf: '12345678909' }),
     admin: await fixtures.createUser('admin', 'ADMIN'),
   });
   await fixtures.createAddress(users.seller, { zipCode: '04538-132' });

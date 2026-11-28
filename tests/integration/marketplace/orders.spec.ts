@@ -8,7 +8,7 @@ import { MarketplaceFixtures, type TestUser } from './marketplace-fixtures';
 
 const app = createApp();
 const fixtures = new MarketplaceFixtures(`pedidos-${crypto.randomUUID().slice(0, 8)}`);
-const VALID_CPF = '111.444.777-35';
+const VALID_CPF = '234.567.891-73';
 let seller: TestUser;
 
 interface Placed {
@@ -64,13 +64,13 @@ describe('POST /api/v1/orders', () => {
     expect(stored.payment).toMatchObject({ method: 'CREDIT_CARD', status: 'PENDING' });
     expect(stored.payment?.gatewayReference).toMatch(/^cs_fake_/);
     expect(listing.availableQuantity).toBe(0);
-    expect(user.cpf).toBe('11144477735');
+    expect(user.cpf).toBe('23456789173');
   });
 
   it('CA9: duas compras da última unidade ao mesmo tempo: uma cria o pedido, a outra recebe 422', async () => {
     const listingId = await fixtures.createListing(seller);
-    const first = await buyerWithHome('bruno', { cpf: '52998224725' });
-    const second = await buyerWithHome('carla', { cpf: '39053344705' });
+    const first = await buyerWithHome('bruno', { cpf: '34567891228' });
+    const second = await buyerWithHome('carla', { cpf: '45678912364' });
     const body = { listingId, shippingServiceId: '1' };
 
     const responses = await Promise.all([
@@ -85,14 +85,14 @@ describe('POST /api/v1/orders', () => {
 
   it('CA27: CPF de outra conta responde 409 CPF_IN_USE e não cria o pedido nem baixa o estoque', async () => {
     const listingId = await fixtures.createListing(seller);
-    await fixtures.createUser('dono', 'CUSTOMER', { cpf: '86288366757' });
+    await fixtures.createUser('dono', 'CUSTOMER', { cpf: '56789123482' });
     const { buyer, addressId } = await buyerWithHome('diego');
 
     const res = await placeOrder(buyer, {
       listingId,
       addressId,
       shippingServiceId: '2',
-      cpf: '862.883.667-57',
+      cpf: '567.891.234-82',
     });
 
     const listing = await prisma.listing.findUniqueOrThrow({ where: { id: listingId } });

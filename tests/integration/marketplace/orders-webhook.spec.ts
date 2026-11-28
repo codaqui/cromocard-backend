@@ -37,7 +37,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 beforeAll(async () => {
   await fixtures.setup();
   seller = await fixtures.createUser('tiago', 'SELLER');
-  buyer = await fixtures.createUser('ana', 'CUSTOMER', { cpf: '11144477735' });
+  buyer = await fixtures.createUser('ana', 'CUSTOMER', { cpf: '67891234582' });
   await fixtures.createAddress(seller, { zipCode: '04538-132' });
   addressId = await fixtures.createAddress(buyer, { zipCode: '01310-200' });
 });
