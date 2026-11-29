@@ -61,6 +61,22 @@ export class NotificationsService {
     return toNotificationView(record);
   }
 
+  async markAllAsRead(userId: string): Promise<{ ids: string[] }> {
+    return { ids: await this.deps.repository.markAllAsRead(userId) };
+  }
+
+  async markAsUnread(userId: string, ids: readonly string[]): Promise<{ updated: number }> {
+    return { updated: await this.deps.repository.markAsUnread(userId, ids) };
+  }
+
+  async clearAll(userId: string): Promise<{ cleared: number }> {
+    return { cleared: await this.deps.repository.clearAll(userId) };
+  }
+
+  async remove(userId: string, id: string): Promise<void> {
+    if (!(await this.deps.repository.remove(userId, id))) throw new NotificationNotFoundError();
+  }
+
   async notify(notification: NewNotification, tx?: Transaction): Promise<void> {
     const allowed = await this.deps.preferences.allowsInApp(notification.userId, notification.type);
     if (!allowed) return;

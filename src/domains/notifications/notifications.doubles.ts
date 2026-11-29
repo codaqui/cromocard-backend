@@ -17,6 +17,7 @@ function matches(record: NotificationRecord, query: NotificationPageQuery): bool
 
 export class InMemoryNotificationsRepository implements NotificationsRepository {
   readonly records: NotificationRecord[] = [];
+  readonly removed: NotificationRecord[] = [];
   private sequence = 0;
 
   seed(
@@ -75,6 +76,43 @@ export class InMemoryNotificationsRepository implements NotificationsRepository 
     const record = this.records.find((item) => item.id === id && item.userId === userId);
     if (record) record.isRead = true;
     return Promise.resolve(record ?? null);
+  }
+
+  markAllAsRead(userId: string): Promise<string[]> {
+    const unread = this.records.filter((record) => record.userId === userId && !record.isRead);
+    unread.forEach((record) => {
+      record.isRead = true;
+    });
+    return Promise.resolve(unread.map(({ id }) => id));
+  }
+
+  markAsUnread(userId: string, ids: readonly string[]): Promise<number> {
+    const targets = this.records.filter(
+      (record) => record.userId === userId && record.isRead && ids.includes(record.id),
+    );
+    targets.forEach((record) => {
+      record.isRead = false;
+    });
+    return Promise.resolve(targets.length);
+  }
+
+  clearAll(userId: string): Promise<number> {
+    return Promise.resolve(this.removeWhere((record) => record.userId === userId));
+  }
+
+  remove(userId: string, id: string): Promise<boolean> {
+    return Promise.resolve(
+      this.removeWhere((record) => record.userId === userId && record.id === id) > 0,
+    );
+  }
+
+  private removeWhere(predicate: (record: NotificationRecord) => boolean): number {
+    const targets = this.records.filter(predicate);
+    targets.forEach((record) => {
+      this.records.splice(this.records.indexOf(record), 1);
+      this.removed.push(record);
+    });
+    return targets.length;
   }
 
   findByGlobalNotification(): Promise<NotificationRecord[]> {

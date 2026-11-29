@@ -178,6 +178,82 @@ describe('NotificationsService', () => {
     });
   });
 
+  describe('markAllAsRead e markAsUnread', () => {
+    it('CA4: marca as não lidas do usuário e devolve os ids, sem tocar nas de outro', async () => {
+      const unread = [repository.seed({ userId: ANA }), repository.seed({ userId: ANA })];
+      repository.seed({ userId: ANA, isRead: true });
+      const ofBruno = repository.seed({ userId: BRUNO });
+
+      const { ids } = await service.markAllAsRead(ANA);
+
+      expect(ids).toEqual(unread.map(({ id }) => id));
+      expect((await service.list(ANA, query())).counts.UNREAD).toBe(0);
+      expect(ofBruno.isRead).toBe(false);
+    });
+
+    it('CA10: desfazer volta a não lidas só as recém-marcadas, e a que já estava lida continua lida', async () => {
+      repository.seed({ userId: ANA });
+      repository.seed({ userId: ANA });
+      const alreadyRead = repository.seed({ userId: ANA, isRead: true });
+      const { ids } = await service.markAllAsRead(ANA);
+
+      const { updated } = await service.markAsUnread(ANA, ids);
+
+      expect(updated).toBe(2);
+      expect(alreadyRead.isRead).toBe(true);
+      expect((await service.list(ANA, query())).counts.UNREAD).toBe(2);
+    });
+
+    it('CA5: desfazer com o id de outro usuário não muda a notificação dele', async () => {
+      const ofBruno = repository.seed({ userId: BRUNO, isRead: true });
+
+      const { updated } = await service.markAsUnread(ANA, [ofBruno.id]);
+
+      expect(updated).toBe(0);
+      expect(ofBruno.isRead).toBe(true);
+    });
+  });
+
+  describe('clearAll', () => {
+    it('CA1: tira da central todas as do usuário e diz quantas saíram', async () => {
+      Array.from({ length: 4 }, () => repository.seed({ userId: ANA }));
+      const ofBruno = repository.seed({ userId: BRUNO });
+
+      const { cleared } = await service.clearAll(ANA);
+
+      expect(cleared).toBe(4);
+      expect((await service.list(ANA, query())).items).toHaveLength(0);
+      expect((await service.list(BRUNO, query())).items.map(({ id }) => id)).toEqual([
+        ofBruno.id,
+      ]);
+    });
+
+    it('CA3: com a central vazia, nada sai', async () => {
+      await expect(service.clearAll(ANA)).resolves.toEqual({ cleared: 0 });
+      expect(repository.removed).toHaveLength(0);
+    });
+  });
+
+  describe('remove', () => {
+    it('CA11: tira só aquela notificação da central', async () => {
+      const target = repository.seed({ userId: ANA });
+      const other = repository.seed({ userId: ANA });
+
+      await service.remove(ANA, target.id);
+
+      expect((await service.list(ANA, query())).items.map(({ id }) => id)).toEqual([other.id]);
+    });
+
+    it('CA11: a notificação de outro usuário responde não encontrada e continua na central dele', async () => {
+      const ofBruno = repository.seed({ userId: BRUNO });
+
+      await expect(service.remove(ANA, ofBruno.id)).rejects.toBeInstanceOf(
+        NotificationNotFoundError,
+      );
+      expect(repository.records).toContain(ofBruno);
+    });
+  });
+
   describe('notifyNewMessage', () => {
     const fromBruno = (content: string, conversationId = 'c-1') => ({
       recipientId: ANA,
