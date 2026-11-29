@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { PrismaClient } from '@/generated/prisma/client';
 
-import { PrismaDefaultBacksRepository } from './catalog-default-backs.repository';
+import { SettingsDefaultBacksReader } from './settings-default-backs.reader';
 
 const CATEGORY_ID = '0190a000-0000-7002-865d-549080e0beea';
 const BACK_URL = 'http://localhost:3000/uploads/cards/verso.png';
@@ -17,10 +17,10 @@ function repositoryWith(value: string | undefined) {
       },
     },
   } as unknown as PrismaClient;
-  return { repository: new PrismaDefaultBacksRepository(prisma), where };
+  return { repository: new SettingsDefaultBacksReader(prisma), where };
 }
 
-describe('PrismaDefaultBacksRepository', () => {
+describe('SettingsDefaultBacksReader', () => {
   it('CCD106 R9: lê o verso de cada categoria da chave catalog.default_backs não excluída', async () => {
     const { repository, where } = repositoryWith(JSON.stringify({ [CATEGORY_ID]: BACK_URL }));
 

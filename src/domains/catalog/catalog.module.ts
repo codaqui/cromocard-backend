@@ -1,4 +1,5 @@
 import { auditLogService } from '@/domains/admin/audit-logs/audit-logs.module';
+import { SettingsDefaultBacksReader } from '@/domains/admin/settings/settings-default-backs.reader';
 import { collectionService } from '@/domains/collection/collection.module';
 import { prisma } from '@/lib/prisma';
 import { runInTransaction } from '@/lib/transaction';
@@ -6,7 +7,6 @@ import type { DomainModule } from '@/shared/types/domain-module';
 
 import { PrismaAlbumsRepository } from './catalog-albums.repository';
 import { PrismaCardsRepository } from './catalog-cards.repository';
-import { PrismaDefaultBacksRepository } from './catalog-default-backs.repository';
 import { CatalogController } from './catalog.controller';
 import { createCatalogRoutes } from './catalog.routes';
 import { CatalogService } from './catalog.service';
@@ -33,7 +33,7 @@ const catalogService = new CatalogService({
   auditLog: auditLogService,
   summary: new PrismaCatalogSummaryRepository(prisma),
   cardUsage: collectionService,
-  defaultBacks: new PrismaDefaultBacksRepository(prisma),
+  defaultBacks: new SettingsDefaultBacksReader(prisma),
 });
 
 const bulkDeleteService = new CardsBulkDeleteService({

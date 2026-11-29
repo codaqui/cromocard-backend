@@ -1,11 +1,5 @@
 import type { PrismaClient } from '@/generated/prisma/client';
-import {
-  type DefaultBacks,
-  defaultBacksSchema,
-  SETTING_KEYS,
-} from '@/domains/admin/settings/setting-schemas';
-
-import type { DefaultBacksReader } from './catalog.ports';
+import { type DefaultBacks, defaultBacksSchema, SETTING_KEYS } from './setting-schemas';
 
 function parseBacks(raw: string | undefined): DefaultBacks {
   if (!raw) return {};
@@ -17,7 +11,7 @@ function parseBacks(raw: string | undefined): DefaultBacks {
   }
 }
 
-export class PrismaDefaultBacksRepository implements DefaultBacksReader {
+export class SettingsDefaultBacksReader {
   constructor(private readonly prisma: PrismaClient) {}
 
   async read(): Promise<DefaultBacks> {
