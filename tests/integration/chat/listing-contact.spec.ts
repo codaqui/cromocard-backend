@@ -122,12 +122,12 @@ describe('POST /api/v1/listings/:id/contact (CCD073)', () => {
     },
   );
 
-  it('CA4: responde 403 CONTACT_BLOCKED quando o cliente bloqueou o vendedor', async () => {
+  it('CA4: responde 422 CONTACT_BLOCKED quando o cliente bloqueou o vendedor', async () => {
     const res = await request(app)
       .post(contactUrl(await createListing(bloqueado)))
       .set(as(comprador));
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(422);
     expect(errorOf(res)).toBe('CONTACT_BLOCKED');
     expect(await conversationsBetween(comprador, bloqueado)).toBe(0);
   });

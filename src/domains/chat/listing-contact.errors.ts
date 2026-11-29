@@ -1,4 +1,3 @@
-import { AppError } from '@/shared/errors/app-error';
 import { BusinessRuleError, NotFoundError } from '@/shared/errors/http-errors';
 
 export class ListingNotFoundError extends NotFoundError {
@@ -25,13 +24,11 @@ export class SellerUnavailableError extends BusinessRuleError {
   }
 }
 
-export class ContactBlockedByYouError extends AppError {
+export class ContactBlockedByYouError extends BusinessRuleError {
   constructor() {
-    super({
-      statusCode: 403,
-      code: 'CONTACT_BLOCKED',
-      message:
-        'Você bloqueou este vendedor. Para conversar de novo, desbloqueie em Configurações › Privacidade.',
-    });
+    super(
+      'Você bloqueou este vendedor. Para conversar de novo, desbloqueie em Configurações › Privacidade.',
+      'CONTACT_BLOCKED',
+    );
   }
 }
