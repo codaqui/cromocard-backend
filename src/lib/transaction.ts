@@ -3,18 +3,26 @@ import { prisma } from '@/lib/prisma';
 
 export type Transaction = Prisma.TransactionClient;
 
-export type TransactionRunner = <T>(work: (tx: Transaction) => Promise<T>) => Promise<T>;
+export interface TransactionOptions {
+  /** Tempo máximo da transação em ms (o padrão do Prisma é 5 s). */
+  timeout?: number;
+}
+
+export type TransactionRunner = <T>(
+  work: (tx: Transaction) => Promise<T>,
+  options?: TransactionOptions,
+) => Promise<T>;
 
 type CommitCallback = () => void;
 
 const pendingCallbacks = new WeakMap<Transaction, CommitCallback[]>();
 
-export const runInTransaction: TransactionRunner = async (work) => {
+export const runInTransaction: TransactionRunner = async (work, options) => {
   const callbacks: CommitCallback[] = [];
   const result = await prisma.$transaction((tx) => {
     pendingCallbacks.set(tx, callbacks);
     return work(tx);
-  });
+  }, options);
   callbacks.forEach((callback) => {
     callback();
   });
