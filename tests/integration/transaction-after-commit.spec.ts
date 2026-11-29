@@ -28,6 +28,21 @@ describe('afterCommit', () => {
     expect(steps).toEqual([]);
   });
 
+  it('a falha de um efeito colateral não desfaz o resultado nem impede os seguintes', async () => {
+    const steps: string[] = [];
+
+    const result = await runInTransaction(async (tx) => {
+      afterCommit(tx, () => {
+        throw new Error('publicação falhou');
+      });
+      afterCommit(tx, () => steps.push('segundo efeito'));
+      return Promise.resolve('gravado');
+    });
+
+    expect(result).toBe('gravado');
+    expect(steps).toEqual(['segundo efeito']);
+  });
+
   it('fora de transação, roda na hora', () => {
     const steps: string[] = [];
 
