@@ -92,7 +92,8 @@ export class CatalogController {
   };
 
   publishCard = async (req: Request, res: Response): Promise<void> => {
-    ok(res, await this.catalogService.publishCard(adminIdOf(req), itemIdOf(req)));
+    const input = updateCardSchema.parse(req.body ?? {});
+    ok(res, await this.catalogService.publishCard(adminIdOf(req), itemIdOf(req), input));
   };
 
   findCardDuplicates = async (req: Request, res: Response): Promise<void> => {

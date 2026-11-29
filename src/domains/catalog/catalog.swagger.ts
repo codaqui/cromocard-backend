@@ -343,14 +343,20 @@ const cardDraftPaths: RouteConfig[] = [
     tags,
     security,
     summary:
-      'Publica o rascunho: valida os obrigatórios, aplica o verso padrão da franquia e registra CARD_PUBLISHED (CCD106)',
-    request: itemRequest,
+      'Publica o rascunho numa transação: grava os campos enviados, valida os obrigatórios, aplica o verso padrão e registra CARD_PUBLISHED (CCD106, L12)',
+    request: {
+      ...itemRequest,
+      body: { required: false, content: { 'application/json': { schema: updateCardSchema } } },
+    },
     responses: {
       200: { description: 'Carta publicada', ...single(cardResponse) },
       400: { description: 'VALIDATION_ERROR: `details` lista os campos obrigatórios que faltam' },
       ...accessErrors,
       404: { description: 'CARD_NOT_FOUND' },
-      409: { description: 'ALREADY_PUBLISHED: a carta já está no catálogo' },
+      409: {
+        description:
+          'ALREADY_PUBLISHED: a carta já está no catálogo; CARD_NUMBER_TAKEN ou CARD_CODE_TAKEN: numeração ou código em uso',
+      },
     },
   },
   {

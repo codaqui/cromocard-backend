@@ -135,6 +135,32 @@ describe('rascunho de carta (CCD106)', () => {
     expect(stored.status).toBe('DRAFT');
   });
 
+  it('L12: publica numa chamada só com os campos do formulário', async () => {
+    const draft = await createDraft({ ...publishable, rarityId: null });
+
+    const res = await asAdmin().post(`/cards/${draft.id}/publish`, {
+      rarityId: publishable.rarityId,
+      frontImageUrl: FRONT_IMAGE_URL,
+      releaseYear: 2001,
+    });
+
+    expect(res.status).toBe(200);
+    expect((res.body as CardBody).data).toMatchObject({ status: 'ACTIVE', releaseYear: 2001 });
+  });
+
+  it('CA13: publicação recusada não grava os campos enviados', async () => {
+    const draft = await createDraft({ ...publishable, frontImageUrl: FRONT_IMAGE_URL });
+
+    const res = await asAdmin().post(`/cards/${draft.id}/publish`, {
+      name: `${MARKER} Renomeado`,
+      rarityId: null,
+    });
+    const stored = await prisma.card.findUniqueOrThrow({ where: { id: draft.id } });
+
+    expect(res.status).toBe(400);
+    expect(stored).toMatchObject({ name: draft.name, status: 'DRAFT' });
+  });
+
   it('L10: publicar de novo responde 409 ALREADY_PUBLISHED', async () => {
     const draft = await createDraft({ ...publishable, frontImageUrl: FRONT_IMAGE_URL });
     await asAdmin().post(`/cards/${draft.id}/publish`);

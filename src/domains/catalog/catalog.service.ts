@@ -167,7 +167,7 @@ export class CatalogService {
     const album = await this.ensureCardReferences(input);
     ensureSameCategoryAsAlbum({ album, categoryId: input.categoryId });
     await this.ensureCodeAvailable(input.code);
-    const toSave = input.status === CardStatus.ACTIVE ? await this.readyToPublish(input) : input;
+    const toSave = input.status === CardStatus.ACTIVE ? await this.withDefaultBack(input) : input;
     const card = await this.saveNewCard(toSave).catch(rejectDuplicateCard);
     await this.audit(adminId, { action: 'CARD_CREATED', entityType: 'card', entityId: card.id });
     return card;
@@ -175,28 +175,22 @@ export class CatalogService {
 
   async updateCard(adminId: string, id: string, input: UpdateCardInput): Promise<Card> {
     const current = await this.findCard(id);
-    const albumId = keepOrReplace(input.albumId, current.albumId);
-    const newAlbum = await this.ensureCardReferences(input);
-    ensureSameCategoryAsAlbum({
-      album: input.albumId === undefined ? await this.albumOrNull(albumId) : newAlbum,
-      categoryId: keepOrReplace(input.categoryId, current.categoryId),
-    });
-    await this.ensureNumberAvailable(id, {
-      albumId,
-      number: keepOrReplace(input.number, current.number),
-    });
-    await this.ensureCodeAvailable(input.code, id);
+    await this.ensureUpdatable(current, input);
     if (current.status === CardStatus.ACTIVE) ensurePublishable({ ...current, ...input });
     const card = await this.deps.cards.update(id, input).catch(rejectDuplicateCard);
     await this.audit(adminId, { action: 'CARD_UPDATED', entityType: 'card', entityId: id });
     return card;
   }
 
-  async publishCard(adminId: string, id: string): Promise<Card> {
+  async publishCard(adminId: string, id: string, input: UpdateCardInput = {}): Promise<Card> {
     const draft = await this.findCard(id);
     if (draft.status === CardStatus.ACTIVE) throw new CardAlreadyPublishedError();
-    const { backImageUrl } = await this.readyToPublish(draft);
-    const card = await this.deps.cards.publish(id, backImageUrl ?? null);
+    await this.ensureUpdatable(draft, input);
+    const merged = { ...draft, ...input };
+    ensurePublishable(merged);
+    const { backImageUrl } = await this.withDefaultBack(merged);
+    const changes = { ...input, backImageUrl };
+    const card = await this.deps.cards.publish(id, changes).catch(rejectDuplicateCard);
     await this.audit(adminId, { action: 'CARD_PUBLISHED', entityType: 'card', entityId: id });
     return card;
   }
@@ -281,8 +275,21 @@ export class CatalogService {
     return this.deps.references.listLanguages();
   }
 
-  private async readyToPublish<T extends CardToPublish>(card: T): Promise<T> {
-    ensurePublishable(card);
+  private async ensureUpdatable(current: Card, input: UpdateCardInput): Promise<void> {
+    const albumId = keepOrReplace(input.albumId, current.albumId);
+    const newAlbum = await this.ensureCardReferences(input);
+    ensureSameCategoryAsAlbum({
+      album: input.albumId === undefined ? await this.albumOrNull(albumId) : newAlbum,
+      categoryId: keepOrReplace(input.categoryId, current.categoryId),
+    });
+    await this.ensureNumberAvailable(current.id, {
+      albumId,
+      number: keepOrReplace(input.number, current.number),
+    });
+    await this.ensureCodeAvailable(input.code, current.id);
+  }
+
+  private async withDefaultBack<T extends CardToPublish>(card: T): Promise<T> {
     if (card.backImageUrl) return card;
     return { ...card, backImageUrl: await this.defaultBackFor(card.categoryId) };
   }

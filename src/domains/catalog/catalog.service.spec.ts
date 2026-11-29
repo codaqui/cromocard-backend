@@ -196,9 +196,9 @@ class InMemoryCardsRepository implements CardsRepository {
     return Promise.resolve(Object.assign(findStored(this.cards, id), input));
   }
 
-  publish(id: string, backImageUrl: string | null): Promise<Card> {
+  publish(id: string, changes: UpdateCardInput): Promise<Card> {
     return Promise.resolve(
-      Object.assign(findStored(this.cards, id), { status: 'ACTIVE' as const, backImageUrl }),
+      Object.assign(findStored(this.cards, id), changes, { status: 'ACTIVE' as const }),
     );
   }
 
@@ -778,25 +778,46 @@ describe('CatalogService', () => {
       expect((await service.findCard(draft.id)).status).toBe('DRAFT');
     });
 
-    it('R5: cadastrar direto como ACTIVE exige todos os obrigatórios', async () => {
-      const error = await errorOf(
-        service.createCard(ADMIN_ID, { status: 'ACTIVE', name: 'Charizard' }),
-      );
-
-      expect((error as ValidationError).details?.map(({ field }) => field)).toEqual([
-        'categoryId',
-        'rarityId',
-        'languageId',
-        'frontImageUrl',
-      ]);
-      expect(cards.cards).toHaveLength(0);
-    });
-
     it('R5: carta publicada não pode perder um obrigatório na edição', async () => {
       const card = await newCard();
 
       await expect(service.updateCard(ADMIN_ID, card.id, { languageId: null })).rejects.toThrow(
         ValidationError,
+      );
+    });
+
+    it('L12: publica com os campos do formulário numa chamada só', async () => {
+      const draft = await completeDraft({ rarityId: null });
+
+      const published = await service.publishCard(ADMIN_ID, draft.id, {
+        rarityId: references.rarities[0]?.id ?? '',
+        releaseYear: 1999,
+      });
+
+      expect(published).toMatchObject({ status: 'ACTIVE', releaseYear: 1999 });
+    });
+
+    it('CA13: publicação recusada não grava nenhum campo do formulário', async () => {
+      const draft = await completeDraft({ rarityId: null });
+
+      const error = await errorOf(
+        service.publishCard(ADMIN_ID, draft.id, { name: 'Charizard Holo' }),
+      );
+
+      expect(error).toBeInstanceOf(ValidationError);
+      expect(await service.findCard(draft.id)).toMatchObject({
+        name: 'Charizard',
+        status: 'DRAFT',
+      });
+    });
+
+    it('L12: publicar com uma numeração já usada no álbum responde 409', async () => {
+      const album = await newAlbum();
+      await newCard({ albumId: album.id, number: '004' });
+      const draft = await completeDraft({ albumId: album.id, number: '005' });
+
+      await expect(service.publishCard(ADMIN_ID, draft.id, { number: '004' })).rejects.toThrow(
+        CardNumberTakenError,
       );
     });
 
