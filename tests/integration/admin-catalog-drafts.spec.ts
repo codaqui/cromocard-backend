@@ -148,6 +148,17 @@ describe('rascunho de carta (CCD106)', () => {
     expect((res.body as CardBody).data).toMatchObject({ status: 'ACTIVE', releaseYear: 2001 });
   });
 
+  it('L12: publica sem corpo nenhum, só com o que o rascunho já tem', async () => {
+    const draft = await createDraft({ ...publishable, frontImageUrl: FRONT_IMAGE_URL });
+
+    const res = await request(app)
+      .post(`${BASE}/cards/${draft.id}/publish`)
+      .set('Authorization', `Bearer ${adminToken}`);
+
+    expect(res.status).toBe(200);
+    expect((res.body as CardBody).data.status).toBe('ACTIVE');
+  });
+
   it('CA13: publicação recusada não grava os campos enviados', async () => {
     const draft = await createDraft({ ...publishable, frontImageUrl: FRONT_IMAGE_URL });
 
