@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import type { PrismaClient } from '@/generated/prisma/client';
+import type { StorageProvider } from '@/providers/storage/storage.provider';
 
-import { seedMarketplace } from './marketplace.seed';
+import { seedMarketplace, uploadListingPhotos } from './marketplace.seed';
 import { SeedNamespace, seedId } from './seed-id';
 import { userIdOf } from './users.seed';
 
@@ -42,7 +43,7 @@ function memoryDatabase() {
     rows.forEach((row) => Object.assign(row, data));
     return Promise.resolve({ count: rows.length });
   };
-  const names = ['listing', 'order', 'payment', 'priceHistory', 'groupMessage'];
+  const names = ['listing', 'listingPhoto', 'order', 'payment', 'priceHistory', 'groupMessage'];
   const prisma = {
     address: { ...upsertInto('address'), updateMany: retire },
     ...Object.fromEntries(names.map((name) => [name, upsertInto(name)])),
@@ -128,6 +129,28 @@ describe('seedMarketplace', () => {
       expect(paidAt instanceof Date).toBe(status === 'APPROVED' || status === 'REFUNDED');
       expect(refundedAt instanceof Date).toBe(status === 'REFUNDED');
     });
+  });
+
+  it('envia as fotos de exemplo ao storage e dá a cada anúncio só as fotos que ele pede', async () => {
+    const keys: string[] = [];
+    const storage = {
+      upload: ({ key }: { key: string }) => {
+        keys.push(key);
+        return Promise.resolve({ url: `https://cdn/${key}` });
+      },
+    } as unknown as StorageProvider;
+    const { prisma, tableOf } = memoryDatabase();
+
+    const urls = await uploadListingPhotos(storage);
+    await seedMarketplace(prisma, urls);
+
+    expect(keys).toEqual(['listings/seed-listing-front.png', 'listings/seed-listing-back.png']);
+    const photos = [...tableOf('listingPhoto').values()];
+    const charizard = photos.filter(
+      ({ listingId }) => listingId === seedId(SeedNamespace.listings, 'elisa-charizard'),
+    );
+    expect(charizard.map(({ url }) => url)).toEqual(urls);
+    expect(photos.length).toBeGreaterThan(charizard.length);
   });
 
   it('é idempotente: rodar de novo não cria linha nova', async () => {
