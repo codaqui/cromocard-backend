@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { chatService } from '@/domains/chat/chat.module';
 import { notificationsService } from '@/domains/notifications/notifications.module';
+import { PrismaNotificationsRepository } from '@/domains/notifications/notifications.repository';
 import { prisma } from '@/lib/prisma';
 
 import { ChatFixtures, type TestUser } from './chat-fixtures';
@@ -49,6 +50,25 @@ describe('notificação de mensagem nova no chat pessoal (R13)', () => {
       'Primeira mensagem',
       'Terceira mensagem',
     ]);
+  });
+
+  it('CA16: a gravação concorrente é serializada no banco, sem depender da ordem de chegada', async () => {
+    await prisma.notification.deleteMany({ where: { userId: ana.id } });
+    const repository = new PrismaNotificationsRepository(prisma);
+    const notification = {
+      userId: ana.id,
+      title: '@bruno',
+      message: 'Oi',
+      type: 'NEW_MESSAGE' as const,
+      referenceLink: `/mensagens?conversa=${conversationId}`,
+    };
+
+    const results = await Promise.all(
+      Array.from({ length: 10 }, () => repository.createUnlessUnread(notification)),
+    );
+
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(await newMessagesOfAna()).toHaveLength(1);
   });
 
   it('CA23: com mensagens diretas desligadas no site, nenhuma notificação é gravada', async () => {

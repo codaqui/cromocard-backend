@@ -31,6 +31,7 @@ export const notificationsService = new NotificationsService({
   repository: new PrismaNotificationsRepository(prisma),
   preferences: notificationPreferencesService,
   publisher: new NotificationPublisher(socketEmitter, logger),
+  logger,
 });
 
 export const globalNotificationsService = new GlobalNotificationsService({

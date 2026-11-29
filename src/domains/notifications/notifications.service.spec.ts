@@ -20,17 +20,20 @@ describe('NotificationsService', () => {
   let service: NotificationsService;
   let published: NotificationRecord[];
   let blockedInApp: Set<string>;
+  let logged: { details: object; message: string }[];
 
   beforeEach(() => {
     repository = new InMemoryNotificationsRepository();
     published = [];
     blockedInApp = new Set();
+    logged = [];
     service = new NotificationsService({
       repository,
       preferences: {
         allowsInApp: (userId, type) => Promise.resolve(!blockedInApp.has(`${userId}:${type}`)),
       },
       publisher: { publish: (records) => published.push(...records) },
+      logger: { error: (details, message) => logged.push({ details, message }) },
     });
   });
 
@@ -218,6 +221,20 @@ describe('NotificationsService', () => {
       await service.notifyNewMessage(fromBruno('Oi', 'c-2'));
 
       expect(newMessagesOf(ANA)).toHaveLength(2);
+    });
+
+    it('falha ao gravar a notificação vai para o log e não rejeita o envio da mensagem', async () => {
+      repository.createUnlessUnread = () => Promise.reject(new Error('banco fora'));
+
+      await expect(service.notifyNewMessage(fromBruno('Oi'))).resolves.toBeUndefined();
+
+      expect(published).toHaveLength(0);
+      expect(logged).toEqual([
+        expect.objectContaining({
+          message: 'Falha ao notificar a mensagem nova',
+          details: expect.objectContaining({ conversationId: 'c-1' }) as object,
+        }),
+      ]);
     });
 
     it('CA23: com mensagens diretas desligadas no site, nada é gravado nem publicado', async () => {

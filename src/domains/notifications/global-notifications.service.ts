@@ -175,10 +175,22 @@ export class GlobalNotificationsService {
         recipientCount: record.recipientCount,
       },
     });
-    await this.deps.realtime.publishDispatch(record.id);
     if (channelsOf(record).includes('EMAIL')) {
       const emailRecipients = recipients.filter(({ wantsEmail }) => wantsEmail);
       this.runInBackground(() => this.sendEmails(record, emailRecipients));
+    }
+    this.runInBackground(() => this.publishRealtime(record.id));
+  }
+
+  /** O disparo já foi gravado e auditado: a falha do tempo real só vai para o log (ADR-075, item 4). */
+  private async publishRealtime(globalNotificationId: string) {
+    try {
+      await this.deps.realtime.publishDispatch(globalNotificationId);
+    } catch (error) {
+      this.deps.logger.error(
+        { err: error, globalNotificationId },
+        'Falha ao publicar o disparo em tempo real',
+      );
     }
   }
 
