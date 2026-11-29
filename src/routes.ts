@@ -1,27 +1,40 @@
 import { Router } from 'express';
 import swaggerUi from 'swagger-ui-express';
 
+import { API_PREFIX } from '@/config/api';
 import { env } from '@/config/env';
 import { buildOpenApiDocument } from '@/config/swagger';
 import { chatModule } from '@/domains/chat/chat.module';
-import { contactModerationModule } from '@/domains/chat/moderation/contact-moderation.module';
+import {
+  contactBlocksModule,
+  contactReportsModule,
+} from '@/domains/chat/contact-moderation.module';
 import { authModule, authService } from '@/domains/auth/auth.module';
+import { cardsModule } from '@/domains/catalog/cards/cards.module';
 import { catalogModule } from '@/domains/catalog/catalog.module';
+import {
+  cardConditionsModule,
+  cardOptionsModule,
+} from '@/domains/catalog/card-options/card-options.module';
 import { catalogRequestVotesModule } from '@/domains/catalog/requests/catalog-request-votes.module';
 import { catalogRequestsModule } from '@/domains/catalog/requests/catalog-requests.module';
+import { collectionModule } from '@/domains/collection/collection.module';
 import { dashboardModule } from '@/domains/admin/dashboard/dashboard.module';
 import { financeModule } from '@/domains/admin/finance/finance.module';
 import { reportsModule } from '@/domains/admin/reports/reports.module';
 import { publicSettingsModule, settingsModule } from '@/domains/admin/settings/settings.module';
 import { communityAdminModule } from '@/domains/community/community.module';
+import { sellerListingsModule } from '@/domains/marketplace/listings/seller-listings.module';
 import { uploadsModule } from '@/domains/uploads/uploads.module';
 import { globalNotificationsModule } from '@/domains/notifications/notifications.module';
+import {
+  connectedAccountsModule,
+  paymentsWebhookModule,
+} from '@/domains/marketplace/payments/payments.module';
 import { createUsersModule } from '@/domains/users/users.module';
 import type { DomainModule } from '@/shared/types/domain-module';
 import { auditLogsModule } from '@/domains/admin/audit-logs/audit-logs.module';
 import { sellerVerificationsModule } from '@/domains/admin/seller-verifications/seller-verifications.module';
-
-const API_PREFIX = '/api/v1';
 
 const sharedModules: DomainModule[] = [
   authModule,
@@ -29,8 +42,12 @@ const sharedModules: DomainModule[] = [
   dashboardModule,
   financeModule,
   catalogModule,
+  cardsModule,
+  cardOptionsModule,
+  cardConditionsModule,
   catalogRequestsModule,
   catalogRequestVotesModule,
+  collectionModule,
   reportsModule,
   settingsModule,
   publicSettingsModule,
@@ -39,6 +56,10 @@ const sharedModules: DomainModule[] = [
   globalNotificationsModule,
   sellerVerificationsModule,
   chatModule,
+  contactBlocksModule,
+  connectedAccountsModule,
+  paymentsWebhookModule,
+  sellerListingsModule,
 ];
 
 export interface RoutesOptions {
@@ -47,7 +68,7 @@ export interface RoutesOptions {
 }
 
 export function createRoutes({ withUploads }: RoutesOptions): Router {
-  const uploadModules = [uploadsModule, contactModerationModule];
+  const uploadModules = [uploadsModule, contactReportsModule];
   const domainModules = withUploads ? [...sharedModules, ...uploadModules] : sharedModules;
   const routes = Router();
 
