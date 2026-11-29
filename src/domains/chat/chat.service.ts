@@ -4,6 +4,8 @@ import {
   ContactBlockedError,
   ContactNotFoundError,
   ConversationNotFoundError,
+  ReplyTargetInvalidError,
+  ReplyTargetUnavailableError,
 } from './chat.errors';
 import type { ChatRepository } from './chat.repository';
 import type { ChatMessage, ConversationSummary } from './chat.types';
@@ -24,6 +26,7 @@ export type ChatStore = Pick<
   | 'markAsRead'
   | 'createMessage'
   | 'findOrCreateDirectConversation'
+  | 'findReplyTarget'
   | 'listPartnerIds'
 >;
 
@@ -32,6 +35,15 @@ export type ContactsStore = Pick<ContactsRepository, 'search' | 'isReachable'>;
 export interface StartedConversation {
   conversation: ConversationSummary;
   created: boolean;
+}
+
+export interface NewMessageNotifier {
+  notifyNewMessage(event: {
+    recipientId: string;
+    conversationId: string;
+    author: { name: string; username: string | null };
+    content: string;
+  }): Promise<void>;
 }
 
 export interface SentMessage {
@@ -43,6 +55,7 @@ export class ChatService {
   constructor(
     private readonly repository: ChatStore,
     private readonly contacts: ContactsStore,
+    private readonly notifier: NewMessageNotifier,
   ) {}
 
   listContacts(userId: string, query: ContactsQuery) {
@@ -75,14 +88,24 @@ export class ChatService {
     await this.repository.markAsRead(conversationId, userId);
   }
 
-  async sendMessage(
-    userId: string,
-    { conversationId, content }: SendMessageInput,
-  ): Promise<SentMessage> {
-    const { contact, block } = await this.conversationOf(userId, conversationId);
+  async sendMessage(userId: string, input: SendMessageInput): Promise<SentMessage> {
+    const { contact, block } = await this.conversationOf(userId, input.conversationId);
     if (block) throw new ContactBlockedError();
-    const message = await this.repository.createMessage(conversationId, userId, content);
+    if (input.replyToId) await this.ensureReplyTarget(input.conversationId, input.replyToId);
+    const message = await this.repository.createMessage({ ...input, authorId: userId });
+    await this.notifier.notifyNewMessage({
+      recipientId: contact.id,
+      conversationId: input.conversationId,
+      author: message.author,
+      content: message.content,
+    });
     return { message, recipientId: contact.id };
+  }
+
+  private async ensureReplyTarget(conversationId: string, replyToId: string): Promise<void> {
+    const target = await this.repository.findReplyTarget(replyToId);
+    if (target?.conversationId !== conversationId) throw new ReplyTargetInvalidError();
+    if (target.deletedAt) throw new ReplyTargetUnavailableError();
   }
 
   listPartnerIds(userId: string): Promise<string[]> {
