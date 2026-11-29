@@ -37,6 +37,15 @@ export interface StartedConversation {
   created: boolean;
 }
 
+export interface NewMessageNotifier {
+  notifyNewMessage(event: {
+    recipientId: string;
+    conversationId: string;
+    author: { name: string; username: string | null };
+    content: string;
+  }): Promise<void>;
+}
+
 export interface SentMessage {
   message: ChatMessage;
   recipientId: string;
@@ -46,6 +55,7 @@ export class ChatService {
   constructor(
     private readonly repository: ChatStore,
     private readonly contacts: ContactsStore,
+    private readonly notifier: NewMessageNotifier,
   ) {}
 
   listContacts(userId: string, query: ContactsQuery) {
@@ -83,6 +93,12 @@ export class ChatService {
     if (block) throw new ContactBlockedError();
     if (input.replyToId) await this.ensureReplyTarget(input.conversationId, input.replyToId);
     const message = await this.repository.createMessage({ ...input, authorId: userId });
+    await this.notifier.notifyNewMessage({
+      recipientId: contact.id,
+      conversationId: input.conversationId,
+      author: message.author,
+      content: message.content,
+    });
     return { message, recipientId: contact.id };
   }
 
