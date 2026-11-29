@@ -2,6 +2,7 @@ import type { OpenAPIRegistry, RouteConfig } from '@asteasolutions/zod-to-openap
 
 import { z } from '@/lib/zod';
 
+import { buyerOrdersListPath, orderDetailSchema } from './buyer-orders.swagger';
 import { createOrderSchema, orderIdParamSchema } from './orders.validator';
 
 const tags = ['Marketplace - Pedidos'];
@@ -19,6 +20,7 @@ export const orderResultSchema = z.object({
 });
 
 export const ordersPaths: RouteConfig[] = [
+  buyerOrdersListPath,
   {
     method: 'post',
     path: '/orders',
@@ -48,10 +50,11 @@ export const ordersPaths: RouteConfig[] = [
     path: '/orders/{id}',
     tags,
     security,
-    summary: 'Resultado do pedido para o comprador: número, carta, total e situação (CCD072)',
+    summary: 'Detalhe do pedido para o comprador (CCD072 e CCD077)',
     request: { params: orderIdParamSchema },
     responses: {
-      200: { description: 'Pedido', ...json(z.object({ data: orderResultSchema })) },
+      200: { description: 'Pedido', ...json(z.object({ data: orderDetailSchema })) },
+      400: { description: 'VALIDATION_ERROR: id inválido' },
       401: { description: 'UNAUTHORIZED' },
       404: { description: 'ORDER_NOT_FOUND: inexistente ou de outra pessoa' },
     },
