@@ -12,6 +12,8 @@ export interface NewNotification {
   referenceLink?: string;
 }
 
+export type UniqueNotification = NewNotification & { referenceLink: string };
+
 export interface NotificationRecord {
   id: string;
   userId: string;
@@ -47,7 +49,8 @@ export interface NotificationsRepository {
   clearAll(userId: string): Promise<number>;
   remove(userId: string, id: string): Promise<boolean>;
   findByGlobalNotification(globalNotificationId: string): Promise<NotificationRecord[]>;
-  hasUnread(userId: string, type: NotificationType, referenceLink: string): Promise<boolean>;
+  /** Grava só se não houver uma não lida do mesmo tipo e link; devolve `null` quando já havia. */
+  createUnlessUnread(notification: UniqueNotification): Promise<NotificationRecord | null>;
 }
 
 const NOTIFICATION_SELECT = {
@@ -151,11 +154,21 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
     });
   }
 
-  async hasUnread(userId: string, type: NotificationType, referenceLink: string): Promise<boolean> {
-    const found = await this.prisma.notification.findFirst({
-      where: { userId, type, referenceLink, isRead: false, ...notDeleted },
-      select: { id: true },
+  /**
+   * A trava por usuário, tipo e link serializa duas mensagens que chegam juntas (duas abas, quem digita
+   * rápido): a segunda só lê depois que a primeira gravou, e o CA16 continua valendo.
+   */
+  createUnlessUnread(notification: UniqueNotification): Promise<NotificationRecord | null> {
+    const { userId, type, referenceLink } = notification;
+    const lockKey = `${userId}:${type}:${referenceLink}`;
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
+      const unread = await tx.notification.findFirst({
+        where: { userId, type, referenceLink, isRead: false, ...notDeleted },
+        select: { id: true },
+      });
+      if (unread) return null;
+      return tx.notification.create({ data: notification, select: NOTIFICATION_SELECT });
     });
-    return found !== null;
   }
 }

@@ -1,15 +1,14 @@
 import { createServer, type Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { createAdapter } from '@socket.io/postgres-adapter';
-import pg from 'pg';
+import type pg from 'pg';
 import { io as connect, type Socket as ClientSocket } from 'socket.io-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { env } from '@/config/env';
 import { notificationsService } from '@/domains/notifications/notifications.module';
 import { signAccessToken } from '@/lib/jwt';
 import { prisma } from '@/lib/prisma';
+import { closeSocketEmitter, createNotifyPool, createPostgresAdapter } from '@/lib/socket-emitter';
 import { runInTransaction } from '@/lib/transaction';
 import { createSocketServer } from '@/socket/socket-server';
 import type { AppSocketServer } from '@/socket/socket.types';
@@ -62,9 +61,9 @@ const messageFor = (userId: string) => ({
 });
 
 beforeAll(async () => {
-  pool = new pg.Pool({ connectionString: env.DATABASE_URL });
+  pool = createNotifyPool();
   httpServer = createServer();
-  io = createSocketServer(httpServer, { adapter: createAdapter(pool) });
+  io = createSocketServer(httpServer, { adapter: createPostgresAdapter(pool) });
   await new Promise<void>((resolve) => httpServer.listen(0, resolve));
   url = `http://localhost:${(httpServer.address() as AddressInfo).port}`;
 });
@@ -72,7 +71,7 @@ beforeAll(async () => {
 afterAll(async () => {
   clients.forEach((socket) => socket.disconnect());
   await new Promise<void>((resolve) => void io.close(() => resolve()));
-  await pool.end();
+  await Promise.all([pool.end(), closeSocketEmitter()]);
   const dispatches = await prisma.globalNotification.findMany({
     where: { adminId: { in: createdUserIds } },
     select: { id: true },

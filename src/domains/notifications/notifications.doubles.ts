@@ -4,6 +4,7 @@ import type {
   NotificationRecord,
   NotificationsRepository,
   TypeReadCount,
+  UniqueNotification,
 } from './notifications.repository';
 
 const byNewestFirst = (a: NotificationRecord, b: NotificationRecord) =>
@@ -38,16 +39,16 @@ export class InMemoryNotificationsRepository implements NotificationsRepository 
     return full;
   }
 
-  hasUnread(userId: string, type: string, referenceLink: string): Promise<boolean> {
-    return Promise.resolve(
-      this.records.some(
-        (record) =>
-          record.userId === userId &&
-          record.type === type &&
-          record.referenceLink === referenceLink &&
-          !record.isRead,
-      ),
+  createUnlessUnread(notification: UniqueNotification): Promise<NotificationRecord | null> {
+    const { userId, type, referenceLink } = notification;
+    const unread = this.records.some(
+      (record) =>
+        record.userId === userId &&
+        record.type === type &&
+        record.referenceLink === referenceLink &&
+        !record.isRead,
     );
+    return unread ? Promise.resolve(null) : this.create(notification);
   }
 
   create(notification: NewNotification): Promise<NotificationRecord> {

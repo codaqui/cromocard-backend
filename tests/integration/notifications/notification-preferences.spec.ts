@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '@/app';
 import { NOTIFICATION_EVENTS } from '@/domains/notifications/notification-types';
 import type { UserRole } from '@/generated/prisma/client';
-import { signAccessToken } from '@/lib/jwt';
+import { signAccessToken, verifyAccessToken } from '@/lib/jwt';
 import { prisma } from '@/lib/prisma';
 
 const app = createApp();
@@ -33,7 +33,7 @@ const allOn = () => ({
   events: NOTIFICATION_EVENTS.map((event) => ({ event, inApp: true, email: true })),
 });
 
-const call = (method: 'get' | 'put' | 'delete', auth = token) =>
+const call = (method: 'get' | 'patch' | 'delete', auth = token) =>
   request(app)[method](BASE).set('Authorization', `Bearer ${auth}`);
 
 beforeAll(async () => {
@@ -59,7 +59,7 @@ describe('/me/notification-preferences', () => {
       item.event === 'GROUP_INVITES' ? { ...item, email: false } : item,
     );
 
-    const saved = await call('put').send(choice);
+    const saved = await call('patch').send(choice);
     const reopened = (await call('get')).body as PreferencesBody;
 
     expect(saved.status).toBe(200);
@@ -70,22 +70,44 @@ describe('/me/notification-preferences', () => {
     });
   });
 
-  it('CA8: restaurar os padrões volta tudo a ligado, e salvar de novo reaproveita as linhas', async () => {
-    await call('put').send({ ...allOn(), channels: { inApp: false, email: true } });
+  it('CA8: restaurar os padrões responde 204 e volta tudo a ligado', async () => {
+    await call('patch').send({ ...allOn(), channels: { inApp: false, email: true } });
 
     const restored = await call('delete');
-    await call('put').send(allOn());
 
-    expect((restored.body as PreferencesBody).data).toEqual(allOn());
+    expect(restored.status).toBe(204);
+    expect(restored.body).toEqual({});
     expect((await call('get')).body).toEqual({ data: allOn() });
+  });
+
+  it('depois de restaurar, salvar de novo reativa as linhas excluídas, sem esbarrar no índice único (ADR-074, item 2)', async () => {
+    const { id: userId } = verifyAccessToken(token);
+    await call('patch').send(allOn());
+    await call('delete');
+    const rows = await prisma.notificationPreference.count({ where: { userId } });
+
+    const resaved = await call('patch').send({
+      ...allOn(),
+      channels: { inApp: false, email: true },
+    });
+
+    expect(resaved.status).toBe(200);
+    expect(((await call('get')).body as PreferencesBody).data.channels).toEqual({
+      inApp: false,
+      email: true,
+    });
+    expect(await prisma.notificationPreference.count({ where: { userId } })).toBe(rows);
+    expect(await prisma.notificationPreference.count({ where: { userId, deletedAt: null } })).toBe(
+      rows,
+    );
   });
 
   it('recusa evento faltando ou repetido com 400', async () => {
     const missing = { ...allOn(), events: allOn().events.slice(1) };
     const repeated = { ...allOn(), events: [...allOn().events.slice(1), allOn().events[1]] };
 
-    await expect(call('put').send(missing)).resolves.toMatchObject({ status: 400 });
-    await expect(call('put').send(repeated)).resolves.toMatchObject({ status: 400 });
+    await expect(call('patch').send(missing)).resolves.toMatchObject({ status: 400 });
+    await expect(call('patch').send(repeated)).resolves.toMatchObject({ status: 400 });
   });
 
   it('sem token responde 401 e o administrador responde 403', async () => {

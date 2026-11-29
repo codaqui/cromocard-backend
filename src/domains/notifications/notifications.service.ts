@@ -14,6 +14,7 @@ import type {
   NotificationPageQuery,
   NotificationRecord,
   NotificationsRepository,
+  UniqueNotification,
 } from './notifications.repository';
 import type { ListNotificationsQuery, NotificationFilter } from './notifications.validator';
 
@@ -27,6 +28,7 @@ export interface NotificationsServiceDeps {
   repository: NotificationsRepository;
   preferences: { allowsInApp(userId: string, type: string): Promise<boolean> };
   publisher: { publish(records: readonly NotificationRecord[]): void };
+  logger: { error(details: object, message: string): void };
 }
 
 function filterCriteria(filter: NotificationFilter): Partial<NotificationPageQuery> {
@@ -86,14 +88,23 @@ export class NotificationsService {
     });
   }
 
-  async notifyOnce(notification: NewNotification & { referenceLink: string }): Promise<void> {
-    const { userId, type, referenceLink } = notification;
-    if (await this.deps.repository.hasUnread(userId, type, referenceLink)) return;
-    await this.notify(notification);
+  /** A mensagem já foi gravada: uma falha aqui vai para o log e não desfaz o envio (ADR-075, item 4). */
+  async notifyNewMessage(event: NewMessageEvent): Promise<void> {
+    try {
+      await this.notifyOnce(newMessageNotification(event));
+    } catch (error) {
+      this.deps.logger.error(
+        { err: error, conversationId: event.conversationId },
+        'Falha ao notificar a mensagem nova',
+      );
+    }
   }
 
-  notifyNewMessage(event: NewMessageEvent): Promise<void> {
-    return this.notifyOnce(newMessageNotification(event));
+  private async notifyOnce(notification: UniqueNotification): Promise<void> {
+    const allowed = await this.deps.preferences.allowsInApp(notification.userId, notification.type);
+    if (!allowed) return;
+    const record = await this.deps.repository.createUnlessUnread(notification);
+    if (record) this.deps.publisher.publish([record]);
   }
 
   async publishDispatch(globalNotificationId: string): Promise<void> {

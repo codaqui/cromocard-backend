@@ -2,6 +2,7 @@ import { createAdapter } from '@socket.io/postgres-adapter';
 import pg from 'pg';
 
 import { env } from '@/config/env';
+import { logger } from '@/config/logger';
 
 export interface RoomEmitter {
   emit(event: string, ...args: unknown[]): unknown;
@@ -45,15 +46,47 @@ export class PostgresSocketEmitter implements SocketEmitter {
   }
 }
 
-let emitter: PostgresSocketEmitter | null = null;
+/**
+ * Pool do tempo real (ADR-075). O ouvinte de `error` é obrigatório: sem ele, um cliente ocioso que
+ * perde a conexão (restart do PostgreSQL, rede) vira exceção não tratada e derruba o processo.
+ */
+export function createNotifyPool(max?: number): pg.Pool {
+  const pool = new pg.Pool({ connectionString: env.DATABASE_URL, max });
+  pool.on('error', (error) => {
+    logger.error({ err: error }, 'Conexão do PostgreSQL do tempo real caiu');
+  });
+  return pool;
+}
 
+let emitter: SocketEmitter | null = null;
+let emitterPool: pg.Pool | null = null;
+
+/** No `ws`, quem emite é o próprio `io`, sem passar pelo banco (ADR-075, item 2). */
+export function useSocketEmitter(server: SocketEmitter): void {
+  emitter = server;
+}
+
+/** Na `api`, o emitter faz `pg_notify` no formato do adapter (ADR-075, item 1). */
 export function socketEmitter(): SocketEmitter {
-  emitter ??= new PostgresSocketEmitter(
-    new pg.Pool({ connectionString: env.DATABASE_URL, max: EMITTER_POOL_SIZE }),
-  );
+  if (!emitter) {
+    emitterPool = createNotifyPool(EMITTER_POOL_SIZE);
+    emitter = new PostgresSocketEmitter(emitterPool);
+  }
   return emitter;
 }
 
-export function createPostgresAdapter(): ReturnType<typeof createAdapter> {
-  return createAdapter(new pg.Pool({ connectionString: env.DATABASE_URL }));
+/** Fecha o pool do emitter, se ele foi aberto, no desligamento do processo. */
+export async function closeSocketEmitter(): Promise<void> {
+  const pool = emitterPool;
+  emitter = null;
+  emitterPool = null;
+  await pool?.end();
+}
+
+export function createPostgresAdapter(pool: pg.Pool): ReturnType<typeof createAdapter> {
+  return createAdapter(pool, {
+    errorHandler: (error) => {
+      logger.error({ err: error }, 'Falha no adapter do Socket.IO');
+    },
+  });
 }

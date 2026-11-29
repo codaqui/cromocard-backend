@@ -12,13 +12,20 @@ export interface LastMessage {
   createdAt: Date;
 }
 
+export type ContactBlock = 'BY_ME' | 'BY_CONTACT' | null;
+
 export interface ConversationSummary {
   id: string;
   contact: Contact;
+  block: ContactBlock;
   lastMessage: LastMessage | null;
   unreadCount: number;
   createdAt: Date;
 }
+
+export type QuotedMessage =
+  | { id: string; authorUsername: string | null; content: string; unavailable: false }
+  | { id: string; authorUsername: string | null; unavailable: true };
 
 export interface ChatMessage {
   id: string;
@@ -27,6 +34,19 @@ export interface ChatMessage {
   content: string;
   isRead: boolean;
   createdAt: Date;
+  replyTo: QuotedMessage | null;
+}
+
+export interface NewMessage {
+  conversationId: string;
+  authorId: string;
+  content: string;
+  replyToId?: string;
+}
+
+export interface ReplyTarget {
+  conversationId: string;
+  deletedAt: Date | null;
 }
 
 export interface ConversationTotals {

@@ -31,6 +31,7 @@ export const notificationsService = new NotificationsService({
   repository: new PrismaNotificationsRepository(prisma),
   preferences: notificationPreferencesService,
   publisher: new NotificationPublisher(socketEmitter, logger),
+  logger,
 });
 
 export const globalNotificationsService = new GlobalNotificationsService({
@@ -51,7 +52,7 @@ export const globalNotificationsModule: DomainModule = {
 };
 
 export const notificationsModule: DomainModule = {
-  basePath: '/notifications',
+  basePath: '/me/notifications',
   router: createNotificationsRoutes(new NotificationsController(notificationsService)),
   registerDocs: registerNotificationsDocs,
 };

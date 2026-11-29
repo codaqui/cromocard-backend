@@ -1,6 +1,37 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { PostgresSocketEmitter } from './socket-emitter';
+import {
+  closeSocketEmitter,
+  createNotifyPool,
+  createPostgresAdapter,
+  PostgresSocketEmitter,
+  socketEmitter,
+  useSocketEmitter,
+} from './socket-emitter';
+
+const { loggedErrors, adapterOptions } = vi.hoisted(() => ({
+  loggedErrors: [] as { details: object; message: string }[],
+  adapterOptions: [] as { errorHandler?: (error: Error) => void }[],
+}));
+
+vi.mock('@/config/logger', () => ({
+  logger: {
+    error: (details: object, message: string) => loggedErrors.push({ details, message }),
+  },
+}));
+
+vi.mock('@socket.io/postgres-adapter', () => ({
+  createAdapter: (_pool: unknown, options: { errorHandler?: (error: Error) => void }) => {
+    adapterOptions.push(options);
+    return () => undefined;
+  },
+}));
+
+afterEach(async () => {
+  loggedErrors.length = 0;
+  adapterOptions.length = 0;
+  await closeSocketEmitter();
+});
 
 function recordingClient() {
   const queries: { text: string; values: unknown[] }[] = [];
@@ -53,5 +84,54 @@ describe('PostgresSocketEmitter', () => {
       new PostgresSocketEmitter(client).to('user:ana').emit('evento', 'x'.repeat(9000)),
     ).rejects.toThrow('Evento grande demais para o pg_notify');
     expect(queries).toHaveLength(0);
+  });
+});
+
+describe('createNotifyPool', () => {
+  it('registra a queda de uma conexão ociosa no log em vez de derrubar o processo (ADR-075, item 4)', async () => {
+    const pool = createNotifyPool(1);
+
+    expect(() => pool.emit('error', new Error('conexão encerrada'))).not.toThrow();
+
+    expect(loggedErrors).toEqual([
+      expect.objectContaining({ message: 'Conexão do PostgreSQL do tempo real caiu' }),
+    ]);
+    await pool.end();
+  });
+});
+
+describe('socketEmitter', () => {
+  it('na api, publica pelo pg_notify', () => {
+    expect(socketEmitter()).toBeInstanceOf(PostgresSocketEmitter);
+  });
+
+  it('no ws, usa o próprio io registrado, sem abrir pool (ADR-075, item 2)', () => {
+    const io = { to: () => ({ emit: () => true }) };
+
+    useSocketEmitter(io);
+
+    expect(socketEmitter()).toBe(io);
+  });
+
+  it('volta a criar o emitter do pg_notify depois de fechado', async () => {
+    useSocketEmitter({ to: () => ({ emit: () => true }) });
+
+    await closeSocketEmitter();
+
+    expect(socketEmitter()).toBeInstanceOf(PostgresSocketEmitter);
+  });
+});
+
+describe('createPostgresAdapter', () => {
+  it('manda as falhas do adapter para o log (ADR-075, item 4)', () => {
+    const pool = createNotifyPool();
+
+    createPostgresAdapter(pool);
+    adapterOptions[0]?.errorHandler?.(new Error('falha no LISTEN'));
+
+    expect(loggedErrors).toEqual([
+      expect.objectContaining({ message: 'Falha no adapter do Socket.IO' }),
+    ]);
+    void pool.end();
   });
 });

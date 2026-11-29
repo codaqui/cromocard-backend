@@ -34,9 +34,8 @@ export class NotificationPreferencesService {
     return this.get(userId);
   }
 
-  async restore(userId: string): Promise<NotificationPreferences> {
+  async restore(userId: string): Promise<void> {
     await this.repository.removeAll(userId);
-    return this.get(userId);
   }
 
   async allowsInApp(userId: string, type: string): Promise<boolean> {

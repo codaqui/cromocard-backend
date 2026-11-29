@@ -155,6 +155,7 @@ describe('GlobalNotificationsService', () => {
   let syncMailFailure: Error | null;
   let logger: { error: Mock<GlobalNotificationsLogger['error']> };
   let published: string[];
+  let realtimeFailure: Error | null;
   let clock: Date;
   let service: GlobalNotificationsService;
 
@@ -169,6 +170,7 @@ describe('GlobalNotificationsService', () => {
     syncMailFailure = null;
     logger = { error: vi.fn<GlobalNotificationsLogger['error']>() };
     published = [];
+    realtimeFailure = null;
     clock = NOW;
     service = new GlobalNotificationsService({
       repository,
@@ -186,6 +188,7 @@ describe('GlobalNotificationsService', () => {
       frontendUrl: 'https://cromocard.dev',
       realtime: {
         publishDispatch: (id) => {
+          if (realtimeFailure) return Promise.reject(realtimeFailure);
           published.push(id);
           return Promise.resolve();
         },
@@ -220,13 +223,28 @@ describe('GlobalNotificationsService', () => {
         details: { audience: 'ALL', channels: 'IN_APP', recipientCount: 3 },
       }),
     ]);
-    expect(background).toHaveLength(0);
+    await runBackground();
+    expect(sent).toHaveLength(0);
   });
 
   it('CCD053 CA21: publica em tempo real as notificações do disparo entregue', async () => {
     const view = await service.dispatch(ADMIN.id, input());
+    await runBackground();
 
     expect(published).toEqual([view.id]);
+  });
+
+  it('CCD053: a falha do tempo real vai para o log e não derruba o disparo já gravado', async () => {
+    realtimeFailure = new Error('pg_notify fora');
+
+    const view = await service.dispatch(ADMIN.id, input());
+    await runBackground();
+
+    expect(view.status).toBe('SENT');
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ globalNotificationId: view.id }),
+      'Falha ao publicar o disparo em tempo real',
+    );
   });
 
   it('CCD053 CA23: quem desligou o site na chave geral não recebe na central nem conta a menos', async () => {

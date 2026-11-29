@@ -37,7 +37,7 @@ const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema }
 const paths: RouteConfig[] = [
   {
     method: 'get',
-    path: '/notifications',
+    path: '/me/notifications',
     tags,
     security,
     summary: 'Notificações do usuário, da mais recente para a mais antiga, por cursor (CCD053)',
@@ -58,7 +58,7 @@ const paths: RouteConfig[] = [
   },
   {
     method: 'patch',
-    path: '/notifications/{id}/read',
+    path: '/me/notifications/{id}/read',
     tags,
     security,
     summary: 'Marca uma notificação como lida (CCD053)',
