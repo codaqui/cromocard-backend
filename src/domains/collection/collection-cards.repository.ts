@@ -1,6 +1,8 @@
 import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 import type { CollectionCardStatus } from '@/generated/prisma/enums';
 import { notDeleted } from '@/shared/utils/soft-delete';
+
+import { visibleCardSql } from './visible-card.sql';
 import type { DateRange } from '@/shared/utils/time-zone';
 
 import { activeCardsOf, OWNED_STATUSES } from './collection.repository';
@@ -104,10 +106,7 @@ function collectionCardsJoins(collectionId: string): Prisma.Sql {
 }
 
 function whereOf(filter: CollectionCardsFilter): Prisma.Sql {
-  const conditions = [
-    Prisma.sql`c.deleted_at IS NULL AND c.status = 'ACTIVE'`,
-    ...filterConditions(filter),
-  ];
+  const conditions = [visibleCardSql('c'), ...filterConditions(filter)];
   return Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`;
 }
 

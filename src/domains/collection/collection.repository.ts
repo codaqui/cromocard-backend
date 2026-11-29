@@ -4,6 +4,8 @@ import { NotFoundError } from '@/shared/errors/http-errors';
 import { isUniqueConstraintError } from '@/shared/errors/unique-constraint';
 import { notDeleted } from '@/shared/utils/soft-delete';
 
+import { visibleCardSql } from './visible-card.sql';
+
 export const OWNED_STATUSES: CollectionCardStatus[] = ['OWNED', 'DUPLICATE'];
 
 export interface CollectionOwner {
@@ -112,7 +114,7 @@ export class PrismaCollectionRepository implements CollectionRepository {
                AS "extraCopies",
              max(cc.updated_at) AS "lastMarkedAt"
         FROM collection_cards cc
-        JOIN cards c ON c.id = cc.card_id AND c.deleted_at IS NULL AND c.status = 'ACTIVE'
+        JOIN cards c ON c.id = cc.card_id AND ${visibleCardSql('c')}
         JOIN albums a ON a.id = c.album_id AND a.deleted_at IS NULL
         JOIN user_albums ua ON ua.album_id = a.id
                            AND ua.collection_id = cc.collection_id
