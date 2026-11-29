@@ -79,8 +79,8 @@ export interface CardDuplicate {
 }
 
 const DUPLICATES_LIMIT = 5;
-const ACCENTED = 'áàâãäéèêëíìîïóòôõöúùûüçñ';
-const PLAIN = 'aaaaaeeeeiiiiooooouuuucn';
+const ACCENTED = 'áàâãäåéèêëíìîïóòôõöøúùûüýÿçñ';
+const PLAIN = 'aaaaaaeeeeiiiioooooouuuuyycn';
 
 export interface CardIdentity {
   id: string;

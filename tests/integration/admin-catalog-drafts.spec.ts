@@ -199,6 +199,15 @@ describe('rascunho de carta (CCD106)', () => {
     ]);
   });
 
+  it('CA6: compara também ñ, å, ø e ý sem acento', async () => {
+    const draft = await createDraft({ name: `${MARKER} Ñandú Åsø Ýr` });
+    const query = new URLSearchParams({ name: `${MARKER} nandu aso yr` });
+
+    const res = await asAdmin().get(`/cards/duplicates?${query.toString()}`);
+
+    expect((res.body as { data: { id: string }[] }).data.map(({ id }) => id)).toEqual([draft.id]);
+  });
+
   it('CA6: a carta em edição não é duplicata dela mesma', async () => {
     const draft = await createDraft({ name: `${MARKER} Zapdos` });
     const query = new URLSearchParams({ name: `${MARKER} Zapdos`, excludeId: draft.id });
