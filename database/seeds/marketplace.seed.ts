@@ -66,6 +66,7 @@ const marketplaceSchema = z.object({
       deliveredHoursAgo: z.number().int().min(0).optional(),
       releasedHoursAgo: z.number().int().min(0).optional(),
       trackingCode: z.string().max(40).optional(),
+      labelId: z.string().max(60).optional(),
       cancelReason: z.string().max(255).optional(),
     }),
   ),
@@ -101,10 +102,21 @@ const TRACKING_URL = 'https://www.melhorrastreio.com.br/rastreio/';
 
 const isPaid = (order: SeedOrder) => PAID_STATUSES.includes(order.payment);
 
-const trackingOf = ({ trackingCode }: SeedOrder) => ({
+const trackingOf = ({ trackingCode, labelId }: SeedOrder) => ({
+  shippingLabelId: labelId ?? null,
   trackingCode: trackingCode ?? null,
   trackingUrl: trackingCode ? `${TRACKING_URL}${trackingCode}` : null,
 });
+
+/** Ids dos serviços do frete falso (`FakeShippingProvider`), para gerar a etiqueta dos pedidos pagos (CCD109). */
+const FAKE_SERVICE_ID_BY_METHOD: Readonly<Record<string, string>> = {
+  'Jadlog .Package': '3',
+  'Correios PAC': '1',
+  'Correios SEDEX': '2',
+};
+
+export const shippingServiceOf = (shippingMethod: string): string | null =>
+  FAKE_SERVICE_ID_BY_METHOD[shippingMethod] ?? null;
 
 const timelineOf = (order: SeedOrder) => ({
   paidAt: isPaid(order) ? hoursAgo(order.paidHoursAgo) : null,
@@ -175,6 +187,7 @@ function toOrderData(order: SeedOrder) {
     shippingAmount: new Prisma.Decimal(order.shipping),
     totalAmount: itemsAmount.plus(order.shipping),
     shippingMethod: order.shippingMethod,
+    shippingService: shippingServiceOf(order.shippingMethod),
     status: order.status,
     cancelReason: order.cancelReason ?? null,
     ...trackingOf(order),
