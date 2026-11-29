@@ -1,11 +1,26 @@
 import { describe, expect, it } from 'vitest';
 
-import { BRASILIA_TIME_ZONE, monthIn, monthsWithin, startOfDayIn } from './time-zone';
+import {
+  BRASILIA_TIME_ZONE,
+  monthIn,
+  monthsWithin,
+  startOfDayIn,
+  startOfMonthIn,
+} from './time-zone';
 
 describe('time-zone', () => {
   it('acha a meia-noite de Brasília do dia', () => {
     expect(startOfDayIn(new Date('2026-10-29T13:00:00Z'), BRASILIA_TIME_ZONE)).toEqual(
       new Date('2026-10-29T03:00:00Z'),
+    );
+  });
+
+  it('acha a meia-noite de Brasília do primeiro dia do mês, mesmo nas primeiras horas do dia 1 em UTC', () => {
+    expect(startOfMonthIn(new Date('2026-12-01T02:00:00Z'), BRASILIA_TIME_ZONE)).toEqual(
+      new Date('2026-11-01T03:00:00Z'),
+    );
+    expect(startOfMonthIn(new Date('2026-11-29T20:00:00Z'), BRASILIA_TIME_ZONE)).toEqual(
+      new Date('2026-11-01T03:00:00Z'),
     );
   });
 

@@ -34,6 +34,11 @@ export function startOfDayIn(instant: Date, timeZone: string): Date {
   return new Date(midnightAsUtc - offsetInMs(new Date(midnightAsUtc), timeZone));
 }
 
+export function startOfMonthIn(instant: Date, timeZone: string): Date {
+  const { year, month } = zonedParts(instant, timeZone);
+  return startOfDayIn(new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, 1, 12)), timeZone);
+}
+
 export function daysBefore(instant: Date, days: number): Date {
   return new Date(instant.getTime() - days * DAY_IN_MS);
 }
