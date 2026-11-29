@@ -9,6 +9,7 @@ import { seedChat, seedChatReports } from './chat.seed';
 import { seedCollection } from './collection.seed';
 import { seedCommunity } from './community.seed';
 import { seedMarketplace, uploadListingPhotos } from './marketplace.seed';
+import { seedNotifications } from './notifications.seed';
 import { uploadSampleEvidence, uploadSampleImages } from './sample-images';
 import { seedOptionsFrom } from './seed-options';
 import { seedSellerVerifications } from './seller-verifications.seed';
@@ -48,6 +49,7 @@ async function seed(): Promise<void> {
   await seedMarketplace(prisma, await listingPhotosFor(options.isLocalDatabase));
   await seedChat(prisma);
   await seedWithSampleImages(options.isLocalDatabase);
+  await seedNotifications(prisma);
 
   logger.info(
     options.isLocalDatabase

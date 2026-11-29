@@ -4,8 +4,15 @@ import {
   ContactBlockedError,
   ContactNotFoundError,
   ConversationNotFoundError,
+  ReplyTargetInvalidError,
+  ReplyTargetUnavailableError,
 } from './chat.errors';
-import { ChatService, type ChatStore, type ContactsStore } from './chat.service';
+import {
+  ChatService,
+  type ChatStore,
+  type ContactsStore,
+  type NewMessageNotifier,
+} from './chat.service';
 import type { ChatMessage, ConversationSummary } from './chat.types';
 
 const ANA = 'ana';
@@ -28,10 +35,13 @@ const message: ChatMessage = {
   content: 'Oi',
   isRead: false,
   createdAt: new Date(),
+  replyTo: null,
 };
+const QUOTED = '0199a000-0000-7000-8000-0000000000aa';
 
 let store: { [K in keyof ChatStore]: ReturnType<typeof vi.fn> };
 let contacts: { [K in keyof ContactsStore]: ReturnType<typeof vi.fn> };
+let notifier: { notifyNewMessage: ReturnType<typeof vi.fn> };
 let service: ChatService;
 
 beforeEach(() => {
@@ -43,13 +53,19 @@ beforeEach(() => {
     markAsRead: vi.fn().mockResolvedValue(undefined),
     createMessage: vi.fn().mockResolvedValue(message),
     findOrCreateDirectConversation: vi.fn().mockResolvedValue({ id: CONVERSATION, created: true }),
+    findReplyTarget: vi.fn().mockResolvedValue({ conversationId: CONVERSATION, deletedAt: null }),
     listPartnerIds: vi.fn().mockResolvedValue(['elisa']),
   };
   contacts = {
     search: vi.fn().mockResolvedValue([]),
     isReachable: vi.fn().mockResolvedValue(true),
   };
-  service = new ChatService(store as unknown as ChatStore, contacts as unknown as ContactsStore);
+  notifier = { notifyNewMessage: vi.fn().mockResolvedValue(undefined) };
+  service = new ChatService(
+    store as unknown as ChatStore,
+    contacts as unknown as ContactsStore,
+    notifier as unknown as NewMessageNotifier,
+  );
 });
 
 describe('listConversations', () => {
@@ -115,7 +131,12 @@ describe('mensagens', () => {
       message,
       recipientId: 'elisa',
     });
-    expect(store.createMessage).toHaveBeenCalledWith(CONVERSATION, ANA, 'Oi');
+    expect(store.createMessage).toHaveBeenCalledWith({
+      conversationId: CONVERSATION,
+      content: 'Oi',
+      authorId: ANA,
+    });
+    expect(store.findReplyTarget).not.toHaveBeenCalled();
   });
 
   it.each(['BY_ME', 'BY_CONTACT'] as const)(
@@ -129,6 +150,64 @@ describe('mensagens', () => {
       expect(store.createMessage).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('responder uma mensagem (CCD045)', () => {
+  const reply = { conversationId: CONVERSATION, content: 'Quero sim', replyToId: QUOTED };
+
+  it('CA1: grava a resposta com a mensagem citada', async () => {
+    await service.sendMessage(ANA, reply);
+
+    expect(store.findReplyTarget).toHaveBeenCalledWith(QUOTED);
+    expect(store.createMessage).toHaveBeenCalledWith({ ...reply, authorId: ANA });
+  });
+
+  it.each([
+    ['de outra conversa', { conversationId: 'outra', deletedAt: null }],
+    ['que não existe', null],
+  ])('CA5: recusa com 400 a citação %s, sem gravar', async (_case, target) => {
+    store.findReplyTarget.mockResolvedValue(target);
+
+    await expect(service.sendMessage(ANA, reply)).rejects.toBeInstanceOf(ReplyTargetInvalidError);
+    expect(store.createMessage).not.toHaveBeenCalled();
+    expect(notifier.notifyNewMessage).not.toHaveBeenCalled();
+  });
+
+  it('CCD053 CA16: depois de gravar, avisa quem recebe com o autor e o texto da mensagem', async () => {
+    await service.sendMessage(ANA, { conversationId: CONVERSATION, content: 'Oi' });
+
+    expect(notifier.notifyNewMessage).toHaveBeenCalledWith({
+      recipientId: 'elisa',
+      conversationId: CONVERSATION,
+      author: message.author,
+      content: 'Oi',
+    });
+  });
+
+  it('CA4: recusa com 422 a citação de uma mensagem excluída, sem gravar', async () => {
+    store.findReplyTarget.mockResolvedValue({
+      conversationId: CONVERSATION,
+      deletedAt: new Date(),
+    });
+
+    await expect(service.sendMessage(ANA, reply)).rejects.toBeInstanceOf(
+      ReplyTargetUnavailableError,
+    );
+    expect(store.createMessage).not.toHaveBeenCalled();
+  });
+
+  it('CA8: com bloqueio, recusa antes de olhar a citação', async () => {
+    store.findConversation.mockResolvedValue(summary({ block: 'BY_CONTACT' }));
+
+    await expect(service.sendMessage(ANA, reply)).rejects.toBeInstanceOf(ContactBlockedError);
+    expect(store.findReplyTarget).not.toHaveBeenCalled();
+  });
+
+  it('CA7: se a gravação falhar, o erro sobe e nada é devolvido para emitir', async () => {
+    store.createMessage.mockRejectedValue(new Error('banco fora do ar'));
+
+    await expect(service.sendMessage(ANA, reply)).rejects.toThrow('banco fora do ar');
+  });
 });
 
 describe('Nova conversa (R13)', () => {
