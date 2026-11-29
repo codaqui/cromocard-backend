@@ -46,6 +46,7 @@ const envSchema = z.object({
   SHIPPING_DRIVER: z.enum(['fake', 'melhor-envio']).default('fake'),
   MELHOR_ENVIO_TOKEN: optionalText,
   MELHOR_ENVIO_BASE_URL: z.url().default('https://sandbox.melhorenvio.com.br'),
+  MELHOR_ENVIO_WEBHOOK_SECRET: optionalText,
   PAYMENT_RELEASE_DAYS: z.coerce.number().int().min(0).default(7),
 });
 

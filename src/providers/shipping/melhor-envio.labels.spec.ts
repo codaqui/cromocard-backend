@@ -1,0 +1,271 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { MelhorEnvioShippingProvider } from './melhor-envio.shipping-provider';
+import { rejectionReasonOf } from './melhor-envio.labels';
+import { labelInput } from './shipping.doubles';
+import { signShippingWebhook } from './shipping-webhook';
+import {
+  LABEL_FAILURE_MESSAGE,
+  ShippingLabelRejectedError,
+  ShippingProviderError,
+} from './shipping.errors';
+
+const BASE = 'https://sandbox.melhorenvio.com.br';
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+type Route = (url: string, init?: RequestInit) => Response | Promise<Response>;
+
+const urlOf = (input: string | URL | Request) =>
+  input instanceof Request ? input.url : input.toString();
+
+function providerWith(routes: Record<string, Route>) {
+  const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation((input, init) => {
+    const url = urlOf(input);
+    const key = Object.keys(routes).find((path) => url.startsWith(`${BASE}${path}`));
+    if (!key) return Promise.reject(new TypeError(`sem rota para ${url}`));
+    return Promise.resolve(routes[key]?.(url, init) ?? json({}, 404));
+  });
+  const provider = new MelhorEnvioShippingProvider({ baseUrl: BASE, token: 'token-teste', fetch });
+  return { provider, fetch };
+}
+
+const happyRoutes = (overrides: Record<string, Route> = {}): Record<string, Route> => ({
+  '/api/v2/me/cart': () => json({ id: 'ord-123' }),
+  '/api/v2/me/shipment/checkout': () => json({ purchase: { id: 'pur-1' } }),
+  '/api/v2/me/shipment/generate': () => json({ 'ord-123': { status: true, message: 'Gerada' } }),
+  '/api/v2/me/orders/ord-123': () => json({ tracking: 'AA123456789BR', self_tracking: 'ME123' }),
+  ...overrides,
+});
+
+const bodyOf = (fetch: ReturnType<typeof providerWith>['fetch'], path: string): unknown => {
+  const call = fetch.mock.calls.find(([url]) => urlOf(url) === `${BASE}${path}`);
+  return JSON.parse(call?.[1]?.body as string);
+};
+
+describe('MelhorEnvioShippingProvider — etiqueta (CCD109)', () => {
+  it('CA3: põe no carrinho, compra, gera e devolve o código da transportadora e o link de rastreio', async () => {
+    const { provider, fetch } = providerWith(happyRoutes());
+
+    await expect(provider.purchaseLabel(labelInput())).resolves.toEqual({
+      labelId: 'ord-123',
+      trackingCode: 'AA123456789BR',
+      trackingUrl: 'https://www.melhorrastreio.com.br/rastreio/AA123456789BR',
+    });
+    expect(fetch.mock.calls.map(([url]) => urlOf(url).replace(BASE, ''))).toEqual([
+      '/api/v2/me/cart',
+      '/api/v2/me/shipment/checkout',
+      '/api/v2/me/shipment/generate',
+      '/api/v2/me/orders/ord-123',
+    ]);
+    expect(bodyOf(fetch, '/api/v2/me/shipment/checkout')).toEqual({ orders: ['ord-123'] });
+  });
+
+  it('R5: manda envio não comercial com declaração de conteúdo, CPF e telefone só com dígitos e o valor declarado em reais', async () => {
+    const { provider, fetch } = providerWith(happyRoutes());
+
+    await provider.purchaseLabel(labelInput());
+
+    const { to, ...cart } = bodyOf(fetch, '/api/v2/me/cart') as Record<string, unknown>;
+    expect(to).toMatchObject({
+      document: '94670928244',
+      complement: 'Apto 81',
+      postal_code: '01304001',
+    });
+    expect(cart).toEqual({
+      service: 2,
+      from: {
+        name: 'Elisa Martins',
+        phone: '21987654321',
+        email: 'elisa@cromocard.dev',
+        document: '37723614209',
+        address: 'Avenida Rio Branco',
+        complement: '',
+        number: '156',
+        district: 'Centro',
+        city: 'Rio de Janeiro',
+        state_abbr: 'RJ',
+        country_id: 'BR',
+        postal_code: '20040020',
+      },
+      products: [{ name: 'Charizard VMAX #SV107', quantity: 1, unitary_value: 1750 }],
+      volumes: [{ height: 2, width: 11, length: 16, weight: 0.1 }],
+      options: {
+        insurance_value: 1750,
+        receipt: false,
+        own_hand: false,
+        reverse: false,
+        non_commercial: true,
+      },
+    });
+  });
+
+  it('R19: leva a agência escolhida no carrinho da Jadlog', async () => {
+    const { provider, fetch } = providerWith(happyRoutes());
+
+    await provider.purchaseLabel(labelInput({ serviceId: '3', agencyId: '101' }));
+
+    expect(bodyOf(fetch, '/api/v2/me/cart')).toMatchObject({ service: 3, agency: 101 });
+  });
+
+  it('usa o rastreio do Melhor Envio enquanto a transportadora não deu o código', async () => {
+    const { provider } = providerWith(
+      happyRoutes({
+        '/api/v2/me/orders/ord-123': () => json({ tracking: null, self_tracking: 'ME123' }),
+      }),
+    );
+
+    await expect(provider.purchaseLabel(labelInput())).resolves.toMatchObject({
+      trackingCode: 'ME123',
+    });
+  });
+
+  it('usa o id da etiqueta quando não há código nenhum', async () => {
+    const { provider } = providerWith(happyRoutes({ '/api/v2/me/orders/ord-123': () => json({}) }));
+
+    await expect(provider.purchaseLabel(labelInput())).resolves.toMatchObject({
+      trackingCode: 'ord-123',
+    });
+  });
+
+  it.each<[string, Record<string, Route>, string]>([
+    [
+      'o carrinho responde 422 com o erro do campo',
+      {
+        '/api/v2/me/cart': () =>
+          json(
+            {
+              message: 'Dados inválidos',
+              errors: { 'to.document': ['CPF do destinatário inválido.'] },
+            },
+            422,
+          ),
+      },
+      'CPF do destinatário inválido.',
+    ],
+    [
+      'a compra responde sem saldo',
+      { '/api/v2/me/shipment/checkout': () => json({ error: 'Saldo insuficiente.' }, 422) },
+      'Saldo insuficiente.',
+    ],
+    [
+      'a geração não sai',
+      {
+        '/api/v2/me/shipment/generate': () =>
+          json({ 'ord-123': { status: false, message: 'Agência inválida.' } }),
+      },
+      'Agência inválida.',
+    ],
+    [
+      'a geração não traz o pedido',
+      { '/api/v2/me/shipment/generate': () => json({}) },
+      'Etiqueta recusada pelo Melhor Envio.',
+    ],
+  ])('CA5: recusa com o motivo quando %s', async (_case, overrides, reason) => {
+    const { provider } = providerWith(happyRoutes(overrides));
+
+    const error = await provider.purchaseLabel(labelInput()).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ShippingLabelRejectedError);
+    expect(error).toMatchObject({
+      statusCode: 422,
+      details: [{ field: 'reason', message: reason }],
+    });
+  });
+
+  it.each<[string, Record<string, Route>]>([
+    ['o token é recusado', { '/api/v2/me/cart': () => json({ message: 'Unauthenticated.' }, 401) }],
+    [
+      'o Melhor Envio cai',
+      { '/api/v2/me/shipment/checkout': () => json({ message: 'Erro' }, 500) },
+    ],
+    ['a rede falha', { '/api/v2/me/cart': () => Promise.reject(new TypeError('fetch failed')) }],
+    ['o carrinho muda de formato', { '/api/v2/me/cart': () => json({ protocol: 'x' }) }],
+    ['a consulta do pedido falha', { '/api/v2/me/orders/ord-123': () => json({}, 503) }],
+  ])(
+    'lança SHIPPING_PROVIDER_ERROR com a mensagem da etiqueta quando %s',
+    async (_case, overrides) => {
+      const { provider } = providerWith(happyRoutes(overrides));
+
+      const error = await provider.purchaseLabel(labelInput()).catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(ShippingProviderError);
+      expect(error).toMatchObject({ statusCode: 502, message: LABEL_FAILURE_MESSAGE });
+    },
+  );
+
+  it('CA4: pede o link público de impressão da etiqueta', async () => {
+    const { provider, fetch } = providerWith({
+      '/api/v2/me/shipment/print': () => json({ url: 'https://melhorenvio.com.br/imprimir/abc' }),
+    });
+
+    await expect(provider.labelPrintUrl('ord-123')).resolves.toBe(
+      'https://melhorenvio.com.br/imprimir/abc',
+    );
+    expect(bodyOf(fetch, '/api/v2/me/shipment/print')).toEqual({
+      mode: 'public',
+      orders: ['ord-123'],
+    });
+  });
+
+  it('falha a impressão quando o link não vem', async () => {
+    const { provider } = providerWith({ '/api/v2/me/shipment/print': () => json({}) });
+
+    await expect(provider.labelPrintUrl('ord-123')).rejects.toBeInstanceOf(ShippingProviderError);
+  });
+
+  it('CA19: busca as agências da Jadlog na cidade e na UF, com o endereço legível', async () => {
+    const { provider, fetch } = providerWith({
+      '/api/v2/me/shipment/agencies': () =>
+        json([
+          {
+            id: 101,
+            name: 'Jadlog Centro',
+            address: { address: 'Rua das Flores', number: '120', district: 'Centro' },
+          },
+          { id: 102, name: 'Jadlog Sem Endereço', address: null },
+        ]),
+    });
+
+    await expect(
+      provider.agencies({ carrier: 'Jadlog', city: 'Rio de Janeiro', state: 'RJ' }),
+    ).resolves.toEqual([
+      { id: '101', name: 'Jadlog Centro', address: 'Rua das Flores, 120 - Centro' },
+      { id: '102', name: 'Jadlog Sem Endereço', address: '' },
+    ]);
+    const url = new URL(urlOf(fetch.mock.calls[0]?.[0] ?? ''));
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      company: '2',
+      country: 'BR',
+      state: 'RJ',
+      city: 'Rio de Janeiro',
+    });
+  });
+});
+
+describe('MelhorEnvioShippingProvider — webhook (CCD109)', () => {
+  it('CA21: confere a assinatura com o segredo do app e lê a postagem', () => {
+    const provider = new MelhorEnvioShippingProvider({
+      baseUrl: BASE,
+      token: 't',
+      webhookSecret: 'app',
+    });
+    const body = Buffer.from(JSON.stringify({ event: 'order.posted', data: { id: 'ord-123' } }));
+
+    expect(provider.parsePosting(body, signShippingWebhook(body, 'app'))).toMatchObject({
+      labelId: 'ord-123',
+    });
+    expect(() => provider.parsePosting(body, signShippingWebhook(body, 'outro'))).toThrow();
+  });
+});
+
+describe('rejectionReasonOf', () => {
+  it.each([
+    ['a mensagem', { message: 'Serviço indisponível.' }, 'Serviço indisponível.'],
+    ['um corpo sem texto', {}, 'Etiqueta recusada pelo Melhor Envio.'],
+    ['um corpo que não é objeto', 'erro', 'Etiqueta recusada pelo Melhor Envio.'],
+  ])('usa %s', (_case, body, reason) => {
+    expect(rejectionReasonOf(body)).toBe(reason);
+  });
+});

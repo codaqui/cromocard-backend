@@ -27,4 +27,15 @@ describe('createShippingProvider', () => {
 
     expect(createShippingProvider()).toBeInstanceOf(MelhorEnvioShippingProvider);
   });
+
+  it('aponta a impressão da etiqueta falsa para a página de exemplo da própria API (CCD109, R12)', async () => {
+    const { createShippingProvider } = await loadFactory({
+      SHIPPING_DRIVER: 'fake',
+      API_PUBLIC_URL: 'https://api.exemplo.dev',
+    });
+
+    await expect(createShippingProvider().labelPrintUrl('fake-1')).resolves.toBe(
+      'https://api.exemplo.dev/api/v1/shipping/fake-labels/fake-1',
+    );
+  });
 });

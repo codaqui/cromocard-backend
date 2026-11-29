@@ -1,0 +1,188 @@
+import { z } from '@/lib/zod';
+
+import {
+  melhorEnvioFailure,
+  type MelhorEnvioClient,
+  type MelhorEnvioReply,
+  type MelhorEnvioRequest,
+} from './melhor-envio.client';
+import { LABEL_FAILURE_MESSAGE, ShippingLabelRejectedError } from './shipping.errors';
+import type {
+  AgencyQuery,
+  LabelPurchaseInput,
+  PurchasedLabel,
+  ShippingAgency,
+  ShippingParty,
+} from './shipping.provider';
+import { trackingUrlOf } from './tracking-url';
+import { digitsOfZipCode } from './zip-code';
+
+const API = '/api/v2/me';
+const CENTS_PER_REAL = 100;
+const COMPANY_ID = { Correios: 1, Jadlog: 2 } as const;
+const UNAUTHORIZED_STATUSES = [401, 403];
+const FALLBACK_REASON = 'Etiqueta recusada pelo Melhor Envio.';
+
+const cartSchema = z.object({ id: z.union([z.string(), z.number()]).transform(String) });
+const generateSchema = z.record(
+  z.string(),
+  z.object({ status: z.boolean(), message: z.string().optional() }),
+);
+const orderSchema = z.object({
+  tracking: z.string().trim().min(1).nullish(),
+  self_tracking: z.string().trim().min(1).nullish(),
+});
+const printSchema = z.object({ url: z.url() });
+const rejectionSchema = z.object({
+  message: z.string().optional(),
+  error: z.string().optional(),
+  errors: z.record(z.string(), z.array(z.string())).optional(),
+});
+const agencySchema = z.object({
+  id: z.union([z.string(), z.number()]).transform(String),
+  name: z.string(),
+  address: z
+    .object({
+      address: z.string().nullish(),
+      number: z.string().nullish(),
+      district: z.string().nullish(),
+    })
+    .nullish(),
+});
+
+const reais = (cents: number) => cents / CENTS_PER_REAL;
+const digits = (value: string) => value.replace(/\D/g, '');
+
+function partyOf({ name, document, phone, email, address }: ShippingParty) {
+  return {
+    name,
+    phone: digits(phone),
+    email,
+    document: digits(document),
+    address: address.street,
+    complement: address.complement ?? '',
+    number: address.number,
+    district: address.neighborhood,
+    city: address.city,
+    state_abbr: address.state,
+    country_id: 'BR',
+    postal_code: digitsOfZipCode(address.zipCode),
+  };
+}
+
+function cartBodyOf(input: LabelPurchaseInput) {
+  const { package: box, item } = input;
+  return {
+    service: Number(input.serviceId),
+    ...(input.agencyId ? { agency: Number(input.agencyId) } : {}),
+    from: partyOf(input.from),
+    to: partyOf(input.to),
+    products: [{ name: item.name, quantity: 1, unitary_value: reais(item.valueInCents) }],
+    volumes: [
+      { height: box.heightCm, width: box.widthCm, length: box.lengthCm, weight: box.weightKg },
+    ],
+    options: {
+      insurance_value: reais(item.valueInCents),
+      receipt: false,
+      own_hand: false,
+      reverse: false,
+      non_commercial: true,
+    },
+  };
+}
+
+export function rejectionReasonOf(body: unknown): string {
+  const rejection = rejectionSchema.safeParse(body);
+  if (!rejection.success) return FALLBACK_REASON;
+  const { message, error, errors } = rejection.data;
+  const firstFieldError = Object.values(errors ?? {}).flat()[0];
+  return firstFieldError ?? error ?? message ?? FALLBACK_REASON;
+}
+
+function agencyAddressOf(agency: z.infer<typeof agencySchema>): string {
+  const { address, number, district } = agency.address ?? {};
+  return [[address, number].filter(Boolean).join(', '), district].filter(Boolean).join(' - ');
+}
+
+export class MelhorEnvioLabels {
+  constructor(private readonly client: MelhorEnvioClient) {}
+
+  async purchase(input: LabelPurchaseInput): Promise<PurchasedLabel> {
+    const { id } = this.parse(cartSchema, await this.labelStep('/cart', cartBodyOf(input)));
+    await this.labelStep('/shipment/checkout', { orders: [id] });
+    this.ensureGenerated(id, await this.labelStep('/shipment/generate', { orders: [id] }));
+    return this.trackingOf(id);
+  }
+
+  async printUrl(labelId: string): Promise<string> {
+    const request = this.request('/shipment/print', { mode: 'public', orders: [labelId] });
+    return this.parse(printSchema, await this.client.sendOk(request)).url;
+  }
+
+  async agencies({ carrier, city, state }: AgencyQuery): Promise<ShippingAgency[]> {
+    const query = new URLSearchParams({
+      company: String(COMPANY_ID[carrier]),
+      country: 'BR',
+      state,
+      city,
+    });
+    const request: MelhorEnvioRequest = {
+      path: `${API}/shipment/agencies?${query.toString()}`,
+      failureMessage: LABEL_FAILURE_MESSAGE,
+    };
+    const agencies = this.parse(z.array(agencySchema), await this.client.sendOk(request));
+    return agencies.map((agency) => ({
+      id: agency.id,
+      name: agency.name,
+      address: agencyAddressOf(agency),
+    }));
+  }
+
+  private async labelStep(path: string, body: unknown): Promise<unknown> {
+    const reply = await this.client.send(this.request(path, body));
+    if (!reply.ok) throw this.failureOf(reply, path);
+    return reply.body;
+  }
+
+  private failureOf(reply: MelhorEnvioReply, path: string): Error {
+    const rejected = reply.status < 500 && !UNAUTHORIZED_STATUSES.includes(reply.status);
+    if (rejected) return new ShippingLabelRejectedError(rejectionReasonOf(reply.body));
+    return melhorEnvioFailure(
+      'resposta de erro',
+      { path, failureMessage: LABEL_FAILURE_MESSAGE },
+      reply.status,
+    );
+  }
+
+  private ensureGenerated(id: string, body: unknown): void {
+    const generated = this.parse(generateSchema, body)[id];
+    if (generated?.status) return;
+    throw new ShippingLabelRejectedError(generated?.message ?? FALLBACK_REASON);
+  }
+
+  private async trackingOf(id: string): Promise<PurchasedLabel> {
+    const order = this.parse(
+      orderSchema,
+      await this.client.sendOk({
+        path: `${API}/orders/${id}`,
+        failureMessage: LABEL_FAILURE_MESSAGE,
+      }),
+    );
+    const trackingCode = order.tracking ?? order.self_tracking ?? id;
+    return { labelId: id, trackingCode, trackingUrl: trackingUrlOf(trackingCode) };
+  }
+
+  private request(path: string, body: unknown): MelhorEnvioRequest {
+    return { path: `${API}${path}`, method: 'POST', body, failureMessage: LABEL_FAILURE_MESSAGE };
+  }
+
+  private parse<T>(schema: z.ZodType<T>, body: unknown): T {
+    const parsed = schema.safeParse(body);
+    if (!parsed.success)
+      throw melhorEnvioFailure('formato inesperado', {
+        path: API,
+        failureMessage: LABEL_FAILURE_MESSAGE,
+      });
+    return parsed.data;
+  }
+}
