@@ -36,7 +36,8 @@ export class NotificationsController {
   };
 
   clearAll = async (req: Request, res: Response): Promise<void> => {
-    ok(res, await this.service.clearAll(getAuthenticatedUser(req).id));
+    await this.service.clearAll(getAuthenticatedUser(req).id);
+    noContent(res);
   };
 
   remove = async (req: Request, res: Response): Promise<void> => {

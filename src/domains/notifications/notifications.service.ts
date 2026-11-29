@@ -71,8 +71,8 @@ export class NotificationsService {
     return { updated: await this.deps.repository.markAsUnread(userId, ids) };
   }
 
-  async clearAll(userId: string): Promise<{ cleared: number }> {
-    return { cleared: await this.deps.repository.clearAll(userId) };
+  async clearAll(userId: string): Promise<void> {
+    await this.deps.repository.clearAll(userId);
   }
 
   async remove(userId: string, id: string): Promise<void> {

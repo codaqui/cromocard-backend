@@ -72,7 +72,7 @@ const paths: RouteConfig[] = [
   },
   {
     method: 'post',
-    path: '/notifications/read-all',
+    path: '/me/notifications/read-all',
     tags,
     security,
     summary: 'Marca todas as não lidas da central como lidas, mesmo com filtro na tela (CCD054)',
@@ -86,10 +86,11 @@ const paths: RouteConfig[] = [
   },
   {
     method: 'post',
-    path: '/notifications/mark-unread',
+    path: '/me/notifications/mark-unread',
     tags,
     security,
-    summary: 'Desfaz "Marcar todas como lidas": volta a não lidas as notificações informadas (CCD054)',
+    summary:
+      'Desfaz "Marcar todas como lidas": volta a não lidas as notificações informadas (CCD054)',
     request: { body: json(markUnreadBodySchema) },
     responses: {
       200: {
@@ -102,21 +103,19 @@ const paths: RouteConfig[] = [
   },
   {
     method: 'delete',
-    path: '/notifications',
+    path: '/me/notifications',
     tags,
     security,
-    summary: 'Limpa a central: todas as notificações do usuário saem com soft delete (CCD054, ADR-079)',
+    summary:
+      'Limpa a central: todas as notificações do usuário saem com soft delete (CCD054, ADR-079)',
     responses: {
-      200: {
-        description: 'Quantas saíram da central (0 com a central vazia)',
-        ...json(z.object({ data: z.object({ cleared: z.number().int().min(0) }) })),
-      },
+      204: { description: 'Central limpa (também com a central já vazia)' },
       ...accessErrors,
     },
   },
   {
     method: 'delete',
-    path: '/notifications/{id}',
+    path: '/me/notifications/{id}',
     tags,
     security,
     summary: 'Exclui uma notificação da central com soft delete (CCD054, ADR-079)',

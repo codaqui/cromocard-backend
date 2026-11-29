@@ -218,21 +218,20 @@ describe('NotificationsService', () => {
   });
 
   describe('clearAll', () => {
-    it('CA1: tira da central todas as do usuário e diz quantas saíram', async () => {
+    it('CA1: tira da central todas as do usuário, sem tocar nas de outro', async () => {
       Array.from({ length: 4 }, () => repository.seed({ userId: ANA }));
       const ofBruno = repository.seed({ userId: BRUNO });
 
-      const { cleared } = await service.clearAll(ANA);
+      await service.clearAll(ANA);
 
-      expect(cleared).toBe(4);
+      expect(repository.removed).toHaveLength(4);
       expect((await service.list(ANA, query())).items).toHaveLength(0);
-      expect((await service.list(BRUNO, query())).items.map(({ id }) => id)).toEqual([
-        ofBruno.id,
-      ]);
+      expect((await service.list(BRUNO, query())).items.map(({ id }) => id)).toEqual([ofBruno.id]);
     });
 
     it('CA3: com a central vazia, nada sai', async () => {
-      await expect(service.clearAll(ANA)).resolves.toEqual({ cleared: 0 });
+      await service.clearAll(ANA);
+
       expect(repository.removed).toHaveLength(0);
     });
   });

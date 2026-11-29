@@ -273,17 +273,22 @@ describe('ações da central inteira (CCD054)', () => {
   it('CA1, CA13: limpa a central inteira com soft delete, sem tocar nas de outro usuário', async () => {
     const res = await call('delete', '', carla.token);
 
-    expect(res.status).toBe(200);
-    expect((res.body as { data: { cleared: number } }).data.cleared).toBe(3);
+    expect(res.status).toBe(204);
+    expect(res.body).toEqual({});
     expect((await notificationsOf(carla.id)).every(({ deletedAt }) => deletedAt)).toBe(true);
     expect(((await get(carla.token)).body as ListBody).data).toHaveLength(0);
     expect((await notificationsOf(diego.id))[0]?.deletedAt).toBeNull();
   });
 
-  it('CA3: com a central vazia, limpar responde cleared 0', async () => {
+  it('CA3: com a central vazia, limpar responde 204 e nada muda', async () => {
+    const deletedAt = async () =>
+      (await notificationsOf(carla.id)).map((row) => row.deletedAt?.getTime());
+    const before = await deletedAt();
+
     const res = await call('delete', '', carla.token);
 
-    expect((res.body as { data: { cleared: number } }).data.cleared).toBe(0);
+    expect(res.status).toBe(204);
+    expect(await deletedAt()).toEqual(before);
   });
 
   it('CA5: sem token, as quatro ações respondem 401', async () => {
