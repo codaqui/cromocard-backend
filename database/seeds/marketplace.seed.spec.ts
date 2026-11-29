@@ -94,6 +94,42 @@ describe('seedMarketplace', () => {
     expect(tableOf('groupMessage').size).toBeGreaterThan(0);
   });
 
+  it('CCD077: dá à Ana pedidos nos seis status, com as datas das etapas, o rastreio e os dois cancelamentos', async () => {
+    const { prisma, tableOf } = memoryDatabase();
+
+    await seedMarketplace(prisma);
+
+    const anaOrders = [...tableOf('order').values()].filter(
+      ({ buyerId }) => buyerId === userIdOf('ana'),
+    );
+    const byStatus = (status: string) => anaOrders.filter((order) => order.status === status);
+    expect(new Set(anaOrders.map(({ status }) => status))).toEqual(
+      new Set(['AWAITING_PAYMENT', 'PAID', 'SHIPPED', 'DELIVERED', 'COMPLETED', 'CANCELED']),
+    );
+    expect(byStatus('AWAITING_PAYMENT')[0]).toMatchObject({ paidAt: null, trackingCode: null });
+    const [shipped] = byStatus('SHIPPED');
+    expect(shipped).toMatchObject({ shippingMethod: 'Jadlog .Package', deliveredAt: null });
+    expect(shipped?.paidAt).toBeInstanceOf(Date);
+    expect(shipped?.shippedAt).toBeInstanceOf(Date);
+    expect(String(shipped?.trackingUrl)).toContain('JD0123456789');
+    expect(byStatus('COMPLETED')[0]?.releasedAt).toBeInstanceOf(Date);
+    expect(byStatus('CANCELED').map(({ cancelReason }) => cancelReason)).toEqual(
+      expect.arrayContaining(['pagamento não concluído', 'Vendedor não enviou a carta no prazo.']),
+    );
+  });
+
+  it('CCD077: só o pagamento reembolsado tem data de reembolso, e só o aprovado ou reembolsado tem data de pagamento', async () => {
+    const { prisma, tableOf } = memoryDatabase();
+
+    await seedMarketplace(prisma);
+
+    const payments = [...tableOf('payment').values()];
+    payments.forEach(({ status, paidAt, refundedAt }) => {
+      expect(paidAt instanceof Date).toBe(status === 'APPROVED' || status === 'REFUNDED');
+      expect(refundedAt instanceof Date).toBe(status === 'REFUNDED');
+    });
+  });
+
   it('é idempotente: rodar de novo não cria linha nova', async () => {
     const { prisma, tableOf } = memoryDatabase();
     const sizes = () => ['address', 'listing', 'order'].map((name) => tableOf(name).size);
