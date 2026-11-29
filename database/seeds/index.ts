@@ -5,23 +5,29 @@ import { createStorageProvider } from '@/providers/storage/storage.factory';
 
 import { seedAdmin } from './admin.seed';
 import { seedCatalog } from './catalog.seed';
-import { seedChat } from './chat.seed';
+import { seedChat, seedChatReports } from './chat.seed';
 import { seedCollection } from './collection.seed';
 import { seedCommunity } from './community.seed';
-import { seedMarketplace } from './marketplace.seed';
+import { seedMarketplace, uploadListingPhotos } from './marketplace.seed';
 import { seedNotifications } from './notifications.seed';
-import { uploadSampleImages } from './sample-images';
+import { uploadSampleEvidence, uploadSampleImages } from './sample-images';
 import { seedOptionsFrom } from './seed-options';
 import { seedSellerVerifications } from './seller-verifications.seed';
 import { assertSeedEmailsAvailable, seedProfiles, seedUsers } from './users.seed';
 
-async function seedDomains(): Promise<void> {
-  await seedCatalog(prisma);
-  await seedCollection(prisma);
-  await seedCommunity(prisma);
-  await seedSellerVerifications(prisma);
-  await seedMarketplace(prisma);
-  await seedChat(prisma);
+/** Só o banco local recebe as imagens de exemplo; o compartilhado fica sem elas. */
+async function seedWithSampleImages(isLocalDatabase: boolean): Promise<void> {
+  const images = isLocalDatabase ? await uploadSampleImages(createStorageProvider()) : {};
+  const evidenceKey = isLocalDatabase
+    ? await uploadSampleEvidence(createStorageProvider('private'))
+    : undefined;
+  await seedAdmin(prisma, images);
+  await seedChatReports(prisma, evidenceKey);
+  await seedProfiles(prisma, images.avatarUrl);
+}
+
+async function listingPhotosFor(isLocalDatabase: boolean): Promise<string[]> {
+  return isLocalDatabase ? uploadListingPhotos(createStorageProvider()) : [];
 }
 
 async function seed(): Promise<void> {
@@ -36,11 +42,14 @@ async function seed(): Promise<void> {
 
   await assertSeedEmailsAvailable(prisma);
   await seedUsers(prisma, options.userPassword);
-  await seedDomains();
-  const images = options.isLocalDatabase ? await uploadSampleImages(createStorageProvider()) : {};
-  await seedAdmin(prisma, images);
+  await seedCatalog(prisma);
+  await seedCollection(prisma);
+  await seedCommunity(prisma);
+  await seedSellerVerifications(prisma);
+  await seedMarketplace(prisma, await listingPhotosFor(options.isLocalDatabase));
+  await seedChat(prisma);
+  await seedWithSampleImages(options.isLocalDatabase);
   await seedNotifications(prisma);
-  await seedProfiles(prisma, images.avatarUrl);
 
   logger.info(
     options.isLocalDatabase

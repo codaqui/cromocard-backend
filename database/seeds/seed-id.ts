@@ -33,7 +33,10 @@ export const SeedNamespace = {
   conversations: 43,
   messages: 44,
   userBlocks: 45,
-  notifications: 46,
+  contactReports: 46,
+  reportEvidences: 47,
+  listingPhotos: 48,
+  notifications: 49,
 } as const;
 
 type SeedNamespaceValue = (typeof SeedNamespace)[keyof typeof SeedNamespace];

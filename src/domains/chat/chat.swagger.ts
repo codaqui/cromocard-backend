@@ -41,6 +41,9 @@ const conversation = z.object({
     .object({ content: z.string(), fromMe: z.boolean(), createdAt: z.iso.datetime() })
     .nullable(),
   unreadCount: count,
+  block: z.enum(['BY_ME', 'BY_CONTACT']).nullable().openapi({
+    description: 'Quem bloqueou: o usuário (BY_ME), o contato (BY_CONTACT) ou ninguém (CCD047)',
+  }),
   createdAt: z.iso.datetime(),
 });
 
@@ -51,6 +54,15 @@ const message = z.object({
   content: z.string(),
   isRead: z.boolean(),
   createdAt: z.iso.datetime(),
+  replyTo: z
+    .object({
+      id: z.uuid(),
+      authorUsername: z.string().nullable(),
+      content: z.string().optional(),
+      unavailable: z.boolean(),
+    })
+    .nullable()
+    .openapi({ description: 'Mensagem citada (CCD045); sem `content` quando foi excluída' }),
 });
 
 const paths: RouteConfig[] = [
