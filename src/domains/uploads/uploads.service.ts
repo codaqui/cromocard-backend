@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { StorageProvider, StoredFile } from '@/providers/storage/storage.provider';
 import type { UserRole } from '@/shared/types/authenticated-user';
 
-import { meetsMinimum, readImageDimensions } from './image-dimensions';
+import { type ImageDimensions, meetsMinimum, readImageDimensions } from './image-dimensions';
 import { detectImageType, type ImageType } from './image-type';
 import {
   ImageTooSmallError,
@@ -27,7 +27,7 @@ export interface ImageUpload {
 const folderKeyOf = (folder: UploadFolder, uploaderId: string) =>
   OWNER_SCOPED_FOLDERS.includes(folder) ? `${folder}/${uploaderId}` : folder;
 
-const MIN_SIZE_BY_FOLDER: Partial<Record<UploadFolder, typeof CARD_IMAGE_MIN_SIZE>> = {
+const MIN_SIZE_BY_FOLDER: Partial<Record<UploadFolder, ImageDimensions>> = {
   cards: CARD_IMAGE_MIN_SIZE,
 };
 
@@ -35,7 +35,7 @@ function ensureMinimumSize(folder: UploadFolder, content: Buffer, { mimeType }: 
   const minimum = MIN_SIZE_BY_FOLDER[folder];
   if (!minimum) return;
   const size = readImageDimensions(content, mimeType);
-  if (!size || !meetsMinimum(size, minimum)) throw new ImageTooSmallError();
+  if (!size || !meetsMinimum(size, minimum)) throw new ImageTooSmallError(minimum);
 }
 
 const canUploadTo = (role: UserRole, folder: UploadFolder) =>

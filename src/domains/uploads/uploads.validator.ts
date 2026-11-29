@@ -5,7 +5,6 @@ export const MAX_UPLOAD_SIZE_IN_BYTES = MAX_UPLOAD_SIZE_IN_MEGABYTES * 1024 * 10
 export const ALLOWED_IMAGE_TYPES_LABEL = 'PNG, JPG ou WEBP';
 
 export const CARD_IMAGE_MIN_SIZE = { width: 1200, height: 1600 } as const;
-export const CARD_IMAGE_MIN_SIZE_LABEL = `${CARD_IMAGE_MIN_SIZE.width}×${CARD_IMAGE_MIN_SIZE.height} px`;
 
 export const UPLOAD_FOLDERS = ['cards', 'albums', 'banners', 'listings'] as const;
 
