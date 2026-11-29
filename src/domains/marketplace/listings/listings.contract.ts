@@ -22,3 +22,7 @@ export interface CardListingsReader {
   summarizeByCard(cardId: string): Promise<CardListingsSummary>;
 }
 export { listCardListingsQuerySchema, type ListCardListingsQuery } from './listings.validator';
+
+export interface CardPricesReader {
+  lowestPricesByCards(cardIds: string[]): Promise<Map<string, string>>;
+}

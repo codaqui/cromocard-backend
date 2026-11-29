@@ -94,6 +94,7 @@ model User {
   listings                        Listing[]
   purchases                       Order[]                   @relation("OrderBuyer")
   sales                           Order[]                   @relation("OrderSeller")
+  favorites                       Favorite[]
   collection                      Collection?
 
   @@unique([oauthProvider, oauthId], map: "users_oauth_provider_oauth_id_key")
@@ -245,6 +246,7 @@ model Album {
   cards           Card[]
   catalogRequests CatalogRequest[]
   userAlbums      UserAlbum[]
+  favorites       Favorite[]
 
   @@map("albums")
 }
@@ -277,6 +279,7 @@ model Card {
   listings        Listing[]
   priceHistory    PriceHistory[]
   collectionCards CollectionCard[]
+  favorites       Favorite[]
 
   @@unique([albumId, number])
   @@unique([code], map: "cards_code_key", where: raw("deleted_at IS NULL"))
@@ -324,9 +327,10 @@ model Group {
   updatedAt     DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt     DateTime?       @map("deleted_at") @db.Timestamptz(6)
 
-  creator  User           @relation(fields: [creatorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_groups_creator_id")
-  members  GroupMember[]
-  messages GroupMessage[]
+  creator   User           @relation(fields: [creatorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_groups_creator_id")
+  members   GroupMember[]
+  messages  GroupMessage[]
+  favorites Favorite[]
 
   @@map("groups")
 }
@@ -426,11 +430,11 @@ model Report {
   updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt      DateTime?        @map("deleted_at") @db.Timestamptz(6)
 
-  reporter     User          @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reports_reporter_id")
-  moderator    User?         @relation("ReportModerator", fields: [moderatorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reports_moderator_id")
-  targetUser   User?         @relation("ReportTargetUser", fields: [targetUserId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reports_target_user_id")
-  groupMessage GroupMessage? @relation(fields: [groupMessageId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reports_group_message_id")
-  listing      Listing?      @relation(fields: [listingId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reports_listing_id")
+  reporter     User             @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reports_reporter_id")
+  moderator    User?            @relation("ReportModerator", fields: [moderatorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reports_moderator_id")
+  targetUser   User?            @relation("ReportTargetUser", fields: [targetUserId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reports_target_user_id")
+  groupMessage GroupMessage?    @relation(fields: [groupMessageId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reports_group_message_id")
+  listing      Listing?         @relation(fields: [listingId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reports_listing_id")
   warnings     UserWarning[]
   evidences    ReportEvidence[]
 
@@ -1012,4 +1016,31 @@ model UserBlock {
 
   @@unique([blockerId, blockedId])
   @@map("user_blocks")
+}
+
+enum FavoriteType {
+  ALBUM
+  CARD
+  GROUP
+
+  @@map("favorite_type")
+}
+
+model Favorite {
+  id        String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId    String       @map("user_id") @db.Uuid
+  type      FavoriteType
+  albumId   String?      @map("album_id") @db.Uuid
+  cardId    String?      @map("card_id") @db.Uuid
+  groupId   String?      @map("group_id") @db.Uuid
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime?    @map("deleted_at") @db.Timestamptz(6)
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_favorites_user_id")
+  album Album? @relation(fields: [albumId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_favorites_album_id")
+  card  Card?  @relation(fields: [cardId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_favorites_card_id")
+  group Group? @relation(fields: [groupId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_favorites_group_id")
+
+  @@map("favorites")
 }

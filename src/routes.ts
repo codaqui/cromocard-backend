@@ -26,6 +26,7 @@ import { publicSettingsModule, settingsModule } from '@/domains/admin/settings/s
 import { communityAdminModule } from '@/domains/community/community.module';
 import { sellerListingsModule } from '@/domains/marketplace/listings/seller-listings.module';
 import { uploadsModule } from '@/domains/uploads/uploads.module';
+import { favoritesModule } from '@/domains/notifications/favorites/favorites.module';
 import { globalNotificationsModule } from '@/domains/notifications/notifications.module';
 import {
   connectedAccountsModule,
@@ -54,6 +55,7 @@ const sharedModules: DomainModule[] = [
   auditLogsModule,
   communityAdminModule,
   globalNotificationsModule,
+  favoritesModule,
   sellerVerificationsModule,
   chatModule,
   contactBlocksModule,

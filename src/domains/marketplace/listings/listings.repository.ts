@@ -21,6 +21,11 @@ export interface CardListingsSummaryRecord {
   lowestPrice: Prisma.Decimal | null;
 }
 
+export interface CardLowestPriceRecord {
+  cardId: string;
+  lowestPrice: Prisma.Decimal | null;
+}
+
 export interface ListingSummaryPage {
   items: ListingSummaryRecord[];
   total: number;
@@ -29,9 +34,13 @@ export interface ListingSummaryPage {
 export interface ListingsRepository {
   findAvailableByCard(cardId: string, query: ListCardListingsQuery): Promise<ListingSummaryPage>;
   summarizeAvailableByCard(cardId: string): Promise<CardListingsSummaryRecord>;
+  findLowestPricesByCards(cardIds: string[]): Promise<CardLowestPriceRecord[]>;
 }
 
-function availableOf(cardId: string, excludeListingId?: string): Prisma.ListingWhereInput {
+function availableOf(
+  cardId: string | Prisma.UuidFilter,
+  excludeListingId?: string,
+): Prisma.ListingWhereInput {
   return {
     cardId,
     ...notDeleted,
@@ -76,5 +85,15 @@ export class PrismaListingsRepository implements ListingsRepository {
       _min: { price: true },
     });
     return { activeCount: result._count._all, lowestPrice: result._min.price };
+  }
+
+  async findLowestPricesByCards(cardIds: string[]): Promise<CardLowestPriceRecord[]> {
+    if (cardIds.length === 0) return [];
+    const groups = await this.prisma.listing.groupBy({
+      by: ['cardId'],
+      where: availableOf({ in: cardIds }),
+      _min: { price: true },
+    });
+    return groups.map(({ cardId, _min }) => ({ cardId, lowestPrice: _min.price }));
   }
 }
