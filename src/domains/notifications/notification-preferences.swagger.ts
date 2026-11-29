@@ -28,7 +28,7 @@ const paths: RouteConfig[] = [
     responses: { 200: preferences, ...accessErrors },
   },
   {
-    method: 'put',
+    method: 'patch',
     path: PATH,
     tags,
     security,
@@ -48,7 +48,7 @@ const paths: RouteConfig[] = [
     tags,
     security,
     summary: 'Restaura os padrões: tudo ligado (CCD053)',
-    responses: { 200: preferences, ...accessErrors },
+    responses: { 204: { description: 'Padrões restaurados' }, ...accessErrors },
   },
 ];
 

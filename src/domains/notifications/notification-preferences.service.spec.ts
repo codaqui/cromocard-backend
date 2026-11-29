@@ -70,7 +70,9 @@ describe('NotificationPreferencesService', () => {
     it('CA8: restaurar os padrões volta tudo a ligado', async () => {
       await service.save(ANA, { ...allOn(), channels: { inApp: false, email: false } });
 
-      await expect(service.restore(ANA)).resolves.toEqual(allOn());
+      await service.restore(ANA);
+
+      await expect(service.get(ANA)).resolves.toEqual(allOn());
     });
   });
 

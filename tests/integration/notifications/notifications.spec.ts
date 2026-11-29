@@ -7,7 +7,7 @@ import { signAccessToken } from '@/lib/jwt';
 import { prisma } from '@/lib/prisma';
 
 const app = createApp();
-const BASE = '/api/v1/notifications';
+const BASE = '/api/v1/me/notifications';
 const UNKNOWN_ID = '0199a000-0000-7000-8000-000000000099';
 const createdUserIds: string[] = [];
 

@@ -52,7 +52,7 @@ export const globalNotificationsModule: DomainModule = {
 };
 
 export const notificationsModule: DomainModule = {
-  basePath: '/notifications',
+  basePath: '/me/notifications',
   router: createNotificationsRoutes(new NotificationsController(notificationsService)),
   registerDocs: registerNotificationsDocs,
 };

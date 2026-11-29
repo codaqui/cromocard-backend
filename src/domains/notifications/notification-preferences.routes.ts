@@ -12,7 +12,7 @@ export function createNotificationPreferencesRoutes(
 
   router.use(authenticate, authorize('CUSTOMER', 'SELLER'));
   router.get('/', controller.get);
-  router.put('/', controller.save);
+  router.patch('/', controller.save);
   router.delete('/', controller.restore);
 
   return router;
