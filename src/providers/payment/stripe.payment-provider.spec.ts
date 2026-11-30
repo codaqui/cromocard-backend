@@ -406,3 +406,58 @@ describe('StripePaymentProvider: conta conectada Express (CCD108)', () => {
     });
   });
 });
+
+describe('StripePaymentProvider.createTransfer (CCD110)', () => {
+  const transfer = {
+    orderId: 'pedido-1',
+    amountInCents: 166250,
+    destinationAccountId: 'acct_123',
+    sourceChargeId: 'ch_123',
+  };
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('CA4: transfere à conta do vendedor com a cobrança de origem, o pedido como grupo e a chave do pedido', async () => {
+    const list = vi.spyOn(stripe.transfers, 'list').mockResolvedValue({ data: [] } as never);
+    const create = vi
+      .spyOn(stripe.transfers, 'create')
+      .mockResolvedValue({ id: 'tr_123' } as never);
+
+    await expect(provider.createTransfer(transfer)).resolves.toEqual({ transferId: 'tr_123' });
+    expect(list).toHaveBeenCalledWith({ transfer_group: 'pedido-1', limit: 1 });
+    expect(create).toHaveBeenCalledWith(
+      {
+        amount: 166250,
+        currency: 'brl',
+        destination: 'acct_123',
+        source_transaction: 'ch_123',
+        transfer_group: 'pedido-1',
+        metadata: { orderId: 'pedido-1' },
+      },
+      { idempotencyKey: 'release-pedido-1' },
+    );
+  });
+
+  it('CA27: reaproveita a transferência que já existe no grupo do pedido, sem criar outra', async () => {
+    vi.spyOn(stripe.transfers, 'list').mockResolvedValue({ data: [{ id: 'tr_antiga' }] } as never);
+    const create = vi.spyOn(stripe.transfers, 'create');
+
+    await expect(provider.createTransfer(transfer)).resolves.toEqual({ transferId: 'tr_antiga' });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['consultar as transferências do pedido', 'list'],
+    ['criar a transferência', 'create'],
+  ] as const)(
+    'CA9: lança PAYMENT_PROVIDER_ERROR quando a Stripe falha ao %s',
+    async (_case, method) => {
+      vi.spyOn(stripe.transfers, 'list').mockResolvedValue({ data: [] } as never);
+      vi.spyOn(stripe.transfers, method).mockRejectedValue(new Error('Stripe fora do ar'));
+
+      await expect(provider.createTransfer(transfer)).rejects.toBeInstanceOf(PaymentProviderError);
+    },
+  );
+});

@@ -8,6 +8,8 @@ import type {
   ConnectedAccount,
   CreateCheckoutSessionInput,
   CreateConnectedAccountInput,
+  CreatedTransfer,
+  CreateTransferInput,
   OnboardingLinkInput,
   PaymentEvent,
   PaymentProvider,
@@ -20,7 +22,7 @@ const CONNECTED_ACCOUNT_COUNTRY = 'BR';
 
 type StripeClient = Pick<
   Stripe,
-  'checkout' | 'webhooks' | 'paymentIntents' | 'accounts' | 'accountLinks'
+  'checkout' | 'webhooks' | 'paymentIntents' | 'accounts' | 'accountLinks' | 'transfers'
 >;
 type StripeSession = Stripe.Checkout.Session;
 type StripeReference = string | { id: string } | null;
@@ -190,5 +192,31 @@ export class StripePaymentProvider implements PaymentProvider {
   async getConnectedAccount(accountId: string): Promise<ConnectedAccount> {
     const account = await this.stripe.accounts.retrieve(accountId).catch(rejectAsProviderError);
     return toConnectedAccount(account);
+  }
+
+  async createTransfer(input: CreateTransferInput): Promise<CreatedTransfer> {
+    const existing = await this.transferOf(input.orderId);
+    if (existing) return { transferId: existing };
+    const transfer = await this.stripe.transfers
+      .create(
+        {
+          amount: input.amountInCents,
+          currency: CURRENCY,
+          destination: input.destinationAccountId,
+          source_transaction: input.sourceChargeId,
+          transfer_group: input.orderId,
+          metadata: { orderId: input.orderId },
+        },
+        { idempotencyKey: `release-${input.orderId}` },
+      )
+      .catch(rejectAsProviderError);
+    return { transferId: transfer.id };
+  }
+
+  private async transferOf(orderId: string): Promise<string | undefined> {
+    const transfers = await this.stripe.transfers
+      .list({ transfer_group: orderId, limit: 1 })
+      .catch(rejectAsProviderError);
+    return transfers.data[0]?.id;
   }
 }
