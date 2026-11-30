@@ -15,7 +15,7 @@ export function createCardOptionsRoutes(controller: CardOptionsController): Rout
 export function createCardConditionsRoutes(controller: CardOptionsController): Router {
   const router = Router();
 
-  router.get('/', authenticate, controller.listConditions);
+  router.get('/', controller.listConditions);
 
   return router;
 }

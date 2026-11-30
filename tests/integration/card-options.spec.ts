@@ -90,10 +90,8 @@ describe('GET /api/v1/cards', () => {
 });
 
 describe('GET /api/v1/card-conditions', () => {
-  it('lista as cinco condições na ordem de exibição', async () => {
-    const res = await request(createApp())
-      .get('/api/v1/card-conditions')
-      .set('Authorization', `Bearer ${sellerToken}`);
+  it('CCD078 CA9: lista as cinco condições na ordem de exibição, sem token', async () => {
+    const res = await request(createApp()).get('/api/v1/card-conditions');
 
     const names = (res.body as { data: { name: string }[] }).data.map(({ name }) => name);
     expect(res.status).toBe(200);
