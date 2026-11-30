@@ -6,6 +6,8 @@ import { FakeShippingProvider } from '@/providers/shipping/fake.shipping-provide
 import { elisaSender, NOW } from './sales.doubles';
 import { ShippingLabelService } from './shipping-label.service';
 import type {
+  DeliveredOrderRecord,
+  DeliveredShipment,
   LabelOrderRecord,
   PostedShipment,
   ShippedOrder,
@@ -17,6 +19,10 @@ export interface StoredLabelOrder extends LabelOrderRecord {
   trackingCode: string | null;
   trackingUrl: string | null;
   shippedAt: Date | null;
+  deliveredAt: Date | null;
+  stripeTransferId: string | null;
+  problemReportedAt: Date | null;
+  releaseFailedAt: Date | null;
 }
 
 const BASE_ORDER: Omit<StoredLabelOrder, 'itemsAmount'> = {
@@ -31,6 +37,10 @@ const BASE_ORDER: Omit<StoredLabelOrder, 'itemsAmount'> = {
   trackingCode: null,
   trackingUrl: null,
   shippedAt: null,
+  deliveredAt: null,
+  stripeTransferId: null,
+  problemReportedAt: null,
+  releaseFailedAt: null,
   listing: { card: { name: 'Charizard VMAX', number: 'SV107' } },
   buyer: { name: 'Ana Beatriz Lima', email: 'ana@cromocard.dev', cpf: '94670928244', phone: null },
   shippingAddress: {
@@ -107,6 +117,18 @@ export class InMemoryShippingLabels implements ShippingLabelsRepository {
       trackingCode ? { trackingCode, trackingUrl } : {},
     );
     return Promise.resolve(true);
+  }
+
+  markDelivered(
+    _tx: Transaction,
+    { labelId, deliveredAt }: DeliveredShipment,
+  ): Promise<DeliveredOrderRecord | null> {
+    const order = this.orders.find(
+      (stored) => stored.shippingLabelId === labelId && stored.status === 'SHIPPED',
+    );
+    if (!order) return Promise.resolve(null);
+    Object.assign(order, { status: 'DELIVERED', deliveredAt });
+    return Promise.resolve(order);
   }
 }
 
