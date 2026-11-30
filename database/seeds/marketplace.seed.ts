@@ -1,3 +1,4 @@
+import { calculatePlatformFee } from '@/domains/marketplace/shared/platform-fee';
 import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 import {
   ListingStatus,
@@ -68,6 +69,13 @@ const marketplaceSchema = z.object({
       trackingCode: z.string().max(40).optional(),
       labelId: z.string().max(60).optional(),
       cancelReason: z.string().max(255).optional(),
+      releaseFailedHoursAgo: z.number().int().min(0).optional(),
+      problem: z
+        .object({
+          description: z.string().max(500),
+          reportedHoursAgo: z.number().int().min(0),
+        })
+        .optional(),
     }),
   ),
   priceHistory: z.array(
@@ -123,6 +131,21 @@ const timelineOf = (order: SeedOrder) => ({
   shippedAt: hoursAgoOrNull(order.shippedHoursAgo),
   deliveredAt: hoursAgoOrNull(order.deliveredHoursAgo),
   releasedAt: hoursAgoOrNull(order.releasedHoursAgo),
+});
+
+const isCompleted = (order: SeedOrder) => order.status === OrderStatus.COMPLETED;
+
+const transferOf = (order: SeedOrder, itemsAmount: Prisma.Decimal) => ({
+  platformFee: isCompleted(order)
+    ? new Prisma.Decimal(calculatePlatformFee(itemsAmount.toFixed(2)).platformFee)
+    : null,
+  stripeTransferId: isCompleted(order) ? `tr_seed_${order.key}` : null,
+  releaseFailedAt: hoursAgoOrNull(order.releaseFailedHoursAgo),
+});
+
+const problemOf = ({ problem }: SeedOrder) => ({
+  problemDescription: problem?.description ?? null,
+  problemReportedAt: problem ? hoursAgo(problem.reportedHoursAgo) : null,
 });
 
 const sampleListingPhotos = [
@@ -192,6 +215,8 @@ function toOrderData(order: SeedOrder) {
     cancelReason: order.cancelReason ?? null,
     ...trackingOf(order),
     ...timelineOf(order),
+    ...transferOf(order, itemsAmount),
+    ...problemOf(order),
     createdAt: hoursAgo(order.paidHoursAgo + 1),
     updatedAt: hoursAgo(order.changedHoursAgo),
   };
@@ -204,6 +229,7 @@ const toPaymentData = (order: SeedOrder, total: Prisma.Decimal) => ({
   value: total,
   status: order.payment,
   gatewayReference: `SEED-${order.key.toUpperCase()}`,
+  chargeId: isPaid(order) ? `ch_seed_${order.key}` : null,
   paidAt: isPaid(order) ? hoursAgo(order.paidHoursAgo) : null,
   refundedAt: order.payment === PaymentStatus.REFUNDED ? hoursAgo(order.changedHoursAgo) : null,
   createdAt: hoursAgo(order.paidHoursAgo),
