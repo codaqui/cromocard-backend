@@ -5,11 +5,14 @@ import { ShippingProviderError } from './shipping.errors';
 const USER_AGENT = 'CromoCard';
 export const MELHOR_ENVIO_TIMEOUT_MS = 10_000;
 
+export type Pause = (milliseconds: number) => Promise<void>;
+
 export interface MelhorEnvioConfig {
   baseUrl: string;
   token: string;
   webhookSecret?: string;
   fetch?: typeof fetch;
+  pause?: Pause;
 }
 
 export interface MelhorEnvioRequest {

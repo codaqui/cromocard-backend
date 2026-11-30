@@ -2,6 +2,7 @@ import { logger } from '@/config/logger';
 import { z } from '@/lib/zod';
 
 import { melhorEnvioFailure, type MelhorEnvioClient } from './melhor-envio.client';
+import { insuranceValueInReais } from './melhor-envio.insurance';
 import type { Carrier, ShippingOption, ShippingQuoteInput } from './shipping.provider';
 import { digitsOfZipCode } from './zip-code';
 
@@ -71,7 +72,7 @@ function calculateBodyOf({
       weight: box.weightKg,
     },
     options: {
-      insurance_value: declaredValueInCents / CENTS_PER_REAL,
+      insurance_value: insuranceValueInReais(declaredValueInCents),
       receipt: false,
       own_hand: false,
     },
