@@ -5,6 +5,7 @@ import { z } from '@/lib/zod';
 import { NOTIFICATION_CATEGORIES } from './notification-types';
 import {
   listNotificationsQuerySchema,
+  markUnreadBodySchema,
   NOTIFICATION_FILTERS,
   notificationIdParamSchema,
 } from './notifications.validator';
@@ -67,6 +68,63 @@ const paths: RouteConfig[] = [
       400: { description: 'VALIDATION_ERROR: id inválido' },
       ...accessErrors,
       404: { description: 'NOTIFICATION_NOT_FOUND: inexistente, excluída ou de outro usuário' },
+    },
+  },
+  {
+    method: 'post',
+    path: '/me/notifications/read-all',
+    tags,
+    security,
+    summary: 'Marca todas as não lidas da central como lidas, mesmo com filtro na tela (CCD054)',
+    responses: {
+      200: {
+        description: 'Ids das notificações que acabaram de ser marcadas, para o "Desfazer"',
+        ...json(z.object({ data: z.object({ ids: z.array(z.uuid()) }) })),
+      },
+      ...accessErrors,
+    },
+  },
+  {
+    method: 'post',
+    path: '/me/notifications/mark-unread',
+    tags,
+    security,
+    summary:
+      'Desfaz "Marcar todas como lidas": volta a não lidas as notificações informadas (CCD054)',
+    request: { body: json(markUnreadBodySchema) },
+    responses: {
+      200: {
+        description: 'Quantas voltaram a não lidas; ids de outro usuário são ignorados',
+        ...json(z.object({ data: z.object({ updated: z.number().int().min(0) }) })),
+      },
+      400: { description: 'VALIDATION_ERROR: lista vazia, acima de 500 ou id inválido' },
+      ...accessErrors,
+    },
+  },
+  {
+    method: 'delete',
+    path: '/me/notifications',
+    tags,
+    security,
+    summary:
+      'Limpa a central: todas as notificações do usuário saem com soft delete (CCD054, ADR-079)',
+    responses: {
+      204: { description: 'Central limpa (também com a central já vazia)' },
+      ...accessErrors,
+    },
+  },
+  {
+    method: 'delete',
+    path: '/me/notifications/{id}',
+    tags,
+    security,
+    summary: 'Exclui uma notificação da central com soft delete (CCD054, ADR-079)',
+    request: { params: notificationIdParamSchema },
+    responses: {
+      204: { description: 'Notificação excluída' },
+      400: { description: 'VALIDATION_ERROR: id inválido' },
+      ...accessErrors,
+      404: { description: 'NOTIFICATION_NOT_FOUND: inexistente, já excluída ou de outro usuário' },
     },
   },
 ];
