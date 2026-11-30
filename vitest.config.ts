@@ -33,7 +33,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'unit',
-          include: ['src/**/*.spec.ts', 'database/**/*.spec.ts'],
+          include: ['src/**/*.spec.ts', 'database/**/*.spec.ts', 'tests/unit/**/*.spec.ts'],
           sequence: { groupOrder: 0 },
         },
       },
@@ -41,7 +41,8 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'integration',
-          include: ['tests/**/*.spec.ts'],
+          include: ['tests/integration/**/*.spec.ts'],
+          // Os arquivos dividem o mesmo PostgreSQL: em paralelo, os dados de um aparecem na consulta do outro.
           fileParallelism: false,
           sequence: { groupOrder: 1 },
         },
