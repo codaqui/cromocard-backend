@@ -22,3 +22,9 @@ b66f29bce87bc2cbf799bf2b61fa9111e9352f68:.env.example:generic-api-key:6
 78cdcb9386f8b56806e06e1036a85b0f9d00c084:database/seeds/data/marketplace.json:generic-api-key:325
 # database/seeds/data/marketplace.json (c5ca5e2, pedidos do comprador): o campo "key" é o identificador legível do pedido de exemplo do seed, não uma chave
 c5ca5e26d54e97d4ee0c0bc5ee0e492c1980d398:database/seeds/data/marketplace.json:generic-api-key:325
+# Achados de branches abertas que entram na varredura porque o CI busca o repo inteiro (fetch-depth: 0):
+# src/providers/shipping/melhor-envio.labels.spec.ts (9c93a5f e 2535270, etiqueta do Melhor Envio): UUID de exemplo na resposta simulada da API, não uma chave
+9c93a5fe6a56a56f995e21a22da6ec16d9a07bb1:src/providers/shipping/melhor-envio.labels.spec.ts:generic-api-key:45
+2535270313ab394bd202bbbc7cec73d9e0c13cf9:src/providers/shipping/melhor-envio.labels.spec.ts:generic-api-key:308
+# database/seeds/data/marketplace.json (b80fe83, vendas das mais procuradas): o campo "key" é o identificador legível do pedido de exemplo do seed, não uma chave
+b80fe836ebe4b6ffe0c751c6bfff7eb4fc6b8146:database/seeds/data/marketplace.json:generic-api-key:398
