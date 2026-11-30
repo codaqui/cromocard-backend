@@ -10,7 +10,10 @@ import { MarketplaceFixtures, type TestUser } from './marketplace-fixtures';
 const app = createApp();
 const marker = `home-${crypto.randomUUID().slice(0, 8)}`;
 const fixtures = new MarketplaceFixtures(marker);
-const ids = {} as Record<'older' | 'newest' | 'paused' | 'soldOut' | 'suspended', string>;
+const ids = {} as Record<
+  'older' | 'newest' | 'paused' | 'soldOut' | 'suspended' | 'deleted',
+  string
+>;
 const cards = {} as Record<'hot' | 'stale', string>;
 const categoryIds: string[] = [];
 let seller: TestUser;
@@ -86,6 +89,7 @@ beforeAll(async () => {
     paused: await fixtures.createListing(seller, { status: 'PAUSED' }),
     soldOut: await fixtures.createListing(seller, { availableQuantity: 0 }),
     suspended: await fixtures.createListing(suspended),
+    deleted: await fixtures.createListing(seller, { deletedAt: new Date() }),
     newest: await fixtures.createListing(seller, { createdAt: new Date(Date.now() + 60_000) }),
   });
 });
@@ -113,6 +117,13 @@ describe('GET /api/v1/listings', () => {
     const listed = new Set((res.body as { data: PublicListing[] }).data.map(({ id }) => id));
 
     expect([ids.paused, ids.soldOut, ids.suspended].some((id) => listed.has(id))).toBe(false);
+  });
+
+  it('CA10: deixa de fora o anúncio pausado e o excluído', async () => {
+    const res = await request(app).get('/api/v1/listings?pageSize=100');
+    const listed = new Set((res.body as { data: PublicListing[] }).data.map(({ id }) => id));
+
+    expect([listed.has(ids.paused), listed.has(ids.deleted)]).toEqual([false, false]);
   });
 
   it('R6: traz a imagem, o vendedor e o preço decimal do anúncio', async () => {
