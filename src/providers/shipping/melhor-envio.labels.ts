@@ -9,6 +9,7 @@ import {
 import { LABEL_FAILURE_MESSAGE, ShippingLabelRejectedError } from './shipping.errors';
 import type {
   AgencyQuery,
+  LabelCancellation,
   LabelPurchaseInput,
   PurchasedLabel,
   ShippingAgency,
@@ -22,6 +23,9 @@ const CENTS_PER_REAL = 100;
 const COMPANY_ID = { Correios: 1, Jadlog: 2 } as const;
 const UNAUTHORIZED_STATUSES = [401, 403];
 const FALLBACK_REASON = 'Etiqueta recusada pelo Melhor Envio.';
+const CANCELED_STATUS = 'canceled';
+const INTEGRATION_CANCEL_REASON_ID = '2';
+const CANCEL_DESCRIPTION = 'Pedido cancelado e reembolsado pela CromoCard.';
 
 const cartSchema = z.object({ id: z.union([z.string(), z.number()]).transform(String) });
 const generateSchema = z.record(
@@ -32,6 +36,9 @@ const orderSchema = z.object({
   tracking: z.string().trim().min(1).nullish(),
   self_tracking: z.string().trim().min(1).nullish(),
 });
+const labelStatusSchema = z.object({ status: z.string().nullish() });
+const cancellableSchema = z.record(z.string(), z.object({ cancellable: z.boolean() }));
+const canceledSchema = z.record(z.string(), z.object({ canceled: z.boolean() }));
 const printSchema = z.object({ url: z.url() });
 const rejectionSchema = z.object({
   message: z.string().optional(),
@@ -136,6 +143,35 @@ export class MelhorEnvioLabels {
       name: agency.name,
       address: agencyAddressOf(agency),
     }));
+  }
+
+  async cancel(labelId: string): Promise<LabelCancellation> {
+    if (await this.isCanceled(labelId)) return 'CANCELED';
+    if (!(await this.isCancellable(labelId))) return 'NOT_CANCELLABLE';
+    const cancel = this.request('/shipment/cancel', {
+      order: {
+        id: labelId,
+        reason_id: INTEGRATION_CANCEL_REASON_ID,
+        description: CANCEL_DESCRIPTION,
+      },
+    });
+    const reply = this.parse(canceledSchema, await this.client.sendOk(cancel))[labelId];
+    if (reply?.canceled) return 'CANCELED';
+    throw melhorEnvioFailure('etiqueta não cancelada', cancel);
+  }
+
+  private async isCancellable(labelId: string): Promise<boolean> {
+    const check = this.request('/shipment/cancellable', { orders: [labelId] });
+    const reply = this.parse(cancellableSchema, await this.client.sendOk(check))[labelId];
+    return reply?.cancellable === true;
+  }
+
+  private async isCanceled(labelId: string): Promise<boolean> {
+    const order = await this.client.sendOk({
+      path: `${API}/orders/${labelId}`,
+      failureMessage: LABEL_FAILURE_MESSAGE,
+    });
+    return this.parse(labelStatusSchema, order).status === CANCELED_STATUS;
   }
 
   private async labelStep(path: string, body: unknown): Promise<unknown> {

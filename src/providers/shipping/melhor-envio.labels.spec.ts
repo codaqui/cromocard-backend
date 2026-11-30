@@ -245,6 +245,93 @@ describe('MelhorEnvioShippingProvider — etiqueta (CCD109)', () => {
   });
 });
 
+const cancelRoutes = (overrides: Record<string, Route> = {}): Record<string, Route> => ({
+  '/api/v2/me/orders/ord-123': () => json({ id: 'ord-123', status: 'released' }),
+  '/api/v2/me/shipment/cancellable': () => json({ 'ord-123': { cancellable: true, time: 0 } }),
+  '/api/v2/me/shipment/cancel': () => json({ 'ord-123': { canceled: true } }),
+  ...overrides,
+});
+
+describe('MelhorEnvioShippingProvider — cancelamento da etiqueta (CCD111)', () => {
+  it('CA23: confere o status, pergunta se pode cancelar e cancela a etiqueta com o motivo das integrações', async () => {
+    const { provider, fetch } = providerWith(cancelRoutes());
+
+    await expect(provider.cancelLabel('ord-123')).resolves.toBe('CANCELED');
+    expect(fetch.mock.calls.map(([url]) => urlOf(url).replace(BASE, ''))).toEqual([
+      '/api/v2/me/orders/ord-123',
+      '/api/v2/me/shipment/cancellable',
+      '/api/v2/me/shipment/cancel',
+    ]);
+    expect(bodyOf(fetch, '/api/v2/me/shipment/cancellable')).toEqual({ orders: ['ord-123'] });
+    expect(bodyOf(fetch, '/api/v2/me/shipment/cancel')).toEqual({
+      order: {
+        id: 'ord-123',
+        reason_id: '2',
+        description: 'Pedido cancelado e reembolsado pela CromoCard.',
+      },
+    });
+  });
+
+  it('CA23: a etiqueta já postada não pode ser cancelada e nada é cancelado', async () => {
+    const { provider, fetch } = providerWith(
+      cancelRoutes({
+        '/api/v2/me/shipment/cancellable': () =>
+          json({ 'ord-123': { cancellable: false, time: 0 } }),
+      }),
+    );
+
+    await expect(provider.cancelLabel('ord-123')).resolves.toBe('NOT_CANCELLABLE');
+    expect(fetch.mock.calls.map(([url]) => urlOf(url))).not.toContain(
+      `${BASE}/api/v2/me/shipment/cancel`,
+    );
+  });
+
+  it('CA23: a resposta sem a etiqueta conta como não cancelável', async () => {
+    const { provider } = providerWith(
+      cancelRoutes({ '/api/v2/me/shipment/cancellable': () => json({}) }),
+    );
+
+    await expect(provider.cancelLabel('ord-123')).resolves.toBe('NOT_CANCELLABLE');
+  });
+
+  it('CA23: a etiqueta cancelada numa tentativa anterior conta como cancelada, sem cancelar de novo', async () => {
+    const { provider, fetch } = providerWith(
+      cancelRoutes({ '/api/v2/me/orders/ord-123': () => json({ status: 'canceled' }) }),
+    );
+
+    await expect(provider.cancelLabel('ord-123')).resolves.toBe('CANCELED');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, Record<string, Route>]>([
+    ['o status da etiqueta não responde', { '/api/v2/me/orders/ord-123': () => json({}, 503) }],
+    [
+      'a consulta de cancelamento falha',
+      { '/api/v2/me/shipment/cancellable': () => json({ message: 'Erro' }, 500) },
+    ],
+    [
+      'a consulta de cancelamento muda de formato',
+      { '/api/v2/me/shipment/cancellable': () => json({ 'ord-123': 'sim' }) },
+    ],
+    [
+      'o cancelamento não sai',
+      { '/api/v2/me/shipment/cancel': () => json({ 'ord-123': { canceled: false } }) },
+    ],
+    ['o cancelamento volta sem a etiqueta', { '/api/v2/me/shipment/cancel': () => json({}) }],
+    [
+      'a rede falha no cancelamento',
+      { '/api/v2/me/shipment/cancel': () => Promise.reject(new TypeError('fetch failed')) },
+    ],
+  ])('CA23: lança SHIPPING_PROVIDER_ERROR quando %s', async (_case, overrides) => {
+    const { provider } = providerWith(cancelRoutes(overrides));
+
+    const error = await provider.cancelLabel('ord-123').catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ShippingProviderError);
+    expect(error).toMatchObject({ statusCode: 502, message: LABEL_FAILURE_MESSAGE });
+  });
+});
+
 describe('MelhorEnvioShippingProvider — webhook (CCD109 e CCD110)', () => {
   const provider = new MelhorEnvioShippingProvider({
     baseUrl: BASE,

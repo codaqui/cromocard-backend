@@ -87,6 +87,8 @@ export interface ShipmentDelivered {
 
 export type ShipmentEvent = ShipmentPosted | ShipmentDelivered;
 
+export type LabelCancellation = 'CANCELED' | 'NOT_CANCELLABLE';
+
 export interface ShippingQuoteProvider {
   quote(input: ShippingQuoteInput): Promise<ShippingOption[]>;
 }
@@ -97,6 +99,8 @@ export interface ShippingLabelProvider {
   agencies(query: AgencyQuery): Promise<ShippingAgency[]>;
   /** Confere a assinatura do webhook e devolve a postagem ou a entrega, ou `null` para outro evento. */
   parseShipmentEvent(rawBody: Buffer, signature: string | undefined): ShipmentEvent | null;
+  /** Cancela a etiqueta ainda não postada; a já postada volta `NOT_CANCELLABLE`. */
+  cancelLabel(labelId: string): Promise<LabelCancellation>;
 }
 
 export type ShippingProvider = ShippingQuoteProvider & ShippingLabelProvider;
