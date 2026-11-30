@@ -84,7 +84,10 @@ export class MemoryOrdersStore implements OrdersRepository {
     this.state = { orders: [], payments: [], stock: 1, cpf: null, takenCpfs: [], ...initial };
   }
 
-  transaction: TransactionRunner = async (work) => {
+  readonly transactionTimeouts: (number | undefined)[] = [];
+
+  transaction: TransactionRunner = async (work, options) => {
+    this.transactionTimeouts.push(options?.timeout);
     const snapshot = structuredClone(this.state);
     try {
       return await work(tx);

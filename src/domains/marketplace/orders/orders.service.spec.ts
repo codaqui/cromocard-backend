@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Prisma } from '@/generated/prisma/client';
 import { PaymentProviderError } from '@/providers/payment/payment.errors';
+import { STRIPE_TIMEOUT_MS } from '@/providers/payment/payment.factory';
 
 import { ordersServiceWith } from './orders.doubles';
 
@@ -47,6 +48,14 @@ describe('OrdersService.create', () => {
     });
   });
 
+  it('a transação do pedido dura mais que a chamada à Stripe com a nova tentativa, para não ser desfeita no meio', async () => {
+    const { service, store } = ordersServiceWith();
+
+    await service.create('buyer', input);
+
+    expect(store.transactionTimeouts[0]).toBeGreaterThan(STRIPE_TIMEOUT_MS * 2);
+  });
+
   it('CA5: sem CPF no cadastro e sem informar, recusa no campo cpf e nada é gravado', async () => {
     const { service, store } = ordersServiceWith();
 
@@ -84,17 +93,17 @@ describe('OrdersService.create', () => {
     expect(store.state.cpf).toBe('94670928244');
   });
 
-  it('CA27: CPF de outra conta responde 409 CPF_IN_USE e desfaz tudo', async () => {
+  it('CA27: CPF de outra conta responde 409 CPF_TAKEN e desfaz tudo', async () => {
     const { service, store } = ordersServiceWith({ takenCpfs: ['52998224725'] });
 
     await expect(service.create('buyer', input)).rejects.toMatchObject({
       statusCode: 409,
-      code: 'CPF_IN_USE',
+      code: 'CPF_TAKEN',
     });
     expect([store.state.orders.length, store.state.cpf]).toEqual([0, null]);
   });
 
-  it('R10: outra falha ao gravar o CPF sobe como está, sem virar CPF_IN_USE, e nada é gravado', async () => {
+  it('R10: outra falha ao gravar o CPF sobe como está, sem virar CPF_TAKEN, e nada é gravado', async () => {
     const { service, store } = ordersServiceWith();
     const failure = new Error('conexão com o banco caiu');
     store.saveCpf = () => Promise.reject(failure);

@@ -5,7 +5,10 @@ import { createApp } from '@/app';
 import { prisma } from '@/lib/prisma';
 import { mailProvider } from '@/providers/mail/mail.factory';
 import type { InMemoryMailProvider } from '@/providers/mail/memory.mail-provider';
-import type { FakePaymentProvider } from '@/providers/payment/fake.payment-provider';
+import {
+  FAKE_WEBHOOK_SIGNATURE,
+  type FakePaymentProvider,
+} from '@/providers/payment/fake.payment-provider';
 import { paymentProvider } from '@/providers/payment/payment-provider.instance';
 
 import { MarketplaceFixtures, type TestUser } from './marketplace-fixtures';
@@ -94,6 +97,21 @@ describe('POST /api/v1/payments/webhook — pedidos', () => {
 
     expect(res.status).toBe(400);
     expect((await stored()).status).toBe('AWAITING_PAYMENT');
+  });
+
+  it('CA12: cartão recusado (evento que o pedido não trata) responde 200 e o pedido continua aguardando', async () => {
+    const declined = { id: 'evt_card_declined', type: 'ignored' };
+
+    const res = await send({
+      rawBody: Buffer.from(JSON.stringify(declined)),
+      signature: FAKE_WEBHOOK_SIGNATURE,
+    });
+
+    const order = await stored();
+    expect(res.status).toBe(200);
+    expect(order.status).toBe('AWAITING_PAYMENT');
+    expect(order.payment?.status).toBe('PENDING');
+    expect(order.listing.availableQuantity).toBe(0);
   });
 
   it('CA11: expired cancela com o motivo, rejeita o pagamento e devolve a unidade', async () => {

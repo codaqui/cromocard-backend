@@ -83,7 +83,7 @@ describe('POST /api/v1/orders', () => {
     expect(await prisma.order.count({ where: { listingId } })).toBe(1);
   });
 
-  it('CA27: CPF de outra conta responde 409 CPF_IN_USE e não cria o pedido nem baixa o estoque', async () => {
+  it('CA27: CPF de outra conta responde 409 CPF_TAKEN e não cria o pedido nem baixa o estoque', async () => {
     const listingId = await fixtures.createListing(seller);
     await fixtures.createUser('dono', 'CUSTOMER', { cpf: '56789123482' });
     const { buyer, addressId } = await buyerWithHome('diego');
@@ -96,7 +96,7 @@ describe('POST /api/v1/orders', () => {
     });
 
     const listing = await prisma.listing.findUniqueOrThrow({ where: { id: listingId } });
-    expect([res.status, errorOf(res)]).toEqual([409, 'CPF_IN_USE']);
+    expect([res.status, errorOf(res)]).toEqual([409, 'CPF_TAKEN']);
     expect(await prisma.order.count({ where: { listingId } })).toBe(0);
     expect(listing.availableQuantity).toBe(1);
   });

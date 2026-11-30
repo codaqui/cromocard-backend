@@ -5,7 +5,6 @@ import { prisma } from '@/lib/prisma';
 export type Transaction = Prisma.TransactionClient;
 
 export interface TransactionOptions {
-  /** Tempo máximo da transação em ms (o padrão do Prisma é 5 s). */
   timeout?: number;
 }
 
