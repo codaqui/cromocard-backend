@@ -7,7 +7,10 @@ import { favoriteTargetParamsSchema, listFavoritesQuerySchema } from './favorite
 const PATH = '/me/favorites';
 const tags = ['Notificações e Favoritos - Favoritos'];
 const security = [{ bearerAuth: [] }];
-const unauthorized = { 401: { description: 'Autenticação necessária' } };
+const denied = {
+  401: { description: 'Autenticação necessária' },
+  403: { description: 'FORBIDDEN: só clientes e vendedores têm favoritos; o administrador não' },
+};
 const invalid = { 400: { description: 'VALIDATION_ERROR: tipo ou identificador inválido' } };
 
 const count = z.number().int().min(0);
@@ -61,7 +64,7 @@ const listPath = (type: string, item: z.ZodType, summaryText: string): RouteConf
   responses: {
     200: { description: 'Lista paginada', ...json(z.object({ data: z.array(item), meta })) },
     ...invalid,
-    ...unauthorized,
+    ...denied,
   },
 });
 
@@ -74,7 +77,7 @@ const paths: RouteConfig[] = [
     summary: 'Conta os favoritos ativos por tipo, para as abas e os Itens Salvos (CCD055, CCD056)',
     responses: {
       200: { description: 'Contagem', ...json(z.object({ data: summary })) },
-      ...unauthorized,
+      ...denied,
     },
   },
   listPath(
@@ -95,7 +98,7 @@ const paths: RouteConfig[] = [
     responses: {
       200: { description: 'Estado', ...json(z.object({ data: state })) },
       ...invalid,
-      ...unauthorized,
+      ...denied,
     },
   },
   {
@@ -106,7 +109,7 @@ const paths: RouteConfig[] = [
     responses: {
       200: { description: 'Favoritado', ...json(z.object({ data: state })) },
       ...invalid,
-      ...unauthorized,
+      ...denied,
       404: {
         description:
           'CARD_NOT_FOUND: a carta não existe, foi excluída ou está em rascunho; ALBUM_NOT_FOUND: o álbum não existe, foi excluído ou está inativo',
@@ -119,7 +122,7 @@ const paths: RouteConfig[] = [
     ...target,
     summary:
       'Remove o item dos favoritos (soft delete); sem favorito ativo, nada muda (CCD055, CCD056)',
-    responses: { 204: { description: 'Removido' }, ...invalid, ...unauthorized },
+    responses: { 204: { description: 'Removido' }, ...invalid, ...denied },
   },
 ];
 
