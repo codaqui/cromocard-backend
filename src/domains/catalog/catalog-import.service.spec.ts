@@ -18,6 +18,7 @@ import type {
   NamedReference,
 } from './catalog-import.repository';
 import { CatalogImportService } from './catalog-import.service';
+import type { CardCountsCache } from './catalog.ports';
 
 const HEADER = 'album_title;number;name;rarity;language;category';
 const ADMIN_ID = crypto.randomUUID();
@@ -93,15 +94,25 @@ async function importErrors(promise: Promise<unknown>): Promise<ErrorDetail[]> {
   return (error as CsvInvalidError).details ?? [];
 }
 
+class CountsCacheSpy implements CardCountsCache {
+  clears = 0;
+
+  clear(): void {
+    this.clears += 1;
+  }
+}
+
 describe('CatalogImportService', () => {
   let repository: InMemoryCatalogImportRepository;
   let auditLog: InMemoryAuditLog;
+  let cardCountsCache: CountsCacheSpy;
   let service: CatalogImportService;
 
   beforeEach(() => {
     repository = new InMemoryCatalogImportRepository();
     auditLog = new InMemoryAuditLog();
-    service = new CatalogImportService(repository, auditLog);
+    cardCountsCache = new CountsCacheSpy();
+    service = new CatalogImportService(repository, auditLog, cardCountsCache);
   });
 
   it('CA5: importa as 50 cartas de um CSV válido e devolve o total', async () => {
@@ -130,6 +141,15 @@ describe('CatalogImportService', () => {
     expect(auditLog.entries).toEqual([
       { adminId: ADMIN_ID, action: 'CARDS_IMPORTED', entityType: 'card', details: { created: 1 } },
     ]);
+  });
+
+  it('ADR-083: limpa a contagem em cache depois de gravar e não limpa quando o CSV é recusado', async () => {
+    await importErrors(service.importCards(ADMIN_ID, csv('Copa 2026;3;;;;')));
+    const afterRefusal = cardCountsCache.clears;
+
+    await service.importCards(ADMIN_ID, csv('Copa 2026;1;Jogador;;;'));
+
+    expect([afterRefusal, cardCountsCache.clears]).toEqual([0, 1]);
   });
 
   it('R13: aceita BOM, linhas em branco, maiúsculas diferentes e colunas opcionais vazias', async () => {

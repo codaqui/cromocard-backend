@@ -38,7 +38,7 @@ import type { CategoriesRepository, Category } from './catalog-categories.reposi
 import type { CategoryCardCounts } from './catalog-category-counts.repository';
 import type { CatalogReference, ReferencesRepository } from './catalog-references.repository';
 import type { CatalogSummary, CatalogSummaryRepository } from './catalog-summary.repository';
-import type { CardUsage, CatalogAuditLog } from './catalog.ports';
+import type { CardCountsCache, CardUsage, CatalogAuditLog } from './catalog.ports';
 
 export type CategoryWithCount = Category & { cardsCount: number };
 
@@ -47,6 +47,7 @@ export interface CatalogServiceDeps {
   cards: CardsRepository;
   categories: CategoriesRepository;
   cardCounts: CategoryCardCounts;
+  cardCountsCache: CardCountsCache;
   references: ReferencesRepository;
   auditLog: CatalogAuditLog;
   summary: CatalogSummaryRepository;
@@ -356,6 +357,7 @@ export class CatalogService {
   }
 
   private async audit(adminId: string, change: AuditedChange): Promise<void> {
+    this.deps.cardCountsCache.clear();
     await this.deps.auditLog.record({ adminId, ...change });
   }
 }
