@@ -301,8 +301,13 @@ describe('MelhorEnvioShippingProvider — etiqueta (CCD109)', () => {
 
 const cancelRoutes = (overrides: Record<string, Route> = {}): Record<string, Route> => ({
   '/api/v2/me/orders/ord-123': () => json({ id: 'ord-123', status: 'released' }),
-  '/api/v2/me/shipment/cancellable': () => json({ 'ord-123': { cancellable: true, time: 0 } }),
-  '/api/v2/me/shipment/cancel': () => json({ 'ord-123': { canceled: true } }),
+  '/api/v2/me/shipment/cancellable': () =>
+    json({ 'ord-123': { cancellable: true, uncancellable_reason: null, time: 12 } }),
+  '/api/v2/me/shipment/cancel': () =>
+    json({
+      key: 'a359ce73-e2c5-4800-9bc4-adfa8371f0d4',
+      'ord-123': { canceled: true, status: 'pending' },
+    }),
   ...overrides,
 });
 
@@ -369,9 +374,19 @@ describe('MelhorEnvioShippingProvider — cancelamento da etiqueta (CCD111)', ()
     ],
     [
       'o cancelamento não sai',
-      { '/api/v2/me/shipment/cancel': () => json({ 'ord-123': { canceled: false } }) },
+      {
+        '/api/v2/me/shipment/cancel': () =>
+          json({ key: 'k-1', 'ord-123': { canceled: false, status: 'released' } }),
+      },
     ],
-    ['o cancelamento volta sem a etiqueta', { '/api/v2/me/shipment/cancel': () => json({}) }],
+    [
+      'o cancelamento volta sem a etiqueta',
+      { '/api/v2/me/shipment/cancel': () => json({ key: 'k-1' }) },
+    ],
+    [
+      'o cancelamento volta com a etiqueta num formato inesperado',
+      { '/api/v2/me/shipment/cancel': () => json({ key: 'k-1', 'ord-123': 'cancelada' }) },
+    ],
     [
       'a rede falha no cancelamento',
       { '/api/v2/me/shipment/cancel': () => Promise.reject(new TypeError('fetch failed')) },

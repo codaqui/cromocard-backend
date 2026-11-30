@@ -32,15 +32,15 @@ const TRACKING_ATTEMPTS = 5;
 const TRACKING_RETRY_MS = 1_000;
 
 const cartSchema = z.object({ id: z.union([z.string(), z.number()]).transform(String) });
-const generateSchema = z.record(z.string(), z.unknown());
+const keyedRepliesSchema = z.record(z.string(), z.unknown());
 const generatedLabelSchema = z.object({ status: z.boolean(), message: z.string().optional() });
 const orderSchema = z.object({
   tracking: z.string().trim().min(1).nullish(),
   self_tracking: z.string().trim().min(1).nullish(),
 });
 const labelStatusSchema = z.object({ status: z.string().nullish() });
-const cancellableSchema = z.record(z.string(), z.object({ cancellable: z.boolean() }));
-const canceledSchema = z.record(z.string(), z.object({ canceled: z.boolean() }));
+const cancellableSchema = z.object({ cancellable: z.boolean() });
+const canceledSchema = z.object({ canceled: z.boolean() });
 type GeneratedOrder = z.infer<typeof orderSchema>;
 const printSchema = z.object({ url: z.url() });
 const rejectionSchema = z.object({
@@ -162,14 +162,14 @@ export class MelhorEnvioLabels {
         description: CANCEL_DESCRIPTION,
       },
     });
-    const reply = this.parse(canceledSchema, await this.client.sendOk(cancel))[labelId];
+    const reply = this.replyFor(canceledSchema, await this.client.sendOk(cancel), labelId);
     if (reply?.canceled) return 'CANCELED';
     throw melhorEnvioFailure('etiqueta não cancelada', cancel);
   }
 
   private async isCancellable(labelId: string): Promise<boolean> {
     const check = this.request('/shipment/cancellable', { orders: [labelId] });
-    const reply = this.parse(cancellableSchema, await this.client.sendOk(check))[labelId];
+    const reply = this.replyFor(cancellableSchema, await this.client.sendOk(check), labelId);
     return reply?.cancellable === true;
   }
 
@@ -198,7 +198,7 @@ export class MelhorEnvioLabels {
   }
 
   private ensureGenerated(id: string, body: unknown): void {
-    const generated = generatedLabelSchema.safeParse(this.parse(generateSchema, body)[id]);
+    const generated = generatedLabelSchema.safeParse(this.parse(keyedRepliesSchema, body)[id]);
     if (generated.data?.status) return;
     throw new ShippingLabelRejectedError(generated.data?.message ?? FALLBACK_REASON);
   }
@@ -226,6 +226,11 @@ export class MelhorEnvioLabels {
 
   private request(path: string, body: unknown): MelhorEnvioRequest {
     return { path: `${API}${path}`, method: 'POST', body, failureMessage: LABEL_FAILURE_MESSAGE };
+  }
+
+  private replyFor<T>(schema: z.ZodType<T>, body: unknown, labelId: string): T | undefined {
+    const reply = this.parse(keyedRepliesSchema, body)[labelId];
+    return reply === undefined ? undefined : this.parse(schema, reply);
   }
 
   private parse<T>(schema: z.ZodType<T>, body: unknown): T {
