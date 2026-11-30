@@ -846,6 +846,7 @@ model ListingPhoto {
 
 model Order {
   id                 String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  code               Int         @unique @default(autoincrement())
   listingId          String      @map("listing_id") @db.Uuid
   buyerId            String      @map("buyer_id") @db.Uuid
   sellerId           String      @map("seller_id") @db.Uuid
@@ -1080,5 +1081,9 @@ model Favorite {
   card  Card?  @relation(fields: [cardId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_favorites_card_id")
   group Group? @relation(fields: [groupId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_favorites_group_id")
 
+  // Um favorito ativo por alvo (ADR-078). O CHECK de alvo único fica só na migration: o Prisma não declara CHECK.
+  @@unique([userId, albumId], map: "uq_favorites_user_id_album_id_active", where: raw("deleted_at IS NULL"))
+  @@unique([userId, cardId], map: "uq_favorites_user_id_card_id_active", where: raw("deleted_at IS NULL"))
+  @@unique([userId, groupId], map: "uq_favorites_user_id_group_id_active", where: raw("deleted_at IS NULL"))
   @@map("favorites")
 }

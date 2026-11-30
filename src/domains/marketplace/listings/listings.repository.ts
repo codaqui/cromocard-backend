@@ -4,6 +4,7 @@ import { notDeleted } from '@/shared/utils/soft-delete';
 import { toSkipTake } from '@/shared/utils/pagination';
 
 import type { ListCardListingsQuery } from './listings.validator';
+import { primaryAddressSelect, type SellerLocation } from './seller-location';
 
 const LISTING_ORDER = {
   price: [{ price: 'asc' }, { createdAt: 'asc' }],
@@ -13,7 +14,7 @@ export interface ListingSummaryRecord {
   id: string;
   price: Prisma.Decimal;
   condition: { name: string } | null;
-  seller: { id: string; username: string | null };
+  seller: { id: string; username: string | null; addresses: SellerLocation[] };
 }
 
 export interface CardListingsSummaryRecord {
@@ -55,7 +56,7 @@ const summarySelect = {
   id: true,
   price: true,
   condition: { select: { name: true } },
-  seller: { select: { id: true, username: true } },
+  seller: { select: { id: true, username: true, addresses: primaryAddressSelect } },
 } satisfies Prisma.ListingSelect;
 
 export class PrismaListingsRepository implements ListingsRepository {

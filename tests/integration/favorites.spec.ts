@@ -61,9 +61,15 @@ async function createCard(name: string, extra: { status?: 'DRAFT'; deletedAt?: D
   return card.id;
 }
 
-const listing = (cardId: string, price: string, status: 'ACTIVE' | 'PAUSED' = 'ACTIVE') =>
+interface ListingExtra {
+  status?: 'ACTIVE' | 'PAUSED';
+  availableQuantity?: number;
+  sellerId?: string;
+}
+
+const listing = (cardId: string, price: string, extra: ListingExtra = {}) =>
   prisma.listing.create({
-    data: { cardId, sellerId: ids.seller, conditionId: ids.condition, price, status },
+    data: { cardId, sellerId: ids.seller, conditionId: ids.condition, price, ...extra },
   });
 
 beforeAll(async () => {
@@ -91,7 +97,12 @@ beforeAll(async () => {
   });
   await listing(ids.messi, '1980.00');
   await listing(ids.messi, '1750.00');
-  await listing(ids.messi, '900.00', 'PAUSED');
+  // Mais baratos, mas fora do menor preço (R12, decisão do PO): pausado, esgotado e de vendedor suspenso.
+  await listing(ids.messi, '900.00', { status: 'PAUSED' });
+  await listing(ids.messi, '800.00', { availableQuantity: 0 });
+  const suspended = await createUser('suspenso', 'SELLER');
+  await prisma.user.update({ where: { id: suspended }, data: { status: 'SUSPENDED' } });
+  await listing(ids.messi, '700.00', { sellerId: suspended });
 });
 
 afterAll(async () => {
@@ -115,6 +126,19 @@ describe('Favoritar carta (CCD056)', () => {
     ]);
 
     expect(responses.map(({ status }) => status)).toEqual([401, 401, 401]);
+  });
+
+  it('o administrador recebe 403 em todas as rotas', async () => {
+    const admin = as(signAccessToken({ id: ids.user, role: 'ADMIN' }));
+    const responses = await Promise.all([
+      request(app).get(`${FAVORITES}/summary`).set(admin),
+      request(app).get(`${FAVORITES}/cards`).set(admin),
+      request(app).get(`${FAVORITES}/cards/${ids.messi}`).set(admin),
+      request(app).put(`${FAVORITES}/cards/${ids.messi}`).set(admin),
+      request(app).delete(`${FAVORITES}/cards/${ids.messi}`).set(admin),
+    ]);
+
+    expect(responses.map(({ status }) => status)).toEqual([403, 403, 403, 403, 403]);
   });
 
   it('os favoritos ficam sob /me (ADR-011): o caminho antigo /favorites responde 404', async () => {
@@ -192,7 +216,7 @@ describe('Favoritar carta (CCD056)', () => {
     await expect(wrongType).rejects.toThrow();
   });
 
-  it('CA6: lista as cartas da mais recente para a mais antiga, com o menor anúncio ativo', async () => {
+  it('CA6: lista as cartas da mais recente para a mais antiga, com o menor anúncio que dá para comprar', async () => {
     const res = await list();
 
     expect(res.status).toBe(200);
@@ -300,6 +324,20 @@ describe('Favoritar álbum (CCD055)', () => {
     ]);
 
     expect(responses.map(({ status }) => status)).toEqual([401, 401, 401, 401]);
+  });
+
+  it('o administrador recebe 403 FORBIDDEN nas rotas de álbum e nada é gravado', async () => {
+    const admin = as(signAccessToken({ id: collector.id, role: 'ADMIN' }));
+    const responses = await Promise.all([
+      request(app).put(`${FAVORITES}/albums/${albumIds.vintage}`).set(admin),
+      request(app).get(`${FAVORITES}/albums/${albumIds.vintage}`).set(admin),
+      request(app).delete(`${FAVORITES}/albums/${albumIds.vintage}`).set(admin),
+      request(app).get(`${FAVORITES}/albums`).set(admin),
+    ]);
+
+    expect(responses.map(({ status }) => status)).toEqual([403, 403, 403, 403]);
+    expect(new Set(responses.map(errorOf))).toEqual(new Set(['FORBIDDEN']));
+    expect(await prisma.favorite.count({ where: { albumId: albumIds.vintage } })).toBe(0);
   });
 
   it('CA1: favorita o álbum, grava type ALBUM só com o album_id e o estado vira favoritado', async () => {

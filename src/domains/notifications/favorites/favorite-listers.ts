@@ -13,22 +13,28 @@ import type {
   FavoriteAlbumItem,
   FavoriteCardItem,
   FavoriteGroupItem,
-  FavoriteItem,
+  FavoriteItems,
 } from './favorites.types';
 import type { ListFavoritesQuery } from './favorites.validator';
 
-export interface FavoriteLister {
-  list(userId: string, query: ListFavoritesQuery): Promise<Paginated<FavoriteItem>>;
+export interface FavoritesLister<Item> {
+  list(userId: string, query: ListFavoritesQuery): Promise<Paginated<Item>>;
 }
 
-export type FavoriteListers = Record<FavoriteTargetKey, FavoriteLister>;
+/**
+ * Uma listagem por tipo, com o item do tipo: um tipo novo em `FAVORITE_TARGET_KEYS` sem a
+ * listagem dele não compila.
+ */
+export type FavoritesListers = {
+  [Type in FavoriteTargetKey]: FavoritesLister<FavoriteItems[Type]>;
+};
 
 const pageQueryOf = (query: ListFavoritesQuery): FavoritesPageQuery => ({
   q: query.q,
   ...toSkipTake(query),
 });
 
-export class FavoriteCardsLister implements FavoriteLister {
+export class FavoriteCardsLister implements FavoritesLister<FavoriteCardItem> {
   constructor(
     private readonly pages: FavoriteCardsPages,
     private readonly prices: CardPricesReader,
@@ -45,7 +51,7 @@ export class FavoriteCardsLister implements FavoriteLister {
   }
 }
 
-export class FavoriteAlbumsLister implements FavoriteLister {
+export class FavoriteAlbumsLister implements FavoritesLister<FavoriteAlbumItem> {
   constructor(
     private readonly pages: FavoriteAlbumsPages,
     private readonly progress: AlbumProgressReader,
@@ -63,7 +69,7 @@ export class FavoriteAlbumsLister implements FavoriteLister {
   }
 }
 
-export class FavoriteGroupsLister implements FavoriteLister {
+export class FavoriteGroupsLister implements FavoritesLister<FavoriteGroupItem> {
   constructor(private readonly pages: FavoriteGroupsPages) {}
 
   async list(userId: string, query: ListFavoritesQuery): Promise<Paginated<FavoriteGroupItem>> {
