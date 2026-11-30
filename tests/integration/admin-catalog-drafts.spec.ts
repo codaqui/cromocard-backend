@@ -12,6 +12,8 @@ const BASE = '/api/v1/admin/catalog';
 const MARKER = `rascunho-${crypto.randomUUID().slice(0, 8)}`;
 const FRONT_IMAGE_URL = 'http://localhost:3000/uploads/cards/frente.png';
 const BACK_URL = 'http://localhost:3000/uploads/cards/verso.png';
+const DEFAULT_BACK_URL = 'http://localhost:3000/uploads/cards/verso-padrao.png';
+const DEFAULT_BACKS_KEY = 'catalog.default_backs';
 
 let adminId: string;
 let adminToken: string;
@@ -42,6 +44,8 @@ function asAdmin() {
     get: (path: string) => request(app).get(`${BASE}${path}`).set(auth),
     post: (path: string, body: object = {}) =>
       request(app).post(`${BASE}${path}`).set(auth).send(body),
+    patch: (path: string, body: object) =>
+      request(app).patch(`${BASE}${path}`).set(auth).send(body),
   };
 }
 
@@ -360,5 +364,53 @@ describe('rascunho de carta (CCD106)', () => {
     ]);
 
     expect(responses.map(({ status }) => status)).toEqual([403, 403, 401]);
+  });
+});
+
+describe('verso padrão gravado nas configurações (CCD106 R9)', () => {
+  let originalBacks: { value: string; deletedAt: Date | null } | null;
+
+  beforeAll(async () => {
+    originalBacks = await prisma.globalSetting.findUnique({
+      where: { key: DEFAULT_BACKS_KEY },
+      select: { value: true, deletedAt: true },
+    });
+    const value = JSON.stringify({ [publishable.categoryId]: DEFAULT_BACK_URL });
+    await prisma.globalSetting.upsert({
+      where: { key: DEFAULT_BACKS_KEY },
+      create: { key: DEFAULT_BACKS_KEY, value },
+      update: { value, deletedAt: null },
+    });
+  });
+
+  afterAll(async () => {
+    if (!originalBacks) {
+      await prisma.globalSetting.delete({ where: { key: DEFAULT_BACKS_KEY } });
+      return;
+    }
+    await prisma.globalSetting.update({ where: { key: DEFAULT_BACKS_KEY }, data: originalBacks });
+  });
+
+  it('CA5: publicar sem verso grava o verso padrão da franquia', async () => {
+    const draft = await createDraft({ ...publishable, frontImageUrl: FRONT_IMAGE_URL });
+
+    const res = await asAdmin().post(`/cards/${draft.id}/publish`);
+
+    expect((res.body as CardBody).data.backImageUrl).toBe(DEFAULT_BACK_URL);
+  });
+
+  it('B3: editar a carta publicada apagando o verso grava o verso padrão de novo', async () => {
+    const created = await asAdmin().post('/cards', {
+      ...publishable,
+      name: `${MARKER} com verso próprio`,
+      frontImageUrl: FRONT_IMAGE_URL,
+      backImageUrl: BACK_URL,
+    });
+    const { id } = (created.body as CardBody).data;
+
+    const res = await asAdmin().patch(`/cards/${id}`, { backImageUrl: null });
+
+    expect(res.status).toBe(200);
+    expect((res.body as CardBody).data.backImageUrl).toBe(DEFAULT_BACK_URL);
   });
 });
