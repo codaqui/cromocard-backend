@@ -2,11 +2,12 @@ generator client {
   provider        = "prisma-client"
   output          = "../src/generated/prisma"
   moduleFormat    = "esm"
-  previewFeatures = ["partialIndexes"]
+  previewFeatures = ["partialIndexes", "postgresqlExtensions"]
 }
 
 datasource db {
-  provider = "postgresql"
+  provider   = "postgresql"
+  extensions = [pg_trgm]
 }
 
 enum UserRole {
@@ -284,6 +285,11 @@ model Card {
 
   @@unique([albumId, number])
   @@unique([code], map: "cards_code_key", where: raw("deleted_at IS NULL"))
+  @@index([name(ops: raw("gin_trgm_ops"))], map: "idx_cards_name_trgm", type: Gin, where: raw("deleted_at IS NULL"))
+  @@index([number(ops: raw("gin_trgm_ops"))], map: "idx_cards_number_trgm", type: Gin, where: raw("deleted_at IS NULL"))
+  @@index([code(ops: raw("gin_trgm_ops"))], map: "idx_cards_code_trgm", type: Gin, where: raw("deleted_at IS NULL"))
+  @@index([categoryId], map: "idx_cards_category_id", where: raw("deleted_at IS NULL"))
+  @@index([rarityId], map: "idx_cards_rarity_id", where: raw("deleted_at IS NULL"))
   @@map("cards")
 }
 
