@@ -45,6 +45,7 @@ interface UserOverrides {
   cpf?: string;
   phone?: string;
   passwordHash?: string | null;
+  createdAt?: Date;
 }
 
 function uniqueUsername(prefix: string): string {
@@ -308,8 +309,16 @@ describe('GET /api/v1/users', () => {
   it('CA1: ordena por nome, e-mail e data de cadastro, nos dois sentidos', async () => {
     const admin = await createAdmin();
     const tag = crypto.randomUUID();
-    await createUser({ name: `Ordem ${tag} B`, email: `b-${tag}@cromocard.dev` });
-    await createUser({ name: `Ordem ${tag} A`, email: `c-${tag}@cromocard.dev` });
+    await createUser({
+      name: `Ordem ${tag} B`,
+      email: `b-${tag}@cromocard.dev`,
+      createdAt: new Date('2026-01-01T12:00:00.000Z'),
+    });
+    await createUser({
+      name: `Ordem ${tag} A`,
+      email: `c-${tag}@cromocard.dev`,
+      createdAt: new Date('2026-01-02T12:00:00.000Z'),
+    });
 
     const namesBy = async (sort: string) => {
       const res = await request(app)
@@ -322,6 +331,7 @@ describe('GET /api/v1/users', () => {
     expect(await namesBy('name')).toEqual(['A', 'B']);
     expect(await namesBy('-name')).toEqual(['B', 'A']);
     expect(await namesBy('email')).toEqual(['B', 'A']);
+    expect(await namesBy('createdAt')).toEqual(['B', 'A']);
     expect(await namesBy('-createdAt')).toEqual(['A', 'B']);
   });
 
