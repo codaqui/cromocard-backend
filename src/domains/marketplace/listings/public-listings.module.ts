@@ -1,3 +1,4 @@
+import { categoryRootsService } from '@/domains/catalog/category-roots.module';
 import { prisma } from '@/lib/prisma';
 import type { DomainModule } from '@/shared/types/domain-module';
 
@@ -12,7 +13,11 @@ export const publicListingsModule: DomainModule = {
   basePath: '/listings',
   router: createPublicListingsRoutes(
     new PublicListingsController(
-      new PublicListingsService(new PrismaPublicListingsRepository(prisma), listingsService),
+      new PublicListingsService({
+        repository: new PrismaPublicListingsRepository(prisma),
+        prices: listingsService,
+        categoryRoots: categoryRootsService,
+      }),
     ),
   ),
   registerDocs: registerPublicListingsDocs,

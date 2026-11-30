@@ -1,4 +1,4 @@
-import { Prisma, type PrismaClient } from '@/generated/prisma/client';
+import type { Prisma, PrismaClient } from '@/generated/prisma/client';
 import { CardStatus, ListingStatus, UserStatus } from '@/generated/prisma/enums';
 import { toSkipTake } from '@/shared/utils/pagination';
 import { notDeleted } from '@/shared/utils/soft-delete';
@@ -56,21 +56,9 @@ export interface MostWantedRecord {
   salesCount: number;
 }
 
-export interface RootCategory {
-  id: string;
-  name: string;
-}
-
 export interface PublicListingsRepository {
   findRecent(query: ListPublicListingsQuery): Promise<PublicListingPage>;
   findMostWanted(since: Date, limit: number): Promise<MostWantedRecord[]>;
-  findRootCategories(categoryIds: string[]): Promise<Map<string, RootCategory>>;
-}
-
-interface RootCategoryRow {
-  categoryId: string;
-  rootId: string;
-  rootName: string;
 }
 
 export class PrismaPublicListingsRepository implements PublicListingsRepository {
@@ -102,29 +90,9 @@ export class PrismaPublicListingsRepository implements PublicListingsRepository 
              COALESCE(c.category_id, a.category_id) AS "categoryId", s.sales_count AS "salesCount"
       FROM sales s
       JOIN cards c ON c.id = s.card_id
-      LEFT JOIN albums a ON a.id = c.album_id
+      LEFT JOIN albums a ON a.id = c.album_id AND a.deleted_at IS NULL
       WHERE c.deleted_at IS NULL AND c.status = 'ACTIVE'
       ORDER BY s.sales_count DESC, c.name ASC
       LIMIT ${limit}`;
-  }
-
-  async findRootCategories(categoryIds: string[]): Promise<Map<string, RootCategory>> {
-    if (categoryIds.length === 0) return new Map();
-    const rows = await this.prisma.$queryRaw<RootCategoryRow[]>`
-      WITH RECURSIVE chain AS (
-        SELECT id AS category_id, id, parent_category_id, name
-        FROM categories
-        WHERE id IN (${Prisma.join(categoryIds)})
-        UNION ALL
-        SELECT chain.category_id, p.id, p.parent_category_id, p.name
-        FROM chain
-        JOIN categories p ON p.id = chain.parent_category_id
-      )
-      SELECT category_id AS "categoryId", id AS "rootId", name AS "rootName"
-      FROM chain
-      WHERE parent_category_id IS NULL`;
-    return new Map(
-      rows.map(({ categoryId, rootId, rootName }) => [categoryId, { id: rootId, name: rootName }]),
-    );
   }
 }

@@ -3,23 +3,24 @@ import { describe, expect, it } from 'vitest';
 import { Prisma } from '@/generated/prisma/client';
 
 import type { CardPricesReader } from './listings.contract';
+import type { CategoryRoot, CategoryRootsReader } from '@/domains/catalog/category-roots.service';
+
 import type {
   MostWantedRecord,
   PublicListingRecord,
   PublicListingsRepository,
-  RootCategory,
 } from './public-listings.repository';
 import { MOST_WANTED_LIMIT, PublicListingsService } from './public-listings.service';
 import { listPublicListingsQuerySchema } from './public-listings.validator';
 
 const NOW = new Date('2026-11-30T12:00:00Z');
-const POKEMON: RootCategory = { id: 'cat-pokemon', name: 'Pokémon' };
+const POKEMON: CategoryRoot = { id: 'cat-pokemon', name: 'Pokémon' };
 
 interface Fixture {
   recent?: PublicListingRecord[];
   total?: number;
   mostWanted?: MostWantedRecord[];
-  roots?: Record<string, RootCategory>;
+  roots?: Record<string, CategoryRoot>;
   prices?: Record<string, string>;
 }
 
@@ -33,7 +34,9 @@ function setup({ recent = [], total, mostWanted = [], roots = {}, prices = {} }:
       calls.limit = limit;
       return Promise.resolve(mostWanted.slice(0, limit));
     },
-    findRootCategories: (ids) => {
+  };
+  const categoryRoots: CategoryRootsReader = {
+    rootsOf: (ids) => {
       calls.rootIds.push(ids);
       return Promise.resolve(new Map(ids.flatMap((id) => (roots[id] ? [[id, roots[id]]] : []))));
     },
@@ -42,7 +45,8 @@ function setup({ recent = [], total, mostWanted = [], roots = {}, prices = {} }:
     lowestPricesByCards: (ids) =>
       Promise.resolve(new Map(ids.flatMap((id) => (prices[id] ? [[id, prices[id]]] : [])))),
   };
-  return { service: new PublicListingsService(repository, priceReader, () => NOW), calls };
+  const deps = { repository, prices: priceReader, categoryRoots };
+  return { service: new PublicListingsService(deps, () => NOW), calls };
 }
 
 function listing(id: string, overrides: Partial<PublicListingRecord['card']> = {}, photo?: string) {

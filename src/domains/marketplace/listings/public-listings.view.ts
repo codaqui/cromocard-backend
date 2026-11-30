@@ -1,32 +1,37 @@
-import type { PublicListingRecord, RootCategory } from './public-listings.repository';
+import type { CategoryRoot } from '@/domains/catalog/category-roots.service';
 
-type Ref = { id: string; name: string };
+import type { PublicListingRecord } from './public-listings.repository';
+
+interface NamedEntity {
+  id: string;
+  name: string;
+}
 
 export interface PublicListing {
   id: string;
   price: string;
   imageUrl: string | null;
   card: { id: string; name: string };
-  category: Ref | null;
+  category: NamedEntity | null;
   album: { id: string; title: string } | null;
-  condition: Ref | null;
+  condition: NamedEntity | null;
   seller: { id: string; username: string | null };
 }
 
 export interface MostWantedCard {
   card: { id: string; name: string; imageUrl: string | null };
-  category: Ref | null;
+  category: NamedEntity | null;
   salesCount: number;
   fromPrice: string | null;
 }
 
-export type RootCategories = Map<string, RootCategory>;
+export type RootCategories = Map<string, CategoryRoot>;
 
 export function categoryIdOf({ card }: PublicListingRecord): string | null {
   return card.categoryId ?? card.album?.categoryId ?? null;
 }
 
-export function rootOf(categoryId: string | null, roots: RootCategories): Ref | null {
+export function rootOf(categoryId: string | null, roots: RootCategories): NamedEntity | null {
   return categoryId ? (roots.get(categoryId) ?? null) : null;
 }
 

@@ -147,6 +147,22 @@ describe('GET /api/v1/listings/most-wanted', () => {
     });
   });
 
+  it('L7: a categoria raiz excluída não aparece no cartão', async () => {
+    await prisma.category.update({
+      where: { id: categoryIds[1] },
+      data: { deletedAt: new Date() },
+    });
+    try {
+      const res = await request(app).get('/api/v1/listings/most-wanted');
+      const hot = (res.body as { data: MostWanted[] }).data.find(
+        ({ card }) => card.id === cards.hot,
+      );
+      expect(hot?.category).toBeNull();
+    } finally {
+      await prisma.category.update({ where: { id: categoryIds[1] }, data: { deletedAt: null } });
+    }
+  });
+
   it('CA3: a venda concluída há 40 dias não conta', async () => {
     const res = await request(app).get('/api/v1/listings/most-wanted');
     const listed = (res.body as { data: MostWanted[] }).data.map(({ card }) => card.id);

@@ -1,3 +1,5 @@
+import type { CategoryRootsReader } from '@/domains/catalog/category-roots.service';
+import type { Clock } from '@/shared/types/clock';
 import { buildPaginationMeta, type Paginated } from '@/shared/utils/pagination';
 import { daysBefore } from '@/shared/utils/time-zone';
 
@@ -15,22 +17,24 @@ import {
 export const MOST_WANTED_WINDOW_DAYS = 30;
 export const MOST_WANTED_LIMIT = 4;
 
-export type Clock = () => Date;
+const presentIds = (ids: (string | null)[]): string[] =>
+  ids.filter((id): id is string => id !== null);
 
-const presentIds = (ids: (string | null)[]): string[] => [
-  ...new Set(ids.filter((id): id is string => id !== null)),
-];
+export interface PublicListingsDependencies {
+  repository: PublicListingsRepository;
+  prices: CardPricesReader;
+  categoryRoots: CategoryRootsReader;
+}
 
 export class PublicListingsService {
   constructor(
-    private readonly repository: PublicListingsRepository,
-    private readonly prices: CardPricesReader,
+    private readonly deps: PublicListingsDependencies,
     private readonly now: Clock = () => new Date(),
   ) {}
 
   async listRecent(query: ListPublicListingsQuery): Promise<Paginated<PublicListing>> {
-    const { items, total } = await this.repository.findRecent(query);
-    const roots = await this.repository.findRootCategories(presentIds(items.map(categoryIdOf)));
+    const { items, total } = await this.deps.repository.findRecent(query);
+    const roots = await this.deps.categoryRoots.rootsOf(presentIds(items.map(categoryIdOf)));
     return {
       items: items.map((item) => toPublicListing(item, roots)),
       meta: buildPaginationMeta(query, total),
@@ -39,10 +43,10 @@ export class PublicListingsService {
 
   async listMostWanted(): Promise<MostWantedCard[]> {
     const since = daysBefore(this.now(), MOST_WANTED_WINDOW_DAYS);
-    const records = await this.repository.findMostWanted(since, MOST_WANTED_LIMIT);
+    const records = await this.deps.repository.findMostWanted(since, MOST_WANTED_LIMIT);
     const [roots, prices] = await Promise.all([
-      this.repository.findRootCategories(presentIds(records.map(({ categoryId }) => categoryId))),
-      this.prices.lowestPricesByCards(records.map(({ cardId }) => cardId)),
+      this.deps.categoryRoots.rootsOf(presentIds(records.map(({ categoryId }) => categoryId))),
+      this.deps.prices.lowestPricesByCards(records.map(({ cardId }) => cardId)),
     ]);
     return records.map(({ cardId, name, frontImageUrl, categoryId, salesCount }) => ({
       card: { id: cardId, name, imageUrl: frontImageUrl },
