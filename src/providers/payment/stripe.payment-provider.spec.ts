@@ -461,3 +461,80 @@ describe('StripePaymentProvider.createTransfer (CCD110)', () => {
     },
   );
 });
+
+describe('StripePaymentProvider.refund (CCD111)', () => {
+  const refund = { orderId: 'pedido-1', chargeId: 'ch_123', amountInCents: 178840 };
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('CA4: reembolsa o total da cobrança do pedido com a chave refund-<orderId>', async () => {
+    const list = vi.spyOn(stripe.refunds, 'list').mockResolvedValue({ data: [] } as never);
+    const create = vi
+      .spyOn(stripe.refunds, 'create')
+      .mockResolvedValue({ id: 're_123', status: 'succeeded' } as never);
+
+    await expect(provider.refund(refund)).resolves.toEqual({ refundId: 're_123' });
+    expect(list).toHaveBeenCalledWith({ charge: 'ch_123', limit: 1 });
+    expect(create).toHaveBeenCalledWith(
+      { charge: 'ch_123', amount: 178840, metadata: { orderId: 'pedido-1' } },
+      { idempotencyKey: 'refund-pedido-1' },
+    );
+  });
+
+  it('R9: aceita o reembolso ainda pendente na Stripe como feito', async () => {
+    vi.spyOn(stripe.refunds, 'list').mockResolvedValue({ data: [] } as never);
+    vi.spyOn(stripe.refunds, 'create').mockResolvedValue({
+      id: 're_pendente',
+      status: 'pending',
+    } as never);
+
+    await expect(provider.refund(refund)).resolves.toEqual({ refundId: 're_pendente' });
+  });
+
+  it('CA25: reaproveita o reembolso aceito que já existe na cobrança, sem criar outro', async () => {
+    vi.spyOn(stripe.refunds, 'list').mockResolvedValue({
+      data: [{ id: 're_antigo', status: 'succeeded' }],
+    } as never);
+    const create = vi.spyOn(stripe.refunds, 'create');
+
+    await expect(provider.refund(refund)).resolves.toEqual({ refundId: 're_antigo' });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('pede um reembolso novo quando o que existe na cobrança falhou', async () => {
+    vi.spyOn(stripe.refunds, 'list').mockResolvedValue({
+      data: [{ id: 're_falhou', status: 'failed' }],
+    } as never);
+    vi.spyOn(stripe.refunds, 'create').mockResolvedValue({
+      id: 're_novo',
+      status: 'succeeded',
+    } as never);
+
+    await expect(provider.refund(refund)).resolves.toEqual({ refundId: 're_novo' });
+  });
+
+  it.each(['failed', 'canceled', 'requires_action'])(
+    'CA11: lança PAYMENT_PROVIDER_ERROR quando o reembolso volta %s',
+    async (status) => {
+      vi.spyOn(stripe.refunds, 'list').mockResolvedValue({ data: [] } as never);
+      vi.spyOn(stripe.refunds, 'create').mockResolvedValue({ id: 're_x', status } as never);
+
+      await expect(provider.refund(refund)).rejects.toBeInstanceOf(PaymentProviderError);
+    },
+  );
+
+  it.each([
+    ['consultar os reembolsos da cobrança', 'list'],
+    ['criar o reembolso', 'create'],
+  ] as const)(
+    'CA11: lança PAYMENT_PROVIDER_ERROR quando a Stripe falha ao %s',
+    async (_case, method) => {
+      vi.spyOn(stripe.refunds, 'list').mockResolvedValue({ data: [] } as never);
+      vi.spyOn(stripe.refunds, method).mockRejectedValue(new Error('Stripe fora do ar'));
+
+      await expect(provider.refund(refund)).rejects.toBeInstanceOf(PaymentProviderError);
+    },
+  );
+});

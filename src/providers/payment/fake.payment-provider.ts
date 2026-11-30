@@ -8,15 +8,18 @@ import type {
   ConnectedAccount,
   CreateCheckoutSessionInput,
   CreateConnectedAccountInput,
+  CreatedRefund,
   CreatedTransfer,
   CreateTransferInput,
   OnboardingLinkInput,
   PaymentEvent,
   PaymentProvider,
+  RefundInput,
 } from './payment.provider';
 
 export const FAKE_WEBHOOK_SIGNATURE = 'fake-signature';
 export const FAKE_REJECTED_TRANSFER_ACCOUNT = 'acct_fake_rejected';
+export const FAKE_REJECTED_REFUND_CHARGE = 'ch_fake_refund_rejected';
 
 export interface FakeCheckoutSession extends CreateCheckoutSessionInput {
   id: string;
@@ -24,6 +27,10 @@ export interface FakeCheckoutSession extends CreateCheckoutSessionInput {
 }
 
 export interface FakeTransfer extends CreateTransferInput {
+  id: string;
+}
+
+export interface FakeRefund extends RefundInput {
   id: string;
 }
 
@@ -59,6 +66,7 @@ export class FakePaymentProvider implements PaymentProvider {
   readonly accounts = new Map<string, ConnectedAccount>();
   private readonly accountBySeller = new Map<string, string>();
   readonly transfers: FakeTransfer[] = [];
+  readonly refunds: FakeRefund[] = [];
 
   sessionById(sessionId: string): FakeCheckoutSession | undefined {
     return this.sessions.get(sessionId);
@@ -154,6 +162,24 @@ export class FakePaymentProvider implements PaymentProvider {
     const transfer = { ...input, id: `tr_fake_${randomUUID()}` };
     this.transfers.push(transfer);
     return transfer;
+  }
+
+  refund(input: RefundInput): Promise<CreatedRefund> {
+    if (input.chargeId === FAKE_REJECTED_REFUND_CHARGE) {
+      return Promise.reject(new PaymentProviderError());
+    }
+    const refund = this.refundOf(input.orderId) ?? this.recordRefund(input);
+    return Promise.resolve({ refundId: refund.id });
+  }
+
+  refundOf(orderId: string): FakeRefund | undefined {
+    return this.refunds.find((refund) => refund.orderId === orderId);
+  }
+
+  private recordRefund(input: RefundInput): FakeRefund {
+    const refund = { ...input, id: `re_fake_${randomUUID()}` };
+    this.refunds.push(refund);
+    return refund;
   }
 
   accountUpdatedWebhook(

@@ -8,11 +8,13 @@ import type {
   ConnectedAccount,
   CreateCheckoutSessionInput,
   CreateConnectedAccountInput,
+  CreatedRefund,
   CreatedTransfer,
   CreateTransferInput,
   OnboardingLinkInput,
   PaymentEvent,
   PaymentProvider,
+  RefundInput,
 } from './payment.provider';
 
 const CURRENCY = 'brl';
@@ -22,7 +24,7 @@ const CONNECTED_ACCOUNT_COUNTRY = 'BR';
 
 type StripeClient = Pick<
   Stripe,
-  'checkout' | 'webhooks' | 'paymentIntents' | 'accounts' | 'accountLinks' | 'transfers'
+  'checkout' | 'webhooks' | 'paymentIntents' | 'accounts' | 'accountLinks' | 'transfers' | 'refunds'
 >;
 type StripeSession = Stripe.Checkout.Session;
 type StripeReference = string | { id: string } | null;
@@ -63,6 +65,19 @@ function toConnectedAccount(account: Stripe.Account): ConnectedAccount {
 const rejectAsProviderError = (error: unknown): never => {
   throw failureOf(error);
 };
+
+const ACCEPTED_REFUND_STATUSES: readonly (string | null)[] = ['succeeded', 'pending'];
+
+const isAcceptedRefund = (refund: Stripe.Refund) =>
+  ACCEPTED_REFUND_STATUSES.includes(refund.status);
+
+function refusedRefundOf(refund: Stripe.Refund): PaymentProviderError {
+  logger.warn(
+    { provider: 'stripe', refundStatus: refund.status },
+    'Reembolso recusado pela Stripe',
+  );
+  return new PaymentProviderError();
+}
 
 export class StripePaymentProvider implements PaymentProvider {
   constructor(
@@ -218,5 +233,29 @@ export class StripePaymentProvider implements PaymentProvider {
       .list({ transfer_group: orderId, limit: 1 })
       .catch(rejectAsProviderError);
     return transfers.data[0]?.id;
+  }
+
+  async refund(input: RefundInput): Promise<CreatedRefund> {
+    const existing = await this.acceptedRefundOf(input.chargeId);
+    if (existing) return { refundId: existing };
+    const refund = await this.stripe.refunds
+      .create(
+        {
+          charge: input.chargeId,
+          amount: input.amountInCents,
+          metadata: { orderId: input.orderId },
+        },
+        { idempotencyKey: `refund-${input.orderId}` },
+      )
+      .catch(rejectAsProviderError);
+    if (!isAcceptedRefund(refund)) throw refusedRefundOf(refund);
+    return { refundId: refund.id };
+  }
+
+  private async acceptedRefundOf(chargeId: string): Promise<string | undefined> {
+    const refunds = await this.stripe.refunds
+      .list({ charge: chargeId, limit: 1 })
+      .catch(rejectAsProviderError);
+    return refunds.data.filter(isAcceptedRefund)[0]?.id;
   }
 }

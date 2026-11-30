@@ -48,6 +48,16 @@ export interface CreatedTransfer {
   transferId: string;
 }
 
+export interface RefundInput {
+  orderId: string;
+  chargeId: string;
+  amountInCents: number;
+}
+
+export interface CreatedRefund {
+  refundId: string;
+}
+
 export type PaymentEvent =
   | {
       id: string;
@@ -70,4 +80,6 @@ export interface PaymentProvider {
   getConnectedAccount(accountId: string): Promise<ConnectedAccount>;
   /** Repassa ao vendedor; reaproveita a transferência que já existir para o pedido. */
   createTransfer(input: CreateTransferInput): Promise<CreatedTransfer>;
+  /** Devolve ao comprador a cobrança do pedido; reaproveita o reembolso que já existir para ela. */
+  refund(input: RefundInput): Promise<CreatedRefund>;
 }
