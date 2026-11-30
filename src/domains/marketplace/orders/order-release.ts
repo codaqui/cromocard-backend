@@ -15,7 +15,10 @@ export interface OrderRelease {
   canReportProblem: boolean;
 }
 
-const PROBLEM_STATUSES: readonly OrderStatus[] = [OrderStatus.SHIPPED, OrderStatus.DELIVERED];
+export const PROBLEM_REPORTABLE_STATUSES: OrderStatus[] = [
+  OrderStatus.SHIPPED,
+  OrderStatus.DELIVERED,
+];
 
 export function releaseAtOf(deliveredAt: Date, days: number): Date {
   return new Date(deliveredAt.getTime() + days * DAY_IN_MS);
@@ -34,7 +37,7 @@ function automaticReleaseAt(order: ReleasableOrder, days: number): Date | null {
 }
 
 function canReportProblem({ status, stripeTransferId, problemReportedAt }: ReleasableOrder) {
-  return PROBLEM_STATUSES.includes(status) && !stripeTransferId && !problemReportedAt;
+  return PROBLEM_REPORTABLE_STATUSES.includes(status) && !stripeTransferId && !problemReportedAt;
 }
 
 export function releaseOf(order: ReleasableOrder, days: number): OrderRelease {

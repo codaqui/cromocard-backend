@@ -3,6 +3,8 @@ import type { Prisma, PrismaClient } from '@/generated/prisma/client';
 import type { OrderStatus } from '@/generated/prisma/enums';
 import { notDeleted } from '@/shared/utils/soft-delete';
 
+import { PROBLEM_REPORTABLE_STATUSES } from './order-release';
+
 export const orderListSelect = {
   id: true,
   code: true,
@@ -77,10 +79,18 @@ export interface StatusCount {
   count: number;
 }
 
+export interface ProblemReport {
+  orderId: string;
+  buyerId: string;
+  description: string;
+  reportedAt: Date;
+}
+
 export interface BuyerOrdersRepository {
   list(page: BuyerOrdersPage): Promise<OrderListRecord[]>;
   countByStatus(buyerId: string): Promise<StatusCount[]>;
   findDetail(id: string, buyerId: string): Promise<OrderDetailRecord | null>;
+  reportProblem(report: ProblemReport): Promise<boolean>;
 }
 
 export class PrismaBuyerOrdersRepository implements BuyerOrdersRepository {
@@ -110,5 +120,25 @@ export class PrismaBuyerOrdersRepository implements BuyerOrdersRepository {
       where: { id, buyerId, ...notDeleted },
       select: orderDetailSelect,
     });
+  }
+
+  async reportProblem({
+    orderId,
+    buyerId,
+    description,
+    reportedAt,
+  }: ProblemReport): Promise<boolean> {
+    const { count } = await this.prisma.order.updateMany({
+      where: {
+        id: orderId,
+        buyerId,
+        status: { in: PROBLEM_REPORTABLE_STATUSES },
+        stripeTransferId: null,
+        problemReportedAt: null,
+        ...notDeleted,
+      },
+      data: { problemDescription: description, problemReportedAt: reportedAt },
+    });
+    return count > 0;
   }
 }
