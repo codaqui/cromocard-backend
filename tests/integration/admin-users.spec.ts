@@ -45,6 +45,7 @@ interface UserOverrides {
   cpf?: string;
   phone?: string;
   passwordHash?: string | null;
+  createdAt?: Date;
 }
 
 function uniqueUsername(prefix: string): string {
@@ -308,8 +309,16 @@ describe('GET /api/v1/users', () => {
   it('CA1: ordena por nome, e-mail e data de cadastro, nos dois sentidos', async () => {
     const admin = await createAdmin();
     const tag = crypto.randomUUID();
-    await createUser({ name: `Ordem ${tag} B`, email: `b-${tag}@cromocard.dev` });
-    await createUser({ name: `Ordem ${tag} A`, email: `c-${tag}@cromocard.dev` });
+    await createUser({
+      name: `Ordem ${tag} B`,
+      email: `b-${tag}@cromocard.dev`,
+      createdAt: new Date('2026-01-01T12:00:00.000Z'),
+    });
+    await createUser({
+      name: `Ordem ${tag} A`,
+      email: `c-${tag}@cromocard.dev`,
+      createdAt: new Date('2026-01-02T12:00:00.000Z'),
+    });
 
     const namesBy = async (sort: string) => {
       const res = await request(app)
@@ -322,7 +331,35 @@ describe('GET /api/v1/users', () => {
     expect(await namesBy('name')).toEqual(['A', 'B']);
     expect(await namesBy('-name')).toEqual(['B', 'A']);
     expect(await namesBy('email')).toEqual(['B', 'A']);
+    expect(await namesBy('createdAt')).toEqual(['B', 'A']);
     expect(await namesBy('-createdAt')).toEqual(['A', 'B']);
+  });
+
+  it('CA1: com a mesma data de cadastro, desempata pelo id e a paginação não repete nem pula usuário', async () => {
+    const admin = await createAdmin();
+    const tag = crypto.randomUUID();
+    const createdAt = new Date('2026-01-01T12:00:00.000Z');
+    const created = [];
+    for (let index = 0; index < 6; index += 1) {
+      created.push(await createUser({ name: `Empate ${tag}`, createdAt }));
+    }
+    const ids = created.map((user) => user.id).sort();
+
+    const idsBy = async (sort: string) => {
+      const pages = [];
+      for (const page of [1, 2, 3]) {
+        const res = await request(app)
+          .get('/api/v1/users')
+          .query({ q: tag, sort, page, pageSize: 2 })
+          .set('Authorization', bearer(admin));
+        pages.push(...(res.body as UsersPageResponse).data.map((user) => user.id));
+      }
+      return pages;
+    };
+
+    expect(await idsBy('createdAt')).toEqual(ids);
+    expect(await idsBy('-createdAt')).toEqual([...ids].reverse());
+    expect(await idsBy('name')).toEqual(ids);
   });
 
   it('CA9: token de CUSTOMER responde 403', async () => {
