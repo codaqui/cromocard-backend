@@ -5,6 +5,7 @@ import { rejectionReasonOf } from './melhor-envio.labels';
 import { labelInput } from './shipping.doubles';
 import { signShippingWebhook } from './shipping-webhook';
 import {
+  InvalidShippingSignatureError,
   LABEL_FAILURE_MESSAGE,
   ShippingLabelRejectedError,
   ShippingProviderError,
@@ -244,19 +245,38 @@ describe('MelhorEnvioShippingProvider — etiqueta (CCD109)', () => {
   });
 });
 
-describe('MelhorEnvioShippingProvider — webhook (CCD109)', () => {
-  it('CA21: confere a assinatura com o segredo do app e lê a postagem', () => {
-    const provider = new MelhorEnvioShippingProvider({
-      baseUrl: BASE,
-      token: 't',
-      webhookSecret: 'app',
-    });
+describe('MelhorEnvioShippingProvider — webhook (CCD109 e CCD110)', () => {
+  const provider = new MelhorEnvioShippingProvider({
+    baseUrl: BASE,
+    token: 't',
+    webhookSecret: 'app',
+  });
+
+  it('CCD109 CA21: confere a assinatura com o segredo do app e lê a postagem', () => {
     const body = Buffer.from(JSON.stringify({ event: 'order.posted', data: { id: 'ord-123' } }));
 
-    expect(provider.parsePosting(body, signShippingWebhook(body, 'app'))).toMatchObject({
+    expect(provider.parseShipmentEvent(body, signShippingWebhook(body, 'app'))).toMatchObject({
+      type: 'posted',
       labelId: 'ord-123',
     });
-    expect(() => provider.parsePosting(body, signShippingWebhook(body, 'outro'))).toThrow();
+    expect(() => provider.parseShipmentEvent(body, signShippingWebhook(body, 'outro'))).toThrow(
+      InvalidShippingSignatureError,
+    );
+  });
+
+  it('CCD110 CA1: lê a entrega com a data no fuso de Brasília', () => {
+    const body = Buffer.from(
+      JSON.stringify({
+        event: 'order.delivered',
+        data: { id: 'ord-123', delivered_at: '2026-11-22 09:00:00' },
+      }),
+    );
+
+    expect(provider.parseShipmentEvent(body, signShippingWebhook(body, 'app'))).toEqual({
+      type: 'delivered',
+      labelId: 'ord-123',
+      at: new Date('2026-11-22T12:00:00Z'),
+    });
   });
 });
 

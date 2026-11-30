@@ -108,13 +108,32 @@ describe('FakeShippingProvider', () => {
     );
 
     expect(
-      new FakeShippingProvider().parsePosting(body, signShippingWebhook(body, FAKE_WEBHOOK_SECRET)),
-    ).toMatchObject({ labelId: 'fake-1' });
+      new FakeShippingProvider().parseShipmentEvent(
+        body,
+        signShippingWebhook(body, FAKE_WEBHOOK_SECRET),
+      ),
+    ).toMatchObject({ type: 'posted', labelId: 'fake-1' });
     expect(
-      new FakeShippingProvider({ webhookSecret: 's2' }).parsePosting(
+      new FakeShippingProvider({ webhookSecret: 's2' }).parseShipmentEvent(
         body,
         signShippingWebhook(body, 's2'),
       ),
-    ).toMatchObject({ labelId: 'fake-1' });
+    ).toMatchObject({ type: 'posted', labelId: 'fake-1' });
+  });
+
+  it('CCD110 CA1: lê a entrega assinada com o segredo de teste', () => {
+    const body = Buffer.from(
+      JSON.stringify({
+        event: 'order.delivered',
+        data: { id: 'fake-1', delivered_at: '2026-11-22 15:40:00' },
+      }),
+    );
+
+    expect(
+      new FakeShippingProvider().parseShipmentEvent(
+        body,
+        signShippingWebhook(body, FAKE_WEBHOOK_SECRET),
+      ),
+    ).toEqual({ type: 'delivered', labelId: 'fake-1', at: new Date('2026-11-22T18:40:00Z') });
   });
 });

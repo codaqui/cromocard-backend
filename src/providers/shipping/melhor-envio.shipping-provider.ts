@@ -1,12 +1,12 @@
 import { MelhorEnvioClient, type MelhorEnvioConfig } from './melhor-envio.client';
 import { MelhorEnvioLabels } from './melhor-envio.labels';
 import { quoteWithMelhorEnvio } from './melhor-envio.quote';
-import { postingFromSignedBody } from './shipping-webhook';
+import { shipmentEventFromSignedBody } from './shipping-webhook';
 import type {
   AgencyQuery,
   LabelPurchaseInput,
   PurchasedLabel,
-  ShipmentPosting,
+  ShipmentEvent,
   ShippingAgency,
   ShippingOption,
   ShippingProvider,
@@ -41,7 +41,7 @@ export class MelhorEnvioShippingProvider implements ShippingProvider {
     return this.labels.agencies(query);
   }
 
-  parsePosting(rawBody: Buffer, signature: string | undefined): ShipmentPosting | null {
-    return postingFromSignedBody(rawBody, signature, this.config.webhookSecret);
+  parseShipmentEvent(rawBody: Buffer, signature: string | undefined): ShipmentEvent | null {
+    return shipmentEventFromSignedBody(rawBody, signature, this.config.webhookSecret);
   }
 }

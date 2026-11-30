@@ -9,7 +9,7 @@ export interface PostingLogger {
 
 export interface ShippingPostingDeps {
   repository: Pick<ShippingLabelsRepository, 'applyPosting'>;
-  provider: Pick<ShippingLabelProvider, 'parsePosting'>;
+  provider: Pick<ShippingLabelProvider, 'parseShipmentEvent'>;
   logger: PostingLogger;
 }
 
@@ -23,8 +23,13 @@ export class ShippingPostingService {
   constructor(private readonly deps: ShippingPostingDeps) {}
 
   async receive(rawBody: Buffer, signature: string | undefined): Promise<void> {
-    const posting = this.deps.provider.parsePosting(rawBody, signature);
-    if (posting) await this.apply(posting);
+    const event = this.deps.provider.parseShipmentEvent(rawBody, signature);
+    if (event?.type !== 'posted') return;
+    await this.apply({
+      labelId: event.labelId,
+      postedAt: event.at,
+      trackingCode: event.trackingCode,
+    });
   }
 
   apply = async ({ labelId, postedAt, trackingCode }: PostingNotice): Promise<void> => {
