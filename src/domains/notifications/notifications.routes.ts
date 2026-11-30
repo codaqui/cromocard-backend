@@ -10,7 +10,11 @@ export function createNotificationsRoutes(controller: NotificationsController): 
 
   router.use(authenticate, authorize('CUSTOMER', 'SELLER'));
   router.get('/', controller.list);
+  router.delete('/', controller.clearAll);
+  router.post('/read-all', controller.markAllAsRead);
+  router.post('/mark-unread', controller.markAsUnread);
   router.patch('/:id/read', controller.markAsRead);
+  router.delete('/:id', controller.remove);
 
   return router;
 }

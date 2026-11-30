@@ -20,3 +20,9 @@ export const listNotificationsQuerySchema = z.object({
 export type ListNotificationsQuery = z.infer<typeof listNotificationsQuerySchema>;
 
 export const notificationIdParamSchema = z.object({ id: z.uuid() });
+
+export const MARK_UNREAD_MAX_IDS = 500;
+
+export const markUnreadBodySchema = z.object({
+  ids: z.array(z.uuid()).min(1).max(MARK_UNREAD_MAX_IDS),
+});
