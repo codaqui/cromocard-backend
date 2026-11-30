@@ -326,6 +326,20 @@ describe('Favoritar álbum (CCD055)', () => {
     expect(responses.map(({ status }) => status)).toEqual([401, 401, 401, 401]);
   });
 
+  it('o administrador recebe 403 FORBIDDEN nas rotas de álbum e nada é gravado', async () => {
+    const admin = as(signAccessToken({ id: collector.id, role: 'ADMIN' }));
+    const responses = await Promise.all([
+      request(app).put(`${FAVORITES}/albums/${albumIds.vintage}`).set(admin),
+      request(app).get(`${FAVORITES}/albums/${albumIds.vintage}`).set(admin),
+      request(app).delete(`${FAVORITES}/albums/${albumIds.vintage}`).set(admin),
+      request(app).get(`${FAVORITES}/albums`).set(admin),
+    ]);
+
+    expect(responses.map(({ status }) => status)).toEqual([403, 403, 403, 403]);
+    expect(new Set(responses.map(errorOf))).toEqual(new Set(['FORBIDDEN']));
+    expect(await prisma.favorite.count({ where: { albumId: albumIds.vintage } })).toBe(0);
+  });
+
   it('CA1: favorita o álbum, grava type ALBUM só com o album_id e o estado vira favoritado', async () => {
     const res = await favoriteAlbum(albumIds.copa);
 
