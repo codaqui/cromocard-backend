@@ -37,6 +37,7 @@ export const SeedNamespace = {
   reportEvidences: 47,
   listingPhotos: 48,
   notifications: 49,
+  favorites: 50,
 } as const;
 
 type SeedNamespaceValue = (typeof SeedNamespace)[keyof typeof SeedNamespace];
