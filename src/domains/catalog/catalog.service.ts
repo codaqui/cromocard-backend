@@ -38,7 +38,7 @@ import type { CategoriesRepository, Category } from './catalog-categories.reposi
 import type { CategoryCardCounts } from './catalog-category-counts.repository';
 import type { CatalogReference, ReferencesRepository } from './catalog-references.repository';
 import type { CatalogSummary, CatalogSummaryRepository } from './catalog-summary.repository';
-import type { CardUsage, CatalogAuditLog } from './catalog.ports';
+import type { CardCountsCache, CardUsage, CatalogAuditLog } from './catalog.ports';
 
 export type CategoryWithCount = Category & { cardsCount: number };
 
@@ -47,6 +47,7 @@ export interface CatalogServiceDeps {
   cards: CardsRepository;
   categories: CategoriesRepository;
   cardCounts: CategoryCardCounts;
+  cardCountsCache: CardCountsCache;
   references: ReferencesRepository;
   auditLog: CatalogAuditLog;
   summary: CatalogSummaryRepository;
@@ -116,7 +117,11 @@ export class CatalogService {
   async createAlbum(adminId: string, input: CreateAlbumInput): Promise<Album> {
     await this.ensureCategory(input.categoryId);
     const album = await this.deps.albums.create(input);
-    await this.audit(adminId, { action: 'ALBUM_CREATED', entityType: 'album', entityId: album.id });
+    await this.recordChange(adminId, {
+      action: 'ALBUM_CREATED',
+      entityType: 'album',
+      entityId: album.id,
+    });
     return album;
   }
 
@@ -124,7 +129,11 @@ export class CatalogService {
     await this.findAlbum(id);
     await this.ensureCategory(input.categoryId);
     const album = await this.deps.albums.update(id, input);
-    await this.audit(adminId, { action: 'ALBUM_UPDATED', entityType: 'album', entityId: id });
+    await this.recordChange(adminId, {
+      action: 'ALBUM_UPDATED',
+      entityType: 'album',
+      entityId: id,
+    });
     return album;
   }
 
@@ -132,7 +141,11 @@ export class CatalogService {
     await this.findAlbum(id);
     if ((await this.deps.cards.countByAlbum(id)) > 0) throw new AlbumHasCardsError();
     await this.deps.albums.softDelete(id);
-    await this.audit(adminId, { action: 'ALBUM_DELETED', entityType: 'album', entityId: id });
+    await this.recordChange(adminId, {
+      action: 'ALBUM_DELETED',
+      entityType: 'album',
+      entityId: id,
+    });
   }
 
   async listCards(query: ListCardsQuery): Promise<Paginated<Card>> {
@@ -159,7 +172,11 @@ export class CatalogService {
     ensureSameCategoryAsAlbum({ album, categoryId: input.categoryId });
     await this.ensureCodeAvailable(input.code);
     const card = await this.saveNewCard(input).catch(rejectDuplicateCard);
-    await this.audit(adminId, { action: 'CARD_CREATED', entityType: 'card', entityId: card.id });
+    await this.recordChange(adminId, {
+      action: 'CARD_CREATED',
+      entityType: 'card',
+      entityId: card.id,
+    });
     return card;
   }
 
@@ -177,7 +194,7 @@ export class CatalogService {
     });
     await this.ensureCodeAvailable(input.code, id);
     const card = await this.deps.cards.update(id, input).catch(rejectDuplicateCard);
-    await this.audit(adminId, { action: 'CARD_UPDATED', entityType: 'card', entityId: id });
+    await this.recordChange(adminId, { action: 'CARD_UPDATED', entityType: 'card', entityId: id });
     return card;
   }
 
@@ -186,7 +203,7 @@ export class CatalogService {
     const inCollections = await this.deps.cardUsage.cardIdsInCollections([id]);
     if (inCollections.includes(id)) throw new CardInUseError();
     await this.deps.cards.softDelete(id);
-    await this.audit(adminId, { action: 'CARD_DELETED', entityType: 'card', entityId: id });
+    await this.recordChange(adminId, { action: 'CARD_DELETED', entityType: 'card', entityId: id });
   }
 
   async listCategories(query: ListCategoriesQuery): Promise<Paginated<CategoryWithCount>> {
@@ -218,7 +235,7 @@ export class CatalogService {
     const category = await this.deps.categories
       .create({ ...input, slug })
       .catch((error: unknown) => rejectDuplicateSlug(error));
-    await this.audit(adminId, {
+    await this.recordChange(adminId, {
       action: 'CATEGORY_CREATED',
       entityType: 'category',
       entityId: category.id,
@@ -238,7 +255,11 @@ export class CatalogService {
     const category = await this.deps.categories
       .update(id, { ...input, ...(slug && { slug }) })
       .catch((error: unknown) => rejectDuplicateSlug(error));
-    await this.audit(adminId, { action: 'CATEGORY_UPDATED', entityType: 'category', entityId: id });
+    await this.recordChange(adminId, {
+      action: 'CATEGORY_UPDATED',
+      entityType: 'category',
+      entityId: id,
+    });
     return this.withCount(category);
   }
 
@@ -246,7 +267,11 @@ export class CatalogService {
     await this.requireCategory(id);
     if (await this.deps.categories.isInUse(id)) throw new CategoryInUseError();
     await this.deps.categories.softDelete(id);
-    await this.audit(adminId, { action: 'CATEGORY_DELETED', entityType: 'category', entityId: id });
+    await this.recordChange(adminId, {
+      action: 'CATEGORY_DELETED',
+      entityType: 'category',
+      entityId: id,
+    });
   }
 
   listRarities(): Promise<CatalogReference[]> {
@@ -355,7 +380,9 @@ export class CatalogService {
     return ancestors;
   }
 
-  private async audit(adminId: string, change: AuditedChange): Promise<void> {
+  // Toda mudança auditada do catálogo pode mudar a contagem de cartas por categoria (ADR-083).
+  private async recordChange(adminId: string, change: AuditedChange): Promise<void> {
+    this.deps.cardCountsCache.clear();
     await this.deps.auditLog.record({ adminId, ...change });
   }
 }
