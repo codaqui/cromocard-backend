@@ -19,7 +19,7 @@ const LISTING: ListingSummary = {
   id: '0199a000-0000-7000-8000-000000000020',
   price: '1750.00',
   condition: { name: 'Nova' },
-  seller: { id: '0199a000-0000-7000-8000-000000000030', username: 'ana' },
+  seller: { id: '0199a000-0000-7000-8000-000000000030', username: 'ana', location: null },
 };
 
 function messi(overrides: Partial<PublicCardRecord> = {}): PublicCardRecord {
