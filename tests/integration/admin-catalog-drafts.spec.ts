@@ -263,7 +263,10 @@ describe('rascunho de carta (CCD106)', () => {
     });
 
     expect(res.status).toBe(409);
-    expect((res.body as ErrorBody).error).toBe('CARD_NUMBER_TAKEN');
+    expect(res.body as ErrorBody).toMatchObject({
+      error: 'CARD_NUMBER_TAKEN',
+      details: [{ field: 'number', message: 'A numeração 004 já existe neste álbum.' }],
+    });
   });
 
   it('CA6: acha a duplicata pelo nome sem diferenciar maiúsculas e acentos, rascunhos inclusive', async () => {

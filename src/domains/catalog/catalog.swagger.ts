@@ -228,7 +228,7 @@ const resources: CatalogResource[] = [
       },
       409: {
         description:
-          'CARD_NUMBER_TAKEN: número já usado no álbum, por uma carta ativa ou excluída (a mensagem diz qual); CARD_CODE_TAKEN: código já usado por uma carta não excluída (campo code, com o nome dela)',
+          'CARD_NUMBER_TAKEN: número já usado no álbum, por uma carta ativa ou excluída (a mensagem diz qual; com carta não excluída, `details` aponta o campo number com "A numeração <n> já existe neste álbum."); CARD_CODE_TAKEN: código já usado por uma carta não excluída (campo code, com o nome dela)',
       },
       422: { description: `${CATEGORY_TYPE_MISMATCH}: a carta só aceita categoria de carta` },
     },
@@ -355,7 +355,7 @@ const cardDraftPaths: RouteConfig[] = [
       404: { description: 'CARD_NOT_FOUND' },
       409: {
         description:
-          'ALREADY_PUBLISHED: a carta já está no catálogo, inclusive quando outra requisição a publicou ao mesmo tempo; CARD_NUMBER_TAKEN ou CARD_CODE_TAKEN: numeração ou código em uso',
+          'ALREADY_PUBLISHED: a carta já está no catálogo, inclusive quando outra requisição a publicou ao mesmo tempo; CARD_NUMBER_TAKEN ou CARD_CODE_TAKEN: numeração ou código em uso, com o campo em `details`',
       },
     },
   },

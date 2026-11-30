@@ -59,6 +59,13 @@ type Stored<T> = T & { deletedAt: Date | null };
 
 const ADMIN_ID = crypto.randomUUID();
 const TRANSACTION = { id: 'tx' } as unknown as Transaction;
+
+function numberTaken(number: string) {
+  return {
+    code: 'CARD_NUMBER_TAKEN',
+    details: [{ field: 'number', message: `A numeração ${number} já existe neste álbum.` }],
+  };
+}
 const FRONT_IMAGE_URL = 'http://localhost:3000/uploads/cards/frente.png';
 const PAGE = { page: 1, pageSize: 20 };
 
@@ -521,14 +528,17 @@ describe('CatalogService', () => {
       expect(restored).toMatchObject({ id: removed.id, name: 'Nova' });
     });
 
-    it('R7: na edição recusa o número de outra carta ativa', async () => {
+    it('R7: na edição recusa o número de outra carta ativa e aponta o campo', async () => {
       const album = await newAlbum();
       const card = await newCard({ albumId: album.id, number: '1' });
       await newCard({ albumId: album.id, number: '2' });
 
-      await expect(service.updateCard(ADMIN_ID, card.id, { number: '2' })).rejects.toThrow(
-        CardNumberTakenError,
-      );
+      const error = await service
+        .updateCard(ADMIN_ID, card.id, { number: '2' })
+        .catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(CardNumberTakenError);
+      expect(error).toMatchObject(numberTaken('2'));
     });
 
     it('R7: na edição recusa o número de uma carta excluída e diz que ela foi excluída', async () => {
@@ -565,7 +575,10 @@ describe('CatalogService', () => {
       });
       vi.spyOn(cards, 'create').mockRejectedValueOnce(duplicate);
 
-      await expect(newCard({ number: '1' })).rejects.toThrow(CardNumberTakenError);
+      const error = await newCard({ number: '1' }).catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(CardNumberTakenError);
+      expect(error).toMatchObject(numberTaken('1'));
     });
 
     it('CA2: cadastra a carta duplicada com código e variantes', async () => {
@@ -842,14 +855,28 @@ describe('CatalogService', () => {
       });
     });
 
-    it('L12: publicar com uma numeração já usada no álbum responde 409', async () => {
+    it('L12, I5: publicar com uma numeração já usada no álbum responde 409 no campo', async () => {
       const album = await newAlbum();
       await newCard({ albumId: album.id, number: '004' });
       const draft = await completeDraft({ albumId: album.id, number: '005' });
 
-      await expect(service.publishCard(ADMIN_ID, draft.id, { number: '004' })).rejects.toThrow(
-        CardNumberTakenError,
-      );
+      const error = await errorOf(service.publishCard(ADMIN_ID, draft.id, { number: '004' }));
+
+      expect(error).toBeInstanceOf(CardNumberTakenError);
+      expect(error).toMatchObject(numberTaken('004'));
+    });
+
+    it('I5: a numeração do rascunho tomada no índice único na publicação aponta o campo', async () => {
+      const draft = await completeDraft({ albumId: (await newAlbum()).id, number: '007' });
+      const duplicate = new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: 'teste',
+      });
+      vi.spyOn(cards, 'publish').mockRejectedValueOnce(duplicate);
+
+      const error = await errorOf(service.publishCard(ADMIN_ID, draft.id));
+
+      expect(error).toMatchObject(numberTaken('007'));
     });
 
     it('B2: criar a carta já publicada grava CARD_CREATED, e não CARD_PUBLISHED', async () => {
@@ -968,13 +995,14 @@ describe('CatalogService', () => {
       expect(card.backImageUrl).toBeNull();
     });
 
-    it('CA10: rascunho com a numeração já usada no álbum responde 409', async () => {
+    it('CA10, I5: rascunho com a numeração já usada no álbum responde 409 no campo', async () => {
       const album = await newAlbum();
       await newCard({ albumId: album.id, number: '004' });
 
-      await expect(newDraft({ albumId: album.id, number: '004' })).rejects.toThrow(
-        CardNumberTakenError,
-      );
+      const error = await errorOf(newDraft({ albumId: album.id, number: '004' }));
+
+      expect(error).toBeInstanceOf(CardNumberTakenError);
+      expect(error).toMatchObject(numberTaken('004'));
     });
 
     it('CA6: devolve as cartas com o mesmo nome como possíveis duplicatas', async () => {

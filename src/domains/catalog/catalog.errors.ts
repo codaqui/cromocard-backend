@@ -36,9 +36,18 @@ export class LanguageNotFoundError extends NotFoundError {
   }
 }
 
+function numberTakenDetails(number?: string | null): ErrorDetail[] | undefined {
+  if (!number) return undefined;
+  return [{ field: 'number', message: `A numeração ${number} já existe neste álbum.` }];
+}
+
 export class CardNumberTakenError extends ConflictError {
-  constructor() {
-    super('Já existe uma carta com este número no álbum', 'CARD_NUMBER_TAKEN');
+  constructor(number?: string | null) {
+    super(
+      'Já existe uma carta com este número no álbum',
+      'CARD_NUMBER_TAKEN',
+      numberTakenDetails(number),
+    );
   }
 }
 
@@ -100,8 +109,8 @@ export class CardCategoryMismatchError extends BusinessRuleError {
   }
 }
 
-export function rejectDuplicateNumber(error: unknown): never {
-  if (isUniqueConstraintError(error)) throw new CardNumberTakenError();
+export function rejectDuplicateNumber(error: unknown, number?: string | null): never {
+  if (isUniqueConstraintError(error)) throw new CardNumberTakenError(number);
   throw error;
 }
 
@@ -119,11 +128,13 @@ const CARDS_UNIQUE_INDEXES: UniqueIndexFields = {
   cards_album_id_number_key: ['albumId', 'number'],
 };
 
-export function rejectDuplicateCard(error: unknown): never {
-  if (uniqueConstraintFields(error, CARDS_UNIQUE_INDEXES).includes('code')) {
-    throw new CardCodeTakenError();
-  }
-  return rejectDuplicateNumber(error);
+export function rejectDuplicateCard(number?: string | null) {
+  return (error: unknown): never => {
+    if (uniqueConstraintFields(error, CARDS_UNIQUE_INDEXES).includes('code')) {
+      throw new CardCodeTakenError();
+    }
+    return rejectDuplicateNumber(error, number);
+  };
 }
 
 export class CsvInvalidError extends AppError {

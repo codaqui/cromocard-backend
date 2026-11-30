@@ -175,7 +175,7 @@ export class CatalogService {
     ensureSameCategoryAsAlbum({ album, categoryId: input.categoryId });
     await this.ensureCodeAvailable(input.code);
     const toSave = input.status === CardStatus.ACTIVE ? await this.withDefaultBack(input) : input;
-    const card = await this.saveNewCard(toSave).catch(rejectDuplicateCard);
+    const card = await this.saveNewCard(toSave).catch(rejectDuplicateCard(input.number));
     await this.audit(adminId, { action: 'CARD_CREATED', entityType: 'card', entityId: card.id });
     return card;
   }
@@ -185,7 +185,9 @@ export class CatalogService {
     await this.ensureUpdatable(current, input);
     const changes =
       current.status === CardStatus.ACTIVE ? await this.publishableChanges(current, input) : input;
-    const card = await this.deps.cards.update(id, changes).catch(rejectDuplicateCard);
+    const card = await this.deps.cards
+      .update(id, changes)
+      .catch(rejectDuplicateCard(keepOrReplace(input.number, current.number)));
     await this.audit(adminId, { action: 'CARD_UPDATED', entityType: 'card', entityId: id });
     return card;
   }
@@ -197,7 +199,7 @@ export class CatalogService {
     const changes = await this.publishableChanges(draft, input);
     return this.deps
       .runInTransaction((tx) => this.publishDraft(adminId, { id, changes }, tx))
-      .catch(rejectDuplicateCard);
+      .catch(rejectDuplicateCard(keepOrReplace(input.number, draft.number)));
   }
 
   private async publishDraft(
@@ -327,14 +329,16 @@ export class CatalogService {
   private async saveNewCard(input: CreateCardInput): Promise<Card> {
     const owner = await this.findNumberOwner(input);
     if (!owner) return this.deps.cards.create(input);
-    if (!owner.deletedAt) throw new CardNumberTakenError();
+    if (!owner.deletedAt) throw new CardNumberTakenError(input.number);
     return this.deps.cards.restore(owner.id, input);
   }
 
   private async ensureNumberAvailable(cardId: string, slot: CardNumberSlot) {
     const owner = await this.findNumberOwner(slot);
     if (!owner || owner.id === cardId) return;
-    throw owner.deletedAt ? new CardNumberOfDeletedCardError() : new CardNumberTakenError();
+    throw owner.deletedAt
+      ? new CardNumberOfDeletedCardError()
+      : new CardNumberTakenError(slot.number);
   }
 
   private async ensureCodeAvailable(code: string | null | undefined, cardId?: string) {
