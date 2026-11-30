@@ -5,7 +5,7 @@ import { createApp } from '@/app';
 import type { StripeAccountStatus, UserRole } from '@/generated/prisma/enums';
 import { signAccessToken } from '@/lib/jwt';
 import { prisma } from '@/lib/prisma';
-import { paymentProvider } from '@/domains/marketplace/payments/payments.module';
+import { paymentProvider } from '@/providers/payment/payment-provider.instance';
 import {
   FAKE_WEBHOOK_SIGNATURE,
   type FakePaymentProvider,

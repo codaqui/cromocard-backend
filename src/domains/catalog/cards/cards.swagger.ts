@@ -38,7 +38,11 @@ const listing = z.object({
   id: z.uuid(),
   price: money,
   condition: z.object({ name: z.string() }).nullable(),
-  seller: z.object({ id: z.uuid(), username: z.string().nullable() }),
+  seller: z.object({
+    id: z.uuid(),
+    username: z.string().nullable(),
+    location: z.object({ city: z.string(), state: z.string() }).nullable(),
+  }),
 });
 
 const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
