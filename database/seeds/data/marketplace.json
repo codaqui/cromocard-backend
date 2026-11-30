@@ -137,6 +137,15 @@
       "status": "PAUSED"
     },
     {
+      "key": "elisa-mago-negro",
+      "seller": "elisa",
+      "card": "mago-negro",
+      "condition": "near-mint",
+      "price": "320.00",
+      "quantity": 0,
+      "status": "ACTIVE"
+    },
+    {
       "key": "fabio-neymar",
       "seller": "fabio",
       "card": "neymar",

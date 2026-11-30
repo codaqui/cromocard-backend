@@ -186,4 +186,25 @@ describe('seedMarketplace', () => {
     const soldOut = tableOf('listing').get(seedId(SeedNamespace.listings, 'fabio-messi'));
     expect(soldOut).toMatchObject({ status: 'ACTIVE', availableQuantity: 0 });
   });
+
+  it('CCD085: dá à Elisa anúncio ativo, pausado, esgotado e um ativo com pedido aguardando pagamento (R12, R17)', async () => {
+    const { prisma, tableOf } = memoryDatabase();
+
+    await seedMarketplace(prisma);
+
+    const elisaListings = [...tableOf('listing').values()].filter(
+      ({ sellerId }) => sellerId === userIdOf('elisa'),
+    );
+    const stateOf = ({ status, availableQuantity }: Row) =>
+      status === 'ACTIVE' && availableQuantity === 0 ? 'SOLD_OUT' : status;
+    expect(new Set(elisaListings.map(stateOf))).toEqual(new Set(['ACTIVE', 'PAUSED', 'SOLD_OUT']));
+    const pending = [...tableOf('order').values()].find(
+      ({ status, listingId }) =>
+        status === 'AWAITING_PAYMENT' &&
+        elisaListings.some(
+          ({ id, status: listingStatus }) => id === listingId && listingStatus === 'ACTIVE',
+        ),
+    );
+    expect(pending).toBeDefined();
+  });
 });
