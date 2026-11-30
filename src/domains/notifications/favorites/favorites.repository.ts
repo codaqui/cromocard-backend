@@ -1,5 +1,8 @@
+import {
+  visibleCardSql,
+  visibleCardWhere,
+} from '@/domains/catalog/card-options/card-options.module';
 import { Prisma, type PrismaClient } from '@/generated/prisma/client';
-import { CardStatus } from '@/generated/prisma/enums';
 import { notDeleted } from '@/shared/utils/soft-delete';
 
 import { favoriteTargets, type FavoriteTargetKey } from './favorite-targets';
@@ -48,7 +51,7 @@ function likePattern(q: string): string {
 
 const cardsFrom = Prisma.sql`
       FROM favorites f
-      JOIN cards c ON c.id = f.card_id AND c.status = 'ACTIVE' AND c.deleted_at IS NULL`;
+      JOIN cards c ON c.id = f.card_id AND ${visibleCardSql('c')}`;
 
 function cardsFilter(userId: string, q?: string): Prisma.Sql {
   const byName = q
@@ -92,8 +95,7 @@ export class PrismaFavoritesRepository implements FavoritesRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   private readonly availability: Record<FavoriteTargetKey, (id: string) => Promise<number>> = {
-    cards: (id) =>
-      this.prisma.card.count({ where: { id, status: CardStatus.ACTIVE, ...notDeleted } }),
+    cards: (id) => this.prisma.card.count({ where: { id, ...visibleCardWhere } }),
   };
 
   async isTargetAvailable({ target, id }: FavoriteRef): Promise<boolean> {
@@ -138,7 +140,7 @@ export class PrismaFavoritesRepository implements FavoritesRepository {
              count(*) FILTER (WHERE f.type = 'ALBUM')::int AS albums,
              count(*) FILTER (WHERE f.type = 'GROUP')::int AS groups
         FROM favorites f
-        LEFT JOIN cards c ON c.id = f.card_id AND c.status = 'ACTIVE' AND c.deleted_at IS NULL
+        LEFT JOIN cards c ON c.id = f.card_id AND ${visibleCardSql('c')}
        WHERE f.user_id = ${userId}::uuid AND f.deleted_at IS NULL`;
     return { ...counts, total: counts.cards + counts.albums + counts.groups };
   }

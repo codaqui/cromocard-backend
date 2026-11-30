@@ -1,10 +1,12 @@
+import {
+  visibleCardSql,
+  visibleCardWhere,
+} from '@/domains/catalog/card-options/card-options.module';
 import type { Prisma, PrismaClient } from '@/generated/prisma/client';
-import { CardStatus, type CollectionCardStatus } from '@/generated/prisma/enums';
+import type { CollectionCardStatus } from '@/generated/prisma/enums';
 import { NotFoundError } from '@/shared/errors/http-errors';
 import { isUniqueConstraintError } from '@/shared/errors/unique-constraint';
 import { notDeleted } from '@/shared/utils/soft-delete';
-
-import { visibleCardSql } from './visible-card.sql';
 
 export const OWNED_STATUSES: CollectionCardStatus[] = ['OWNED', 'DUPLICATE'];
 
@@ -62,8 +64,7 @@ export function activeAlbumsOf(collectionId: string) {
 
 export function activeCardsOf(collectionId: string) {
   return {
-    ...notDeleted,
-    status: CardStatus.ACTIVE,
+    ...visibleCardWhere,
     album: { ...notDeleted, userAlbums: { some: { collectionId, ...notDeleted } } },
   } satisfies Prisma.CardWhereInput;
 }

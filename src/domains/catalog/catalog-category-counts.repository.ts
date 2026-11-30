@@ -1,6 +1,8 @@
 import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 import type { Transaction } from '@/lib/transaction';
 
+import { visibleCardSql } from './card-options/visible-card';
+
 export interface CategoryCardCounts {
   countByCategory(categoryIds: string[], tx?: Transaction): Promise<Map<string, number>>;
 }
@@ -29,14 +31,12 @@ const countCards = Prisma.sql`
   FROM (
     SELECT tree.root_id, card.id
     FROM tree
-    JOIN cards card ON card.category_id = tree.node_id AND card.deleted_at IS NULL
-                   AND card.status = 'ACTIVE'
+    JOIN cards card ON card.category_id = tree.node_id AND ${visibleCardSql('card')}
     UNION
     SELECT tree.root_id, card.id
     FROM tree
     JOIN albums album ON album.category_id = tree.node_id AND album.deleted_at IS NULL
-    JOIN cards card ON card.album_id = album.id AND card.deleted_at IS NULL
-                   AND card.status = 'ACTIVE'
+    JOIN cards card ON card.album_id = album.id AND ${visibleCardSql('card')}
   ) found
   GROUP BY found.root_id`;
 

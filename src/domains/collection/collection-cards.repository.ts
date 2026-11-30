@@ -1,8 +1,7 @@
+import { visibleCardSql } from '@/domains/catalog/card-options/card-options.module';
 import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 import type { CollectionCardStatus } from '@/generated/prisma/enums';
 import { notDeleted } from '@/shared/utils/soft-delete';
-
-import { visibleCardSql } from './visible-card.sql';
 import type { DateRange } from '@/shared/utils/time-zone';
 
 import { activeCardsOf, OWNED_STATUSES } from './collection.repository';

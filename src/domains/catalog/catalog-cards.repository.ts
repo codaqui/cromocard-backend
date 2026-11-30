@@ -4,6 +4,7 @@ import type { Transaction } from '@/lib/transaction';
 import { toSkipTake } from '@/shared/utils/pagination';
 import { notDeleted, softDeleteData } from '@/shared/utils/soft-delete';
 
+import { visibleCardWhere } from './card-options/visible-card';
 import type {
   CardDuplicatesQuery,
   CreateCardInput,
@@ -95,7 +96,7 @@ export async function refreshAlbumTotals(
   const distinctAlbumIds = [...new Set(albumIds)].filter((albumId) => albumId !== null);
   for (const albumId of distinctAlbumIds) {
     const totalCards = await tx.card.count({
-      where: { albumId, status: CardStatus.ACTIVE, ...notDeleted },
+      where: { albumId, ...visibleCardWhere },
     });
     await tx.album.update({ where: { id: albumId }, data: { totalCards } });
   }

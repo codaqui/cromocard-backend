@@ -1,10 +1,10 @@
 import type { Prisma } from '@/generated/prisma/client';
-import { CardStatus } from '@/generated/prisma/enums';
 import { notDeleted } from '@/shared/utils/soft-delete';
 
+import { visibleCardWhere } from './visible-card';
+
 export const activeCardWhere = {
-  ...notDeleted,
-  status: CardStatus.ACTIVE,
+  ...visibleCardWhere,
   AND: [
     { OR: [{ albumId: null }, { album: notDeleted }] },
     { OR: [{ categoryId: null }, { category: notDeleted }] },
