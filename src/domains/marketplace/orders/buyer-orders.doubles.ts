@@ -36,6 +36,9 @@ const DELIVERED_MESSI: StoredBuyerOrder = {
   shippedAt: at('2026-11-19T12:12:00Z'),
   deliveredAt: at('2026-11-20T13:05:00Z'),
   releasedAt: null,
+  stripeTransferId: null,
+  problemReportedAt: null,
+  releaseFailedAt: null,
   listing: {
     card: {
       name: 'Lionel Messi',

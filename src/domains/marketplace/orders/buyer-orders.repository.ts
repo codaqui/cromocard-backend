@@ -30,6 +30,9 @@ export const orderDetailSelect = {
   shippedAt: true,
   deliveredAt: true,
   releasedAt: true,
+  stripeTransferId: true,
+  problemReportedAt: true,
+  releaseFailedAt: true,
   listing: {
     select: {
       card: {
