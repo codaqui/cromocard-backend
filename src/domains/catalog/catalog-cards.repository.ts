@@ -276,10 +276,10 @@ export class PrismaCardsRepository implements CardsRepository {
   }
 
   count(): Promise<number> {
-    return this.prisma.card.count({ where: notDeleted });
+    return this.prisma.card.count({ where: visibleCardWhere });
   }
 
   countCreatedSince(since: Date): Promise<number> {
-    return this.prisma.card.count({ where: { ...notDeleted, createdAt: { gte: since } } });
+    return this.prisma.card.count({ where: { ...visibleCardWhere, createdAt: { gte: since } } });
   }
 }

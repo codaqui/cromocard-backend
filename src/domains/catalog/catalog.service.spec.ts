@@ -235,12 +235,15 @@ class InMemoryCardsRepository implements CardsRepository {
   }
 
   count(): Promise<number> {
-    return Promise.resolve(this.cards.filter((card) => !card.deletedAt).length);
+    return Promise.resolve(this.published().length);
   }
 
   countCreatedSince(since: Date): Promise<number> {
-    const created = this.cards.filter((card) => !card.deletedAt && card.createdAt >= since);
-    return Promise.resolve(created.length);
+    return Promise.resolve(this.published().filter((card) => card.createdAt >= since).length);
+  }
+
+  private published() {
+    return this.cards.filter((card) => !card.deletedAt && card.status === 'ACTIVE');
   }
 }
 
@@ -677,16 +680,18 @@ describe('CatalogService', () => {
       ).resolves.toMatchObject({ albumId: null, categoryId: franchise.id });
     });
 
-    it('conta as cartas ativas do catálogo para o dashboard', async () => {
+    it('CCD106 B1: conta só as cartas publicadas do catálogo para o dashboard', async () => {
       await newCard();
+      await newCard({ status: 'DRAFT', name: 'Rascunho' });
       const deleted = await newCard({ name: 'Excluída' });
       await service.deleteCard(ADMIN_ID, deleted.id);
 
       await expect(service.countCards()).resolves.toBe(1);
     });
 
-    it('CCD096 R11: conta as cartas ativas criadas desde a data', async () => {
+    it('CCD096 R11: conta as cartas publicadas criadas desde a data', async () => {
       await newCard();
+      await newCard({ status: 'DRAFT', name: 'Rascunho' });
       const deleted = await newCard({ name: 'Excluída' });
       await service.deleteCard(ADMIN_ID, deleted.id);
 

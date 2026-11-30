@@ -30,6 +30,10 @@ interface ErrorBody {
   details?: { field: string; message: string }[];
 }
 
+interface DashboardBody {
+  data: { kpis: { totalCards: number; newCardsThisWeek: number } };
+}
+
 function asAdmin() {
   const auth = { Authorization: `Bearer ${adminToken}` };
   return {
@@ -37,6 +41,14 @@ function asAdmin() {
     post: (path: string, body: object = {}) =>
       request(app).post(`${BASE}${path}`).set(auth).send(body),
   };
+}
+
+async function dashboardCardKpis() {
+  const res = await request(app)
+    .get('/api/v1/admin/dashboard')
+    .set('Authorization', `Bearer ${adminToken}`);
+  const { totalCards, newCardsThisWeek } = (res.body as DashboardBody).data.kpis;
+  return { totalCards, newCardsThisWeek };
 }
 
 async function createDraft(fields: object = {}) {
@@ -266,6 +278,20 @@ describe('rascunho de carta (CCD106)', () => {
     await asAdmin().post(`/cards/${draft.id}/publish`);
 
     expect((await prisma.album.findUniqueOrThrow({ where: { id: album.id } })).totalCards).toBe(1);
+  });
+
+  it('B1: o Dashboard conta só as cartas publicadas, no total e nas novas da semana', async () => {
+    const before = await dashboardCardKpis();
+    const draft = await createDraft({ ...publishable, frontImageUrl: FRONT_IMAGE_URL });
+    const withDraft = await dashboardCardKpis();
+
+    await asAdmin().post(`/cards/${draft.id}/publish`);
+
+    expect(withDraft).toEqual(before);
+    expect(await dashboardCardKpis()).toEqual({
+      totalCards: before.totalCards + 1,
+      newCardsThisWeek: before.newCardsThisWeek + 1,
+    });
   });
 
   it('CA8: CUSTOMER em publicar e em duplicatas responde 403; visitante, 401', async () => {
