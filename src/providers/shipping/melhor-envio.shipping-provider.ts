@@ -23,7 +23,7 @@ export class MelhorEnvioShippingProvider implements ShippingProvider {
 
   constructor(private readonly config: MelhorEnvioConfig) {
     this.client = new MelhorEnvioClient(config);
-    this.labels = new MelhorEnvioLabels(this.client);
+    this.labels = new MelhorEnvioLabels(this.client, config.pause);
   }
 
   quote(input: ShippingQuoteInput): Promise<ShippingOption[]> {

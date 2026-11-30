@@ -113,6 +113,15 @@ describe('MelhorEnvioShippingProvider', () => {
     });
   });
 
+  it('cota com o seguro limitado a R$ 1.000,00, o mesmo teto da etiqueta, quando a carta vale mais', async () => {
+    const { provider, fetch } = providerReplying(() => Promise.resolve(json([])));
+
+    await provider.quote({ ...input, declaredValueInCents: 125_000 });
+
+    const [, init] = fetch.mock.calls[0] ?? [];
+    expect(JSON.parse(init?.body as string)).toMatchObject({ options: { insurance_value: 1000 } });
+  });
+
   describe('sem fetch injetado', () => {
     afterEach(() => {
       vi.unstubAllGlobals();

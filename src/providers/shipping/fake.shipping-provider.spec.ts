@@ -127,7 +127,7 @@ describe('FakeShippingProvider', () => {
     const body = Buffer.from(
       JSON.stringify({
         event: 'order.delivered',
-        data: { id: 'fake-1', delivered_at: '2026-11-22 15:40:00' },
+        data: { id: 'fake-1', delivered_at: '2026-11-22T18:40:00+00:00' },
       }),
     );
 
