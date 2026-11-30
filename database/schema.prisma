@@ -2,11 +2,12 @@ generator client {
   provider        = "prisma-client"
   output          = "../src/generated/prisma"
   moduleFormat    = "esm"
-  previewFeatures = ["partialIndexes"]
+  previewFeatures = ["partialIndexes", "postgresqlExtensions"]
 }
 
 datasource db {
-  provider = "postgresql"
+  provider   = "postgresql"
+  extensions = [pg_trgm]
 }
 
 enum UserRole {
@@ -78,6 +79,7 @@ model User {
   sentGlobalNotifications         GlobalNotification[]
   reportExports                   ReportExport[]
   notifications                   Notification[]
+  notificationPreferences         NotificationPreference[]
   refreshTokens                   RefreshToken[]
   passwordResetTokens             PasswordResetToken[]
   sellerVerification              SellerVerification?       @relation("SellerVerificationSeller")
@@ -94,6 +96,7 @@ model User {
   listings                        Listing[]
   purchases                       Order[]                   @relation("OrderBuyer")
   sales                           Order[]                   @relation("OrderSeller")
+  favorites                       Favorite[]
   collection                      Collection?
 
   @@unique([oauthProvider, oauthId], map: "users_oauth_provider_oauth_id_key")
@@ -245,6 +248,7 @@ model Album {
   cards           Card[]
   catalogRequests CatalogRequest[]
   userAlbums      UserAlbum[]
+  favorites       Favorite[]
 
   @@map("albums")
 }
@@ -278,9 +282,15 @@ model Card {
   listings        Listing[]
   priceHistory    PriceHistory[]
   collectionCards CollectionCard[]
+  favorites       Favorite[]
 
   @@unique([albumId, number])
   @@unique([code], map: "cards_code_key", where: raw("deleted_at IS NULL"))
+  @@index([name(ops: raw("gin_trgm_ops"))], map: "idx_cards_name_trgm", type: Gin, where: raw("deleted_at IS NULL"))
+  @@index([number(ops: raw("gin_trgm_ops"))], map: "idx_cards_number_trgm", type: Gin, where: raw("deleted_at IS NULL"))
+  @@index([code(ops: raw("gin_trgm_ops"))], map: "idx_cards_code_trgm", type: Gin, where: raw("deleted_at IS NULL"))
+  @@index([categoryId], map: "idx_cards_category_id", where: raw("deleted_at IS NULL"))
+  @@index([rarityId], map: "idx_cards_rarity_id", where: raw("deleted_at IS NULL"))
   @@map("cards")
 }
 
@@ -325,9 +335,10 @@ model Group {
   updatedAt     DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt     DateTime?       @map("deleted_at") @db.Timestamptz(6)
 
-  creator  User           @relation(fields: [creatorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_groups_creator_id")
-  members  GroupMember[]
-  messages GroupMessage[]
+  creator   User           @relation(fields: [creatorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_groups_creator_id")
+  members   GroupMember[]
+  messages  GroupMessage[]
+  favorites Favorite[]
 
   @@map("groups")
 }
@@ -427,11 +438,11 @@ model Report {
   updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt      DateTime?        @map("deleted_at") @db.Timestamptz(6)
 
-  reporter     User          @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reports_reporter_id")
-  moderator    User?         @relation("ReportModerator", fields: [moderatorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reports_moderator_id")
-  targetUser   User?         @relation("ReportTargetUser", fields: [targetUserId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reports_target_user_id")
-  groupMessage GroupMessage? @relation(fields: [groupMessageId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reports_group_message_id")
-  listing      Listing?      @relation(fields: [listingId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reports_listing_id")
+  reporter     User             @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reports_reporter_id")
+  moderator    User?            @relation("ReportModerator", fields: [moderatorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reports_moderator_id")
+  targetUser   User?            @relation("ReportTargetUser", fields: [targetUserId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reports_target_user_id")
+  groupMessage GroupMessage?    @relation(fields: [groupMessageId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reports_group_message_id")
+  listing      Listing?         @relation(fields: [listingId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reports_listing_id")
   warnings     UserWarning[]
   evidences    ReportEvidence[]
 
@@ -620,6 +631,34 @@ model Notification {
   globalNotification GlobalNotification? @relation(fields: [globalNotificationId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_notifications_global_notification_id")
 
   @@map("notifications")
+}
+
+enum NotificationEvent {
+  ALL
+  ORDER_UPDATES
+  PAYOUT_RELEASED
+  GROUP_INVITES
+  DIRECT_MESSAGES
+  CATALOG_RELEASES
+  CATALOG_REQUESTS
+
+  @@map("notification_event")
+}
+
+model NotificationPreference {
+  id        String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId    String            @map("user_id") @db.Uuid
+  event     NotificationEvent
+  inApp     Boolean           @default(true) @map("in_app")
+  email     Boolean           @default(true)
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime?         @map("deleted_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_notification_preferences_user_id")
+
+  @@unique([userId, event], map: "notification_preferences_user_id_event_key")
+  @@map("notification_preferences")
 }
 
 enum SellerVerificationStatus {
@@ -814,6 +853,7 @@ model ListingPhoto {
 
 model Order {
   id                 String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  code               Int         @unique @default(autoincrement())
   listingId          String      @map("listing_id") @db.Uuid
   buyerId            String      @map("buyer_id") @db.Uuid
   sellerId           String      @map("seller_id") @db.Uuid
@@ -951,6 +991,15 @@ model CollectionCard {
   @@map("collection_cards")
 }
 
+model SocketIoAttachment {
+  id        BigInt   @id @default(autoincrement())
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  payload   Bytes
+
+  @@map("socket_io_attachments")
+  @@ignore
+}
+
 model Conversation {
   id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   listingId String?   @map("listing_id") @db.Uuid
@@ -1013,4 +1062,35 @@ model UserBlock {
 
   @@unique([blockerId, blockedId])
   @@map("user_blocks")
+}
+
+enum FavoriteType {
+  ALBUM
+  CARD
+  GROUP
+
+  @@map("favorite_type")
+}
+
+model Favorite {
+  id        String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId    String       @map("user_id") @db.Uuid
+  type      FavoriteType
+  albumId   String?      @map("album_id") @db.Uuid
+  cardId    String?      @map("card_id") @db.Uuid
+  groupId   String?      @map("group_id") @db.Uuid
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime?    @map("deleted_at") @db.Timestamptz(6)
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_favorites_user_id")
+  album Album? @relation(fields: [albumId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_favorites_album_id")
+  card  Card?  @relation(fields: [cardId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_favorites_card_id")
+  group Group? @relation(fields: [groupId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_favorites_group_id")
+
+  // Um favorito ativo por alvo (ADR-078). O CHECK de alvo único fica só na migration: o Prisma não declara CHECK.
+  @@unique([userId, albumId], map: "uq_favorites_user_id_album_id_active", where: raw("deleted_at IS NULL"))
+  @@unique([userId, cardId], map: "uq_favorites_user_id_card_id_active", where: raw("deleted_at IS NULL"))
+  @@unique([userId, groupId], map: "uq_favorites_user_id_group_id_active", where: raw("deleted_at IS NULL"))
+  @@map("favorites")
 }

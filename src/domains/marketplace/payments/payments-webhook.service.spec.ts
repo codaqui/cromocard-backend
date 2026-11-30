@@ -8,14 +8,43 @@ import { PaymentsWebhookService } from './payments-webhook.service';
 function setup(applied = true) {
   const provider = new FakePaymentProvider();
   const applyAccountUpdate = vi.fn().mockResolvedValue(applied);
+  const orders = {
+    complete: vi.fn().mockResolvedValue(undefined),
+    expire: vi.fn().mockResolvedValue(undefined),
+  };
   const service = new PaymentsWebhookService({
     provider,
     connectedAccounts: { applyAccountUpdate },
+    orders,
   });
-  return { provider, applyAccountUpdate, service };
+  return { provider, applyAccountUpdate, orders, service };
 }
 
 describe('PaymentsWebhookService', () => {
+  it.each(['completed', 'expired'] as const)(
+    'CA3/CA11: o checkout.session.%s vai para os pedidos',
+    async (type) => {
+      const { provider, orders, service } = setup();
+      const { id: sessionId } = await provider.createCheckoutSession({
+        orderId: 'order-1',
+        lineItems: [],
+        successUrl: 'https://web/ok',
+        cancelUrl: 'https://web/cancelado',
+        expiresAt: new Date(),
+      });
+      const { rawBody, signature } = provider.webhookFor(sessionId, type);
+
+      await service.handle(rawBody, signature);
+
+      const handled = type === 'completed' ? orders.complete : orders.expire;
+      const other = type === 'completed' ? orders.expire : orders.complete;
+      expect(handled).toHaveBeenCalledWith(
+        expect.objectContaining({ sessionId, orderId: 'order-1' }),
+      );
+      expect(other).not.toHaveBeenCalled();
+    },
+  );
+
   it('CA4: o account.updated reconsulta a conta e aplica o estado atual', async () => {
     const { provider, applyAccountUpdate, service } = setup();
     const { rawBody, signature } = provider.accountUpdatedWebhook('acct_1', {

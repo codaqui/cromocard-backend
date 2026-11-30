@@ -27,8 +27,27 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['src/**/*.spec.ts', 'tests/**/*.spec.ts', 'database/**/*.spec.ts'],
     env: testEnv,
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'unit',
+          include: ['src/**/*.spec.ts', 'database/**/*.spec.ts', 'tests/unit/**/*.spec.ts'],
+          sequence: { groupOrder: 0 },
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'integration',
+          include: ['tests/integration/**/*.spec.ts'],
+          // Os arquivos dividem o mesmo PostgreSQL: em paralelo, os dados de um aparecem na consulta do outro.
+          fileParallelism: false,
+          sequence: { groupOrder: 1 },
+        },
+      },
+    ],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html'],

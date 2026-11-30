@@ -114,6 +114,11 @@ describe('env: pagamento e frete (CCD072 R22)', () => {
     expect(env.MELHOR_ENVIO_BASE_URL).toBe('https://sandbox.melhorenvio.com.br');
   });
 
+  it('libera o valor ao vendedor 7 dias depois da entrega por padrão, e aceita 0 em homologação (CCD077)', async () => {
+    expect((await loadEnv({})).env.PAYMENT_RELEASE_DAYS).toBe(7);
+    expect((await loadEnv({ PAYMENT_RELEASE_DAYS: '0' })).env.PAYMENT_RELEASE_DAYS).toBe(0);
+  });
+
   it.each([
     ['sem a chave', { STRIPE_WEBHOOK_SECRET: 'whsec_exemplo' }],
     ['sem o segredo do webhook', { STRIPE_SECRET_KEY: 'sk_test_exemplo' }],
