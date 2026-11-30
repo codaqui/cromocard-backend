@@ -1,6 +1,10 @@
 import type { OpenAPIRegistry, RouteConfig } from '@asteasolutions/zod-to-openapi';
 
-import { MAX_UPLOAD_SIZE_IN_MEGABYTES, uploadImageFormSchema } from './uploads.validator';
+import {
+  CARD_IMAGE_MIN_SIZE,
+  MAX_UPLOAD_SIZE_IN_MEGABYTES,
+  uploadImageFormSchema,
+} from './uploads.validator';
 
 const uploadsPaths: RouteConfig[] = [
   {
@@ -14,8 +18,7 @@ const uploadsPaths: RouteConfig[] = [
     responses: {
       201: { description: 'Imagem guardada; devolve `{ data: { url, key } }`' },
       400: {
-        description:
-          'Tipo de arquivo, pasta ou arquivo ausente; IMAGE_TOO_SMALL: imagem de carta abaixo de 1200×1600 px (CCD106)',
+        description: `Tipo de arquivo, pasta ou arquivo ausente; IMAGE_TOO_SMALL: imagem de carta abaixo de ${CARD_IMAGE_MIN_SIZE.width}×${CARD_IMAGE_MIN_SIZE.height} px (CCD106)`,
       },
       401: { description: 'Autenticação necessária' },
       403: { description: 'Apenas administradores; o vendedor só envia para a pasta listings' },
