@@ -11,7 +11,7 @@ import { registerFavoritesDocs } from './favorites.swagger';
 const service = new FavoritesService(new PrismaFavoritesRepository(prisma), listingsService);
 
 export const favoritesModule: DomainModule = {
-  basePath: '/favorites',
+  basePath: '/me/favorites',
   router: createFavoritesRoutes(new FavoritesController(service)),
   registerDocs: registerFavoritesDocs,
 };

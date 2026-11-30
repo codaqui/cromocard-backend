@@ -6,7 +6,7 @@ import { signAccessToken } from '@/lib/jwt';
 import { prisma } from '@/lib/prisma';
 
 const app = createApp();
-const FAVORITES = '/api/v1/favorites';
+const FAVORITES = '/api/v1/me/favorites';
 const MARKER = `favoritos-${crypto.randomUUID().slice(0, 8)}`;
 const UNKNOWN_ID = '0199a000-0000-7000-8000-000000000099';
 
@@ -99,6 +99,12 @@ describe('Favoritar carta (CCD056)', () => {
     ]);
 
     expect(responses.map(({ status }) => status)).toEqual([401, 401, 401]);
+  });
+
+  it('os favoritos ficam sob /me (ADR-011): o caminho antigo /favorites responde 404', async () => {
+    const res = await request(app).get('/api/v1/favorites/summary').set(as(tokens.user));
+
+    expect(res.status).toBe(404);
   });
 
   it('CA1: favorita a carta, grava type CARD só com o card_id e o estado vira favoritado', async () => {

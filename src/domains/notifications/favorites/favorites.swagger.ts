@@ -8,6 +8,7 @@ import {
   listFavoritesQuerySchema,
 } from './favorites.validator';
 
+const PATH = '/me/favorites';
 const tags = ['Notificações e Favoritos - Favoritos'];
 const security = [{ bearerAuth: [] }];
 const unauthorized = { 401: { description: 'Autenticação necessária' } };
@@ -38,7 +39,7 @@ const target = { tags, security, request: { params: favoriteTargetParamsSchema }
 const paths: RouteConfig[] = [
   {
     method: 'get',
-    path: '/favorites/summary',
+    path: `${PATH}/summary`,
     tags,
     security,
     summary: 'Conta os favoritos ativos por tipo, para as abas e os Itens Salvos (CCD056)',
@@ -49,7 +50,7 @@ const paths: RouteConfig[] = [
   },
   {
     method: 'get',
-    path: '/favorites/{type}',
+    path: `${PATH}/{type}`,
     tags,
     security,
     summary:
@@ -63,7 +64,7 @@ const paths: RouteConfig[] = [
   },
   {
     method: 'get',
-    path: '/favorites/{type}/{id}',
+    path: `${PATH}/{type}/{id}`,
     ...target,
     summary: 'Diz se o item está nos favoritos de quem chamou (CCD056)',
     responses: {
@@ -74,7 +75,7 @@ const paths: RouteConfig[] = [
   },
   {
     method: 'put',
-    path: '/favorites/{type}/{id}',
+    path: `${PATH}/{type}/{id}`,
     ...target,
     summary: 'Favorita o item; repetir não cria outro favorito (CCD056, ADR-078)',
     responses: {
@@ -86,7 +87,7 @@ const paths: RouteConfig[] = [
   },
   {
     method: 'delete',
-    path: '/favorites/{type}/{id}',
+    path: `${PATH}/{type}/{id}`,
     ...target,
     summary: 'Remove o item dos favoritos (soft delete); sem favorito ativo, nada muda (CCD056)',
     responses: { 204: { description: 'Removido' }, ...invalid, ...unauthorized },
