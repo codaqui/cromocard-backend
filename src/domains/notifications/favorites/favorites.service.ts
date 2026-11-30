@@ -1,7 +1,7 @@
 import type { CardPricesReader } from '@/domains/marketplace/listings/listings.contract';
 import { buildPaginationMeta, toSkipTake, type Paginated } from '@/shared/utils/pagination';
 
-import { favoriteTargets } from './favorite-targets';
+import { type FavoriteTargetKey, favoriteTargets } from './favorite-targets';
 import type { FavoritesRepository } from './favorites.repository';
 import type {
   FavoriteCardItem,
@@ -11,7 +11,17 @@ import type {
 } from './favorites.types';
 import type { ListFavoritesQuery } from './favorites.validator';
 
+type FavoritesLister = (
+  userId: string,
+  query: ListFavoritesQuery,
+) => Promise<Paginated<FavoriteCardItem>>;
+
 export class FavoritesService {
+  /** Uma listagem por tipo: um tipo novo em `FAVORITE_TARGET_KEYS` sem a listagem dele não compila. */
+  private readonly listers: Record<FavoriteTargetKey, FavoritesLister> = {
+    cards: (userId, query) => this.listCards(userId, query),
+  };
+
   constructor(
     private readonly repository: FavoritesRepository,
     private readonly prices: CardPricesReader,
@@ -30,6 +40,14 @@ export class FavoritesService {
 
   async remove(userId: string, ref: FavoriteRef): Promise<void> {
     await this.repository.remove(userId, ref);
+  }
+
+  list(
+    userId: string,
+    type: FavoriteTargetKey,
+    query: ListFavoritesQuery,
+  ): Promise<Paginated<FavoriteCardItem>> {
+    return this.listers[type](userId, query);
   }
 
   async listCards(userId: string, query: ListFavoritesQuery): Promise<Paginated<FavoriteCardItem>> {
