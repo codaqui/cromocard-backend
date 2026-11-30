@@ -49,6 +49,7 @@ export interface AlbumMarks {
 
 export interface CollectionRepository {
   findOrCreateByUserId(userId: string): Promise<OwnedCollection>;
+  findActiveIdByUserId(userId: string): Promise<string | null>;
   findActiveAlbums(collectionId: string): Promise<ActiveAlbum[]>;
   countMarksByAlbum(collectionId: string): Promise<AlbumMarks[]>;
   findOwnedCardIds(collectionId: string): Promise<string[]>;
@@ -72,6 +73,14 @@ export class PrismaCollectionRepository implements CollectionRepository {
   async findOrCreateByUserId(userId: string): Promise<OwnedCollection> {
     const existing = await this.findByUserId(userId);
     return existing ? activeOrThrow(existing) : this.create(userId);
+  }
+
+  async findActiveIdByUserId(userId: string): Promise<string | null> {
+    const collection = await this.prisma.collection.findFirst({
+      where: { userId, ...notDeleted },
+      select: { id: true },
+    });
+    return collection?.id ?? null;
   }
 
   private findByUserId(userId: string) {
