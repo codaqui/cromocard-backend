@@ -4,7 +4,10 @@
 export const BASE_URL = (__ENV.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
 export const API = `${BASE_URL}/api/v1`;
 
-/** Conta de administrador dedicada ao teste. A senha vem do cofre, nunca do repositório. */
+/**
+ * Conta de administrador dedicada ao teste. A senha vem do cofre, nunca do repositório.
+ * O padrão (admin do seed) só vale na réplica e na 2b: em hml o setup() exige LOAD_ADMIN_LOGIN.
+ */
 export const ADMIN_LOGIN = __ENV.LOAD_ADMIN_LOGIN || 'admin@cromocard.dev';
 export const ADMIN_PASSWORD = __ENV.LOAD_ADMIN_PASSWORD;
 

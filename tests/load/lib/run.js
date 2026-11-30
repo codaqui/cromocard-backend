@@ -8,7 +8,35 @@ import { loadReferences, read, write } from './catalog.js';
 import { BASE_URL, ENVIRONMENT, WRITES_ENABLED } from './config.js';
 import { summary } from './summary.js';
 
+// Em hml não há refresh (uma sessão só) e o access token dura 900 s: o teste precisa acabar antes.
+const HML_MAX_SECONDS = 14 * 60;
+const UNIT_SECONDS = { ms: 0.001, s: 1, m: 60, h: 3600 };
+
+const seconds = (duration) =>
+  [...String(duration).matchAll(/(\d+(?:\.\d+)?)(ms|h|m|s)/g)].reduce(
+    (sum, [, value, unit]) => sum + Number(value) * UNIT_SECONDS[unit],
+    0,
+  );
+
+const scenarioSeconds = (scenario) =>
+  scenario.duration
+    ? seconds(scenario.duration)
+    : (scenario.stages || []).reduce((sum, stage) => sum + seconds(stage.duration), 0);
+
+function assertHmlLimits() {
+  if (ENVIRONMENT !== 'hml') return;
+  if (!__ENV.LOAD_ADMIN_LOGIN)
+    fail('Em hml, defina LOAD_ADMIN_LOGIN com a conta de teste dedicada.');
+  const longest = Math.max(...Object.values(exec.test.options.scenarios).map(scenarioSeconds));
+  if (longest > HML_MAX_SECONDS) {
+    fail(
+      `Em hml o teste precisa durar até 14 min (token de 900 s sem refresh); este dura ${longest} s. Use DURATION.`,
+    );
+  }
+}
+
 export function setup() {
+  assertHmlLimits();
   const health = http.get(`${BASE_URL}/health`, { tags: { name: 'health', kind: 'health' } });
   if (!check(health, { 'health 200': (r) => r.status === 200 }))
     fail(`API fora do ar: ${health.status}`);

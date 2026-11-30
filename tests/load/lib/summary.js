@@ -16,17 +16,14 @@ function routeRows(metrics) {
 }
 
 function thresholdRows(metrics) {
-  const rows = [];
-  for (const [name, metric] of Object.entries(metrics)) {
-    for (const [rule, result] of Object.entries(metric.thresholds || {})) {
-      rows.push(`| \`${name}\` | \`${rule}\` | ${result.ok ? '✅' : '❌'} |`);
-    }
-  }
-  return rows;
+  return Object.entries(metrics).flatMap(([name, metric]) =>
+    Object.entries(metric.thresholds || {}).map(
+      ([rule, result]) => `| \`${name}\` | \`${rule}\` | ${result.ok ? '✅' : '❌'} |`,
+    ),
+  );
 }
 
-function markdown(data) {
-  const m = data.metrics;
+function headerLines(m) {
   const rate = (name) => (m[name] ? m[name].values.rate : undefined);
   return [
     `# Resultado — ${__ENV.TEST_NAME || 'teste'} (${ENVIRONMENT})`,
@@ -36,6 +33,13 @@ function markdown(data) {
     `- Erros: ${((rate('http_req_failed') || 0) * 100).toFixed(2)}%`,
     `- Iterações descartadas (fila): ${m.dropped_iterations?.values.count ?? 0}`,
     `- VUs máximos: ${m.vus_max?.values.max}`,
+  ];
+}
+
+function markdown(data) {
+  const m = data.metrics;
+  return [
+    ...headerLines(m),
     '',
     '## Metas',
     '',

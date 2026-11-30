@@ -18,7 +18,7 @@ tests/load/
 | 1 | `fumaca.js` | 1 + 1 req/s | 1 min | todos |
 | 2 | `carga-media.js` | 23 + 12 req/s | 15 min | todos (hml só leitura) |
 | 3 | `carga-pico.js` | 70 + 35 req/s | 15 min | todos (hml só leitura) |
-| 4 | `estresse.js` | 1× a 4× o pico, degraus de 3 min | ~16 min | réplica e 2b; hml até a 1ª meta violada |
+| 4 | `estresse.js` | 1× a 4× o pico, degraus de 3 min | ~16 min | réplica e 2b; hml até a 1ª meta violada, sem o degrau de 4× |
 | 5 | `pico-repentino.js` | média → 2× o pico em 10 s | ~5 min | todos |
 | 6 | `ruptura.js` | rampa até 600 req/s | até 20 min | réplica e 2b |
 | 7 | `dia-comprimido.js` | 105 req/s | ~8 h | réplica |
