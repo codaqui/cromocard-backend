@@ -176,8 +176,9 @@ export class CatalogService {
   async updateCard(adminId: string, id: string, input: UpdateCardInput): Promise<Card> {
     const current = await this.findCard(id);
     await this.ensureUpdatable(current, input);
-    if (current.status === CardStatus.ACTIVE) ensurePublishable({ ...current, ...input });
-    const card = await this.deps.cards.update(id, input).catch(rejectDuplicateCard);
+    const changes =
+      current.status === CardStatus.ACTIVE ? await this.publishableChanges(current, input) : input;
+    const card = await this.deps.cards.update(id, changes).catch(rejectDuplicateCard);
     await this.audit(adminId, { action: 'CARD_UPDATED', entityType: 'card', entityId: id });
     return card;
   }
@@ -186,10 +187,7 @@ export class CatalogService {
     const draft = await this.findCard(id);
     if (draft.status === CardStatus.ACTIVE) throw new CardAlreadyPublishedError();
     await this.ensureUpdatable(draft, input);
-    const merged = { ...draft, ...input };
-    ensurePublishable(merged);
-    const { backImageUrl } = await this.withDefaultBack(merged);
-    const changes = { ...input, backImageUrl };
+    const changes = await this.publishableChanges(draft, input);
     const card = await this.deps.cards.publish(id, changes).catch(rejectDuplicateCard);
     await this.audit(adminId, { action: 'CARD_PUBLISHED', entityType: 'card', entityId: id });
     return card;
@@ -287,6 +285,13 @@ export class CatalogService {
       number: keepOrReplace(input.number, current.number),
     });
     await this.ensureCodeAvailable(input.code, current.id);
+  }
+
+  private async publishableChanges(current: Card, input: UpdateCardInput) {
+    const merged = { ...current, ...input };
+    ensurePublishable(merged);
+    const { backImageUrl } = await this.withDefaultBack(merged);
+    return { ...input, backImageUrl };
   }
 
   private async withDefaultBack<T extends CardToPublish>(card: T): Promise<T> {

@@ -736,6 +736,7 @@ describe('CatalogService', () => {
 
   describe('rascunho de carta (CCD106)', () => {
     const DEFAULT_BACK = 'http://localhost:3000/uploads/cards/verso-pokemon.png';
+    const OWN_BACK = 'http://localhost:3000/uploads/cards/verso-proprio.png';
     const newDraft = (input: Partial<CreateCardInput> = {}) =>
       service.createCard(ADMIN_ID, { status: 'DRAFT', name: 'Charizard', ...input });
     const completeDraft = (input: Partial<CreateCardInput> = {}) =>
@@ -853,11 +854,10 @@ describe('CatalogService', () => {
 
     it('R9: o verso enviado prevalece sobre o padrão', async () => {
       backs = { [franchiseId()]: DEFAULT_BACK };
-      const ownBack = 'http://localhost:3000/uploads/cards/verso-proprio.png';
 
-      const card = await newCard({ backImageUrl: ownBack });
+      const card = await newCard({ backImageUrl: OWN_BACK });
 
-      expect(card.backImageUrl).toBe(ownBack);
+      expect(card.backImageUrl).toBe(OWN_BACK);
     });
 
     it('CA11: subcategoria sem verso usa o verso da categoria raiz', async () => {
@@ -871,6 +871,46 @@ describe('CatalogService', () => {
       const published = await service.publishCard(ADMIN_ID, draft.id);
 
       expect(published.backImageUrl).toBe(DEFAULT_BACK);
+    });
+
+    it('B3: editar a carta publicada apagando o verso grava o verso padrão', async () => {
+      backs = { [franchiseId()]: DEFAULT_BACK };
+      const card = await newCard({ backImageUrl: OWN_BACK });
+
+      const updated = await service.updateCard(ADMIN_ID, card.id, { backImageUrl: null });
+
+      expect(updated.backImageUrl).toBe(DEFAULT_BACK);
+    });
+
+    it('B3: trocar a franquia e apagar o verso no mesmo PATCH usa o verso padrão da nova', async () => {
+      const magic = await newFranchise('Magic');
+      const magicBack = 'http://localhost:3000/uploads/cards/verso-magic.png';
+      backs = { [franchiseId()]: DEFAULT_BACK, [magic.id]: magicBack };
+      const card = await newCard({ backImageUrl: OWN_BACK });
+
+      const updated = await service.updateCard(ADMIN_ID, card.id, {
+        categoryId: magic.id,
+        backImageUrl: null,
+      });
+
+      expect(updated.backImageUrl).toBe(magicBack);
+    });
+
+    it('B3: sem verso padrão, a carta publicada editada sem verso fica sem verso', async () => {
+      const card = await newCard({ backImageUrl: OWN_BACK });
+
+      const updated = await service.updateCard(ADMIN_ID, card.id, { backImageUrl: null });
+
+      expect(updated.backImageUrl).toBeNull();
+    });
+
+    it('B3: o rascunho editado sem verso continua sem verso até publicar', async () => {
+      backs = { [franchiseId()]: DEFAULT_BACK };
+      const draft = await completeDraft({ backImageUrl: OWN_BACK });
+
+      const updated = await service.updateCard(ADMIN_ID, draft.id, { backImageUrl: null });
+
+      expect(updated).toMatchObject({ status: 'DRAFT', backImageUrl: null });
     });
 
     it('R9: sem verso padrão cadastrado, o verso fica vazio', async () => {
