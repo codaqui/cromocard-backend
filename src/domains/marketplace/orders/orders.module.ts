@@ -68,7 +68,7 @@ export const ordersService = new OrdersService({
   payments: paymentProvider,
   transaction: runInTransaction,
   resultUrl,
-  onSessionOpened: localPaymentFor(env, orderPaymentsService),
+  onSessionOpened: localPaymentFor(env, orderPaymentsService, logger),
 });
 
 const cancelCheckoutService = new CancelCheckoutService({

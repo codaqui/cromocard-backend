@@ -16,6 +16,7 @@ describe('simulateLocalPayment', () => {
     const completed: CompletedPayment[] = [];
     const simulate = simulateLocalPayment(
       { complete: (payment) => Promise.resolve(void completed.push(payment)) },
+      { error: vi.fn() },
       3000,
     );
 
@@ -31,6 +32,29 @@ describe('simulateLocalPayment', () => {
   });
 });
 
+describe('simulateLocalPayment com falha', () => {
+  it('a falha ao confirmar vai para o log e não derruba o processo', async () => {
+    vi.useFakeTimers();
+    const logged: { details: object; message: string }[] = [];
+    const simulate = simulateLocalPayment(
+      { complete: () => Promise.reject(new Error('banco fora')) },
+      { error: (details, message) => logged.push({ details, message }) },
+      10,
+    );
+
+    simulate('cs_fake_2');
+    await vi.advanceTimersByTimeAsync(10);
+    vi.useRealTimers();
+
+    expect(logged).toEqual([
+      expect.objectContaining({
+        message: 'Simulação de pagamento falhou',
+        details: expect.objectContaining({ sessionId: 'cs_fake_2' }) as object,
+      }),
+    ]);
+  });
+});
+
 describe('localPaymentFor', () => {
   const completer = { complete: () => Promise.resolve() };
 
@@ -41,7 +65,9 @@ describe('localPaymentFor', () => {
   ])(
     'CA14: com $PAYMENT_DRIVER em $NODE_ENV, simula o pagamento: $simulates',
     ({ simulates, ...runtime }) => {
-      expect(typeof localPaymentFor(runtime, completer) === 'function').toBe(simulates);
+      expect(typeof localPaymentFor(runtime, completer, { error: vi.fn() }) === 'function').toBe(
+        simulates,
+      );
     },
   );
 });

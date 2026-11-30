@@ -35,7 +35,7 @@ export const ordersPaths: RouteConfig[] = [
       401: { description: 'UNAUTHORIZED' },
       403: { description: 'ACCOUNT_INACTIVE ou FORBIDDEN' },
       404: { description: 'LISTING_NOT_FOUND ou ADDRESS_NOT_FOUND' },
-      409: { description: 'CPF_IN_USE' },
+      409: { description: 'CPF_TAKEN' },
       422: {
         description:
           'LISTING_UNAVAILABLE, OWN_LISTING, NO_SHIPPING_AVAILABLE ou SELLER_WITHOUT_ADDRESS',

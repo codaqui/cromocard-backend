@@ -18,6 +18,7 @@ function setup(mail: MailProvider = new InMemoryMailProvider()) {
   };
   const listing = { stock: 0 };
   const logs: string[] = [];
+  const infos: object[] = [];
   const repository: OrderPaymentsRepository = {
     findSessionId: () => Promise.resolve('cs_1'),
     findOrderIdBySession: (sessionId) => Promise.resolve(sessionId === 'cs_1' ? order.id : null),
@@ -53,12 +54,12 @@ function setup(mail: MailProvider = new InMemoryMailProvider()) {
     mail,
     orderUrl: (id) => `https://web/pedidos/${id}`,
     logger: {
-      info: () => undefined,
+      info: (details) => infos.push(details),
       warn: (_d, message) => logs.push(message),
       error: (_d, message) => logs.push(message),
     },
   });
-  return { service, order, listing, logs, repository };
+  return { service, order, listing, logs, infos, repository };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -113,12 +114,19 @@ describe('OrderPaymentsService.complete', () => {
 
 describe('OrderPaymentsService.expire', () => {
   it('CA11: cancela o pedido, rejeita o pagamento e devolve a carta ao estoque', async () => {
-    const { service, order, listing } = setup();
+    const { service, order, listing, infos } = setup();
 
     await service.expire({ id: 'evt_2', sessionId: 'cs_1' });
 
     expect(order).toMatchObject({ status: 'CANCELED', payment: 'REJECTED' });
     expect(listing.stock).toBe(1);
+    expect(infos).toContainEqual(
+      expect.objectContaining({
+        eventId: 'evt_2',
+        origin: 'checkout.session.expired',
+        orderId: order.id,
+      }),
+    );
   });
 
   it('CA4: o expired depois do completed não cancela nem devolve a unidade', async () => {
@@ -140,7 +148,7 @@ describe('OrderPaymentsService.expire', () => {
     expect(order).toMatchObject({ status: 'PAID', payment: 'APPROVED', chargeId: null });
   });
 
-  it('R21: pedido sem os dados da venda não manda e-mail', async () => {
+  it('R29: pedido sem os dados da venda não manda e-mail', async () => {
     const mail = new InMemoryMailProvider();
     const { service, order, repository } = setup(mail);
     repository.findSaleNotice = () => Promise.resolve(null);

@@ -6,17 +6,22 @@ export interface PaymentCompleter {
   complete(payment: CompletedPayment): Promise<void>;
 }
 
+export interface SimulatorLogger {
+  error(details: object, message: string): void;
+}
+
 export function simulateLocalPayment(
   completer: PaymentCompleter,
+  logger: SimulatorLogger,
   delayMs = LOCAL_PAYMENT_DELAY_MS,
 ) {
   return (sessionId: string): void => {
     setTimeout(() => {
-      void completer.complete({
-        id: `evt_local_${sessionId}`,
-        sessionId,
-        chargeId: `ch_local_${sessionId}`,
-      });
+      completer
+        .complete({ id: `evt_local_${sessionId}`, sessionId, chargeId: `ch_local_${sessionId}` })
+        .catch((error: unknown) => {
+          logger.error({ err: error, sessionId }, 'Simulação de pagamento falhou');
+        });
     }, delayMs);
   };
 }
@@ -26,7 +31,11 @@ export interface PaymentRuntime {
   NODE_ENV: string;
 }
 
-export function localPaymentFor(runtime: PaymentRuntime, completer: PaymentCompleter) {
+export function localPaymentFor(
+  runtime: PaymentRuntime,
+  completer: PaymentCompleter,
+  logger: SimulatorLogger,
+) {
   const simulates = runtime.PAYMENT_DRIVER === 'fake' && runtime.NODE_ENV === 'development';
-  return simulates ? simulateLocalPayment(completer) : undefined;
+  return simulates ? simulateLocalPayment(completer, logger) : undefined;
 }
