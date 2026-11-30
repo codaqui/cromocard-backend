@@ -8,7 +8,7 @@ import type { PaymentProvider } from './payment.provider';
 import { StripePaymentProvider } from './stripe.payment-provider';
 
 export const STRIPE_API_VERSION: Stripe.LatestApiVersion = '2026-10-28.endive';
-const STRIPE_TIMEOUT_MS = 10_000;
+export const STRIPE_TIMEOUT_MS = 10_000;
 
 const stripeWebhookSecrets = () => [
   requiredEnv('STRIPE_WEBHOOK_SECRET'),

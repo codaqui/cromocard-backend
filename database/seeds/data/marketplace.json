@@ -52,6 +52,59 @@
       "city": "Campinas",
       "state": "SP",
       "isPrimary": false
+    },
+    {
+      "key": "elisa-loja",
+      "user": "elisa",
+      "label": "Loja",
+      "zipCode": "04538-132",
+      "street": "Avenida Brigadeiro Faria Lima",
+      "number": "3477",
+      "neighborhood": "Itaim Bibi",
+      "city": "São Paulo",
+      "state": "SP"
+    },
+    {
+      "key": "fabio-casa",
+      "user": "fabio",
+      "zipCode": "80250-104",
+      "street": "Avenida Sete de Setembro",
+      "number": "4200",
+      "neighborhood": "Batel",
+      "city": "Curitiba",
+      "state": "PR"
+    },
+    {
+      "key": "helena-casa",
+      "user": "helena",
+      "zipCode": "22071-000",
+      "street": "Avenida Atlântica",
+      "number": "1702",
+      "neighborhood": "Copacabana",
+      "city": "Rio de Janeiro",
+      "state": "RJ"
+    },
+    {
+      "key": "igor-casa",
+      "user": "igor",
+      "zipCode": "90010-150",
+      "street": "Rua dos Andradas",
+      "number": "1001",
+      "neighborhood": "Centro Histórico",
+      "city": "Porto Alegre",
+      "state": "RS"
+    },
+    {
+      "key": "carla-sitio",
+      "user": "carla",
+      "label": "Sítio",
+      "isPrimary": false,
+      "zipCode": "69900-000",
+      "street": "Estrada do Bonfim, km 4",
+      "number": "s/n",
+      "neighborhood": "Zona Rural",
+      "city": "Cruzeiro do Sul",
+      "state": "AC"
     }
   ],
   "listings": [
@@ -124,6 +177,39 @@
       "condition": "mint",
       "price": "2050.00",
       "status": "ACTIVE"
+    },
+    {
+      "key": "helena-messi",
+      "seller": "helena",
+      "card": "messi",
+      "condition": "bom",
+      "price": "1750.00",
+      "status": "ACTIVE"
+    },
+    {
+      "key": "igor-messi",
+      "seller": "igor",
+      "card": "messi",
+      "condition": "otimo",
+      "price": "1820.00",
+      "status": "ACTIVE"
+    },
+    {
+      "key": "elisa-messi",
+      "seller": "elisa",
+      "card": "messi",
+      "condition": "mint",
+      "price": "1980.00",
+      "status": "ACTIVE"
+    },
+    {
+      "key": "fabio-messi",
+      "seller": "fabio",
+      "card": "messi",
+      "condition": "near-mint",
+      "price": "2390.00",
+      "quantity": 0,
+      "status": "ACTIVE"
     }
   ],
   "orders": [
@@ -149,7 +235,9 @@
       "method": "CREDIT_CARD",
       "payment": "APPROVED",
       "paidHoursAgo": 50,
-      "changedHoursAgo": 26
+      "changedHoursAgo": 26,
+      "shippedHoursAgo": 26,
+      "trackingCode": "AA100200300BR"
     },
     {
       "key": "entregue-hoje-pikachu",
@@ -161,7 +249,10 @@
       "method": "PIX",
       "payment": "APPROVED",
       "paidHoursAgo": 96,
-      "changedHoursAgo": 1
+      "changedHoursAgo": 1,
+      "shippedHoursAgo": 48,
+      "deliveredHoursAgo": 1,
+      "trackingCode": "AA100200301BR"
     },
     {
       "key": "entregue-3d-neymar",
@@ -173,7 +264,10 @@
       "method": "BOLETO",
       "payment": "APPROVED",
       "paidHoursAgo": 144,
-      "changedHoursAgo": 72
+      "changedHoursAgo": 72,
+      "shippedHoursAgo": 120,
+      "deliveredHoursAgo": 72,
+      "trackingCode": "AA100200302BR"
     },
     {
       "key": "entregue-10d-vinicius",
@@ -185,7 +279,10 @@
       "method": "CREDIT_CARD",
       "payment": "APPROVED",
       "paidHoursAgo": 336,
-      "changedHoursAgo": 240
+      "changedHoursAgo": 240,
+      "shippedHoursAgo": 300,
+      "deliveredHoursAgo": 240,
+      "trackingCode": "AA100200303BR"
     },
     {
       "key": "aguardando-pikachu",
@@ -209,7 +306,93 @@
       "method": "CREDIT_CARD",
       "payment": "REFUNDED",
       "paidHoursAgo": 120,
-      "changedHoursAgo": 100
+      "changedHoursAgo": 100,
+      "cancelReason": "Vendedor não enviou a carta no prazo."
+    },
+    {
+      "key": "ana-aguardando-mbappe",
+      "listing": "fabio-mbappe",
+      "buyer": "ana",
+      "address": "ana-casa",
+      "shipping": "20.00",
+      "status": "AWAITING_PAYMENT",
+      "method": "CREDIT_CARD",
+      "payment": "PENDING",
+      "paidHoursAgo": 0,
+      "changedHoursAgo": 0
+    },
+    {
+      "key": "ana-enviado-charizard-sv107",
+      "listing": "igor-charizard-sv107",
+      "buyer": "ana",
+      "address": "ana-casa",
+      "shipping": "32.90",
+      "status": "SHIPPED",
+      "method": "CREDIT_CARD",
+      "payment": "APPROVED",
+      "paidHoursAgo": 50,
+      "changedHoursAgo": 26,
+      "shippingMethod": "Jadlog .Package",
+      "shippedHoursAgo": 26,
+      "trackingCode": "JD0123456789"
+    },
+    {
+      "key": "ana-entregue-messi",
+      "listing": "helena-messi",
+      "buyer": "ana",
+      "address": "ana-casa",
+      "shipping": "38.40",
+      "status": "DELIVERED",
+      "method": "CREDIT_CARD",
+      "payment": "APPROVED",
+      "paidHoursAgo": 70,
+      "changedHoursAgo": 20,
+      "shippingMethod": "Correios SEDEX",
+      "shippedHoursAgo": 46,
+      "deliveredHoursAgo": 20,
+      "trackingCode": "AA123456789BR"
+    },
+    {
+      "key": "ana-concluido-neymar",
+      "listing": "fabio-neymar",
+      "buyer": "ana",
+      "address": "ana-casa",
+      "shipping": "20.00",
+      "status": "COMPLETED",
+      "method": "CREDIT_CARD",
+      "payment": "APPROVED",
+      "paidHoursAgo": 400,
+      "changedHoursAgo": 150,
+      "shippedHoursAgo": 380,
+      "deliveredHoursAgo": 320,
+      "releasedHoursAgo": 150,
+      "trackingCode": "AA100200304BR"
+    },
+    {
+      "key": "ana-cancelado-expirado-charizard",
+      "listing": "helena-charizard-sv107",
+      "buyer": "ana",
+      "address": "ana-casa",
+      "shipping": "20.00",
+      "status": "CANCELED",
+      "method": "CREDIT_CARD",
+      "payment": "REJECTED",
+      "paidHoursAgo": 200,
+      "changedHoursAgo": 199,
+      "cancelReason": "pagamento não concluído"
+    },
+    {
+      "key": "ana-cancelado-admin-messi",
+      "listing": "igor-messi",
+      "buyer": "ana",
+      "address": "ana-casa",
+      "shipping": "20.00",
+      "status": "CANCELED",
+      "method": "CREDIT_CARD",
+      "payment": "REFUNDED",
+      "paidHoursAgo": 260,
+      "changedHoursAgo": 230,
+      "cancelReason": "Vendedor não enviou a carta no prazo."
     }
   ],
   "priceHistory": [

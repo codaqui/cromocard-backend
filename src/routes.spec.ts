@@ -24,4 +24,20 @@ describe('createRoutes', () => {
     },
     IMPORT_ALL_ROUTES_TIMEOUT_MS,
   );
+
+  it(
+    'só monta os uploads quando a API HTTP pede, e o Socket.IO fica sem eles',
+    async () => {
+      const { createRoutes } = await import('@/routes');
+      const statusOf = async (withUploads: boolean) => {
+        const app = express();
+        app.use(createRoutes({ withUploads }));
+        return (await request(app).post('/api/v1/uploads')).status;
+      };
+
+      expect(await statusOf(true)).toBe(401);
+      expect(await statusOf(false)).toBe(404);
+    },
+    IMPORT_ALL_ROUTES_TIMEOUT_MS,
+  );
 });

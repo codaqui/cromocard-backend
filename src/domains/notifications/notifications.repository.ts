@@ -44,6 +44,10 @@ export interface NotificationsRepository {
   findPage(query: NotificationPageQuery): Promise<NotificationRecord[]>;
   countByType(userId: string): Promise<TypeReadCount[]>;
   markAsRead(userId: string, id: string): Promise<NotificationRecord | null>;
+  markAllAsRead(userId: string): Promise<string[]>;
+  markAsUnread(userId: string, ids: readonly string[]): Promise<number>;
+  clearAll(userId: string): Promise<void>;
+  remove(userId: string, id: string): Promise<boolean>;
   findByGlobalNotification(globalNotificationId: string): Promise<NotificationRecord[]>;
   /** Grava só se não houver uma não lida do mesmo tipo e link; devolve `null` quando já havia. */
   createUnlessUnread(notification: UniqueNotification): Promise<NotificationRecord | null>;
@@ -108,6 +112,38 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
       where: { id },
       select: NOTIFICATION_SELECT,
     });
+  }
+
+  async markAllAsRead(userId: string): Promise<string[]> {
+    const updated = await this.prisma.notification.updateManyAndReturn({
+      where: { userId, isRead: false, ...notDeleted },
+      data: { isRead: true },
+      select: { id: true },
+    });
+    return updated.map(({ id }) => id);
+  }
+
+  async markAsUnread(userId: string, ids: readonly string[]): Promise<number> {
+    const { count } = await this.prisma.notification.updateMany({
+      where: { id: { in: [...ids] }, userId, isRead: true, ...notDeleted },
+      data: { isRead: false },
+    });
+    return count;
+  }
+
+  async clearAll(userId: string): Promise<void> {
+    await this.prisma.notification.updateMany({
+      where: { userId, ...notDeleted },
+      data: { deletedAt: new Date() },
+    });
+  }
+
+  async remove(userId: string, id: string): Promise<boolean> {
+    const { count } = await this.prisma.notification.updateMany({
+      where: { id, userId, ...notDeleted },
+      data: { deletedAt: new Date() },
+    });
+    return count > 0;
   }
 
   findByGlobalNotification(globalNotificationId: string): Promise<NotificationRecord[]> {

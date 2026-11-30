@@ -4,7 +4,15 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['dist/', 'coverage/', 'node_modules/', 'src/generated/', 'database/migrations/'],
+    ignores: [
+      'dist/',
+      'coverage/',
+      'node_modules/',
+      'src/generated/',
+      'database/migrations/',
+      // Código de terceiros copiado como veio (k6-summary, ver o cabeçalho do arquivo)
+      'tests/load/lib/vendor/',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
@@ -66,5 +74,19 @@ export default tseslint.config(
   {
     files: ['eslint.config.mjs'],
     ...tseslint.configs.disableTypeChecked,
+  },
+  {
+    // Teste de carga: JS do k6 (ADR-065), fora do tsconfig e sem Node. Sem checagem de tipos e com os globais do k6;
+    // o import relativo é o jeito do k6 (não há o alias "@/").
+    files: ['tests/load/**/*.js'],
+    ...tseslint.configs.disableTypeChecked,
+    languageOptions: {
+      ...tseslint.configs.disableTypeChecked.languageOptions,
+      globals: { __ENV: 'readonly', __VU: 'readonly', __ITER: 'readonly' },
+    },
+    rules: {
+      ...tseslint.configs.disableTypeChecked.rules,
+      'no-restricted-imports': 'off',
+    },
   },
 );
