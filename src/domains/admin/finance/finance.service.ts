@@ -60,7 +60,7 @@ export class FinanceService {
     const { repository } = this.deps;
     const [custodyCents, settled, retained] = await Promise.all([
       repository.custodyCents(),
-      repository.deliveredTotals(period),
+      repository.releasedTotals(period),
       repository.deliveredTotals(guaranteeWindow(period)),
     ]);
     return {
