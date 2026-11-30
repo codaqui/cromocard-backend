@@ -72,8 +72,7 @@ export class SellerListingActionsService {
     return this.withOwnedListing(key, 'EDIT', async (listing, tx) => {
       this.assertAllowedPhotos(key.sellerId, listing, input.photoUrls);
       await this.assertActiveCondition(input.conditionId, tx);
-      await this.deps.repository.update(key.listingId, input, tx);
-      return toDetail(await this.reload(key, tx));
+      return toDetail(await this.deps.repository.update(key.listingId, input, tx));
     });
   }
 
@@ -124,14 +123,7 @@ export class SellerListingActionsService {
     status: ListingStatus,
     tx: Transaction,
   ): Promise<SellerListingSummary> {
-    await this.deps.repository.setStatus(key.listingId, status, tx);
-    return toSummary(await this.reload(key, tx));
-  }
-
-  private async reload(key: OwnedListingKey, tx: Transaction): Promise<SellerListingDetailRecord> {
-    const listing = await this.deps.repository.findOwned(key, tx);
-    if (!listing) throw new ListingNotFoundError();
-    return listing;
+    return toSummary(await this.deps.repository.setStatus(key.listingId, status, tx));
   }
 
   private assertAllowedPhotos(

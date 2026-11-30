@@ -42,8 +42,16 @@ export interface SellerListingActionsRepository {
   findOwned(key: OwnedListingKey, tx?: Transaction): Promise<SellerListingDetailRecord | null>;
   lockOwned(key: OwnedListingKey, tx: Transaction): Promise<SellerListingDetailRecord | null>;
   countOrders(listingId: string, statuses: OrderStatus[], tx: Transaction): Promise<number>;
-  update(listingId: string, input: UpdateListingInput, tx: Transaction): Promise<void>;
-  setStatus(listingId: string, status: ListingStatus, tx: Transaction): Promise<void>;
+  update(
+    listingId: string,
+    input: UpdateListingInput,
+    tx: Transaction,
+  ): Promise<SellerListingDetailRecord>;
+  setStatus(
+    listingId: string,
+    status: ListingStatus,
+    tx: Transaction,
+  ): Promise<SellerListingDetailRecord>;
   softDelete(listingId: string, tx: Transaction): Promise<void>;
 }
 
@@ -82,13 +90,25 @@ export class PrismaSellerListingActionsRepository implements SellerListingAction
     listingId: string,
     { photoUrls, ...fields }: UpdateListingInput,
     tx: Transaction,
-  ): Promise<void> {
+  ): Promise<SellerListingDetailRecord> {
     await tx.listing.update({ where: { id: listingId }, data: fields });
     if (photoUrls) await this.replacePhotos(listingId, toPhotoRecords(photoUrls), tx);
+    return tx.listing.findUniqueOrThrow({
+      where: { id: listingId },
+      select: sellerListingDetailSelect,
+    });
   }
 
-  async setStatus(listingId: string, status: ListingStatus, tx: Transaction): Promise<void> {
-    await tx.listing.update({ where: { id: listingId }, data: { status } });
+  setStatus(
+    listingId: string,
+    status: ListingStatus,
+    tx: Transaction,
+  ): Promise<SellerListingDetailRecord> {
+    return tx.listing.update({
+      where: { id: listingId },
+      data: { status },
+      select: sellerListingDetailSelect,
+    });
   }
 
   async softDelete(listingId: string, tx: Transaction): Promise<void> {

@@ -62,8 +62,8 @@ function fakeRepository(state: State) {
       state.listing?.id === listingId && sellerId === SELLER_ID ? state.listing : null,
     );
   const update = vi.fn((_id: string, input: UpdateListingInput) => {
-    state.listing = state.listing && applyEdit(state.listing, input);
-    return Promise.resolve();
+    state.listing = applyEdit(listingWith(state.listing ?? {}), input);
+    return Promise.resolve(state.listing);
   });
   const softDelete = vi.fn(() => {
     state.listing = null;
@@ -77,7 +77,7 @@ function fakeRepository(state: State) {
     update,
     setStatus: (_id: string, status: ListingStatus) => {
       state.listing = listingWith({ ...state.listing, status });
-      return Promise.resolve();
+      return Promise.resolve(state.listing);
     },
     softDelete,
   };
