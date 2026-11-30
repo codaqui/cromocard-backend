@@ -51,15 +51,13 @@ export class FakePaymentProvider implements PaymentProvider {
   private readonly sessions = new Map<string, FakeCheckoutSession>();
   readonly accounts = new Map<string, ConnectedAccount>();
   private readonly accountBySeller = new Map<string, string>();
-  private sequence = 0;
 
   sessionById(sessionId: string): FakeCheckoutSession | undefined {
     return this.sessions.get(sessionId);
   }
 
   createCheckoutSession(input: CreateCheckoutSessionInput): Promise<CheckoutSession> {
-    this.sequence += 1;
-    const id = `cs_fake_${this.sequence}`;
+    const id = `cs_fake_${randomUUID()}`;
     this.sessions.set(id, { ...input, id, status: 'open' });
     return Promise.resolve({ id, url: input.successUrl });
   }

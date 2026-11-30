@@ -4,9 +4,15 @@ import type { ListingsRepository, ListingSummaryRecord } from './listings.reposi
 import type { ListCardListingsQuery } from './listings.validator';
 
 import type { CardListingsReader, CardListingsSummary, ListingSummary } from './listings.contract';
+import { locationOf } from './seller-location';
 
-function toSummary({ price, ...listing }: ListingSummaryRecord): ListingSummary {
-  return { ...listing, price: price.toFixed(2) };
+function toSummary({ price, seller, ...listing }: ListingSummaryRecord): ListingSummary {
+  const { addresses, ...identity } = seller;
+  return {
+    ...listing,
+    price: price.toFixed(2),
+    seller: { ...identity, location: locationOf(addresses) },
+  };
 }
 
 export class ListingsService implements CardListingsReader {

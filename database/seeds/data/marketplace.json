@@ -52,6 +52,59 @@
       "city": "Campinas",
       "state": "SP",
       "isPrimary": false
+    },
+    {
+      "key": "elisa-loja",
+      "user": "elisa",
+      "label": "Loja",
+      "zipCode": "04538-132",
+      "street": "Avenida Brigadeiro Faria Lima",
+      "number": "3477",
+      "neighborhood": "Itaim Bibi",
+      "city": "São Paulo",
+      "state": "SP"
+    },
+    {
+      "key": "fabio-casa",
+      "user": "fabio",
+      "zipCode": "80250-104",
+      "street": "Avenida Sete de Setembro",
+      "number": "4200",
+      "neighborhood": "Batel",
+      "city": "Curitiba",
+      "state": "PR"
+    },
+    {
+      "key": "helena-casa",
+      "user": "helena",
+      "zipCode": "22071-000",
+      "street": "Avenida Atlântica",
+      "number": "1702",
+      "neighborhood": "Copacabana",
+      "city": "Rio de Janeiro",
+      "state": "RJ"
+    },
+    {
+      "key": "igor-casa",
+      "user": "igor",
+      "zipCode": "90010-150",
+      "street": "Rua dos Andradas",
+      "number": "1001",
+      "neighborhood": "Centro Histórico",
+      "city": "Porto Alegre",
+      "state": "RS"
+    },
+    {
+      "key": "carla-sitio",
+      "user": "carla",
+      "label": "Sítio",
+      "isPrimary": false,
+      "zipCode": "69900-000",
+      "street": "Estrada do Bonfim, km 4",
+      "number": "s/n",
+      "neighborhood": "Zona Rural",
+      "city": "Cruzeiro do Sul",
+      "state": "AC"
     }
   ],
   "listings": [
@@ -123,6 +176,39 @@
       "card": "charizard-vmax-sv107",
       "condition": "mint",
       "price": "2050.00",
+      "status": "ACTIVE"
+    },
+    {
+      "key": "helena-messi",
+      "seller": "helena",
+      "card": "messi",
+      "condition": "bom",
+      "price": "1750.00",
+      "status": "ACTIVE"
+    },
+    {
+      "key": "igor-messi",
+      "seller": "igor",
+      "card": "messi",
+      "condition": "otimo",
+      "price": "1820.00",
+      "status": "ACTIVE"
+    },
+    {
+      "key": "elisa-messi",
+      "seller": "elisa",
+      "card": "messi",
+      "condition": "mint",
+      "price": "1980.00",
+      "status": "ACTIVE"
+    },
+    {
+      "key": "fabio-messi",
+      "seller": "fabio",
+      "card": "messi",
+      "condition": "near-mint",
+      "price": "2390.00",
+      "quantity": 0,
       "status": "ACTIVE"
     }
   ],

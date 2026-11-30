@@ -1,6 +1,7 @@
 import { env } from '@/config/env';
+import { orderPaymentsService } from '@/domains/marketplace/orders/orders.module';
 import { prisma } from '@/lib/prisma';
-import { createPaymentProvider } from '@/providers/payment/payment.factory';
+import { paymentProvider } from '@/providers/payment/payment-provider.instance';
 import type { DomainModule } from '@/shared/types/domain-module';
 
 import { ConnectedAccountsController } from './connected-accounts.controller';
@@ -12,8 +13,6 @@ import { PaymentsWebhookController } from './payments-webhook.controller';
 import { createPaymentsWebhookRoutes, PAYMENTS_BASE_PATH } from './payments-webhook.routes';
 import { PaymentsWebhookService } from './payments-webhook.service';
 import { registerPaymentsWebhookDocs } from './payments-webhook.swagger';
-
-export const paymentProvider = createPaymentProvider();
 
 export const connectedAccountsService = new ConnectedAccountsService({
   repository: new PrismaConnectedAccountsRepository(prisma),
@@ -33,6 +32,7 @@ export const connectedAccountsModule: DomainModule = {
 const webhookService = new PaymentsWebhookService({
   provider: paymentProvider,
   connectedAccounts: connectedAccountsService,
+  orders: orderPaymentsService,
 });
 
 export const paymentsWebhookModule: DomainModule = {
