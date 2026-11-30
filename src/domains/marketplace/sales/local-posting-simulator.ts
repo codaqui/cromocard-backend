@@ -1,9 +1,18 @@
-import type { PostingNotice } from './shipping-posting.service';
+import type { ShipmentEvent } from '@/providers/shipping/shipping.provider';
 
-export const LOCAL_POSTING_DELAY_MS = 5000;
+export interface LocalShipmentDelays {
+  postingMs: number;
+  deliveryMs: number;
+}
 
-export interface PostingApplier {
-  apply(posting: PostingNotice): Promise<void>;
+export const LOCAL_SHIPMENT_DELAYS: LocalShipmentDelays = { postingMs: 5000, deliveryMs: 5000 };
+
+export interface ShipmentEventApplier {
+  apply(event: ShipmentEvent): Promise<void>;
+}
+
+export interface SimulationLogger {
+  error(details: object, message: string): void;
 }
 
 export interface ShippingRuntime {
@@ -11,15 +20,44 @@ export interface ShippingRuntime {
   NODE_ENV: string;
 }
 
-export function simulateLocalPosting(applier: PostingApplier, delayMs = LOCAL_POSTING_DELAY_MS) {
-  return (labelId: string): void => {
+function applyLater(
+  events: ShipmentEventApplier,
+  eventOf: () => ShipmentEvent,
+  delayMs: number,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
     setTimeout(() => {
-      void applier.apply({ labelId, postedAt: new Date(), trackingCode: null });
+      events.apply(eventOf()).then(resolve, reject);
     }, delayMs);
+  });
+}
+
+export function simulateLocalShipment(
+  events: ShipmentEventApplier,
+  logger: SimulationLogger,
+  delays = LOCAL_SHIPMENT_DELAYS,
+) {
+  return (labelId: string): void => {
+    const posted = (): ShipmentEvent => ({
+      type: 'posted',
+      labelId,
+      at: new Date(),
+      trackingCode: null,
+    });
+    const delivered = (): ShipmentEvent => ({ type: 'delivered', labelId, at: new Date() });
+    applyLater(events, posted, delays.postingMs)
+      .then(() => applyLater(events, delivered, delays.deliveryMs))
+      .catch((error: unknown) => {
+        logger.error({ err: error, labelId }, 'Falha na simulação local do frete');
+      });
   };
 }
 
-export function localPostingFor(runtime: ShippingRuntime, applier: PostingApplier) {
+export function localShipmentFor(
+  runtime: ShippingRuntime,
+  events: ShipmentEventApplier,
+  logger: SimulationLogger,
+) {
   const simulates = runtime.SHIPPING_DRIVER === 'fake' && runtime.NODE_ENV === 'development';
-  return simulates ? simulateLocalPosting(applier) : undefined;
+  return simulates ? simulateLocalShipment(events, logger) : undefined;
 }

@@ -205,11 +205,13 @@ export function registerShippingWebhookDocs(registry: OpenAPIRegistry): void {
     path: '/shipping/webhook',
     tags: ['Marketplace - Webhook de frete'],
     summary:
-      'Eventos do Melhor Envio, com a assinatura X-ME-Signature (ADR-067); trata o order.posted (CCD109)',
+      'Eventos do Melhor Envio, com a assinatura X-ME-Signature (ADR-067): order.posted grava a postagem (CCD109) e order.delivered marca o pedido como entregue (CCD110)',
+    description:
+      'order.delivered (data.id = etiqueta, data.delivered_at no horário de Brasília) passa o pedido de SHIPPED a DELIVERED e, depois do commit, manda o e-mail ao comprador. order.undelivered, order.cancelled e outros eventos são ignorados, só com o tipo e a etiqueta no log (ADR-081, item 2). Responde depois de gravar.',
     request: { headers: z.object({ 'x-me-signature': z.string() }) },
     responses: {
       200: {
-        description: 'Evento recebido; repetido ou de etiqueta desconhecida, nada muda',
+        description: 'Evento gravado; repetido, ignorado ou de etiqueta desconhecida, nada muda',
         ...json(z.object({ received: z.literal(true) })),
       },
       400: { description: 'INVALID_SIGNATURE: assinatura ausente ou inválida; nada muda' },
