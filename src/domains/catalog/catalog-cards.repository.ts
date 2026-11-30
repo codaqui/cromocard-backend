@@ -110,7 +110,7 @@ export interface CardsRepository {
   create(input: CreateCardInput): Promise<Card>;
   restore(id: string, input: CreateCardInput): Promise<Card>;
   update(id: string, input: UpdateCardInput): Promise<Card>;
-  publish(id: string, changes: UpdateCardInput): Promise<Card>;
+  publish(id: string, changes: UpdateCardInput, tx: Transaction): Promise<Card | null>;
   findDuplicates(query: CardDuplicatesQuery): Promise<CardDuplicate[]>;
   softDelete(id: string): Promise<void>;
   findActiveIdentities(ids: string[]): Promise<CardIdentity[]>;
@@ -213,20 +213,15 @@ export class PrismaCardsRepository implements CardsRepository {
     });
   }
 
-  publish(id: string, changes: UpdateCardInput): Promise<Card> {
-    return this.prisma.$transaction(async (tx) => {
-      const previous = await tx.card.findUniqueOrThrow({
-        where: { id },
-        select: { albumId: true },
-      });
-      const card = await tx.card.update({
-        where: { id },
-        data: { ...changes, status: CardStatus.ACTIVE },
-        select: cardSelect,
-      });
-      await refreshAlbumTotals(tx, [previous.albumId, card.albumId]);
-      return card;
+  async publish(id: string, changes: UpdateCardInput, tx: Transaction): Promise<Card | null> {
+    const { count } = await tx.card.updateMany({
+      where: { id, status: CardStatus.DRAFT, ...notDeleted },
+      data: { ...changes, status: CardStatus.ACTIVE },
     });
+    if (count === 0) return null;
+    const card = await tx.card.findUniqueOrThrow({ where: { id }, select: cardSelect });
+    await refreshAlbumTotals(tx, [card.albumId]);
+    return card;
   }
 
   findDuplicates({ name, albumId, excludeId }: CardDuplicatesQuery): Promise<CardDuplicate[]> {

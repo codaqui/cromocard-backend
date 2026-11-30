@@ -1,5 +1,6 @@
 import type { AuditAction } from '@/domains/admin/audit-logs/audit-logs.validator';
 import { CardStatus } from '@/generated/prisma/enums';
+import type { Transaction, TransactionRunner } from '@/lib/transaction';
 import type { AppError } from '@/shared/errors/app-error';
 import { buildPaginationMeta, type Paginated } from '@/shared/utils/pagination';
 
@@ -56,6 +57,7 @@ export interface CatalogServiceDeps {
   summary: CatalogSummaryRepository;
   cardUsage: CardUsage;
   defaultBacks: DefaultBacksReader;
+  runInTransaction: TransactionRunner;
 }
 
 interface AuditedChange {
@@ -73,6 +75,11 @@ interface CardReferences {
 
 interface CardToPublish extends PublishableCard {
   backImageUrl?: string | null;
+}
+
+interface DraftPublication {
+  id: string;
+  changes: UpdateCardInput;
 }
 
 interface CardCategory {
@@ -188,8 +195,19 @@ export class CatalogService {
     if (draft.status === CardStatus.ACTIVE) throw new CardAlreadyPublishedError();
     await this.ensureUpdatable(draft, input);
     const changes = await this.publishableChanges(draft, input);
-    const card = await this.deps.cards.publish(id, changes).catch(rejectDuplicateCard);
-    await this.audit(adminId, { action: 'CARD_PUBLISHED', entityType: 'card', entityId: id });
+    return this.deps
+      .runInTransaction((tx) => this.publishDraft(adminId, { id, changes }, tx))
+      .catch(rejectDuplicateCard);
+  }
+
+  private async publishDraft(
+    adminId: string,
+    { id, changes }: DraftPublication,
+    tx: Transaction,
+  ): Promise<Card> {
+    const card = await this.deps.cards.publish(id, changes, tx);
+    if (!card) throw new CardAlreadyPublishedError();
+    await this.audit(adminId, { action: 'CARD_PUBLISHED', entityType: 'card', entityId: id }, tx);
     return card;
   }
 
@@ -404,7 +422,7 @@ export class CatalogService {
     return ancestors;
   }
 
-  private async audit(adminId: string, change: AuditedChange): Promise<void> {
-    await this.deps.auditLog.record({ adminId, ...change });
+  private async audit(adminId: string, change: AuditedChange, tx?: Transaction): Promise<void> {
+    await this.deps.auditLog.record({ adminId, ...change }, tx);
   }
 }

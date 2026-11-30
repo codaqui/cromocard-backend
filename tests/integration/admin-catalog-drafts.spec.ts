@@ -1,7 +1,9 @@
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '@/app';
+import { auditLogService } from '@/domains/admin/audit-logs/audit-logs.module';
+import { PrismaCardsRepository } from '@/domains/catalog/catalog-cards.repository';
 import { signAccessToken } from '@/lib/jwt';
 import { prisma } from '@/lib/prisma';
 
@@ -192,6 +194,57 @@ describe('rascunho de carta (CCD106)', () => {
 
     expect(res.status).toBe(409);
     expect((res.body as ErrorBody).error).toBe('ALREADY_PUBLISHED');
+  });
+
+  it('I2, CA13: se o log falhar, nada da publicação fica gravado e a carta continua DRAFT', async () => {
+    const draft = await createDraft({ ...publishable, frontImageUrl: FRONT_IMAGE_URL });
+    const record = vi
+      .spyOn(auditLogService, 'record')
+      .mockRejectedValueOnce(new Error('falha ao gravar o log'));
+
+    const res = await asAdmin().post(`/cards/${draft.id}/publish`, { releaseYear: 1998 });
+    record.mockRestore();
+    const stored = await prisma.card.findUniqueOrThrow({ where: { id: draft.id } });
+
+    expect(res.status).toBe(500);
+    expect(stored).toMatchObject({ status: 'DRAFT', releaseYear: null });
+  });
+
+  it('I2: o repository só publica rascunho não excluído e não mexe nas outras cartas', async () => {
+    const repository = new PrismaCardsRepository(prisma);
+    const active = await prisma.card.create({ data: { name: `${MARKER} já publicada` } });
+    const deleted = await prisma.card.create({
+      data: { name: `${MARKER} excluída`, status: 'DRAFT', deletedAt: new Date() },
+    });
+    const publish = (id: string) =>
+      prisma.$transaction((tx) => repository.publish(id, { releaseYear: 1997 }, tx));
+
+    const results = [await publish(active.id), await publish(deleted.id)];
+    const stored = await prisma.card.findMany({
+      where: { id: { in: [active.id, deleted.id] } },
+      select: { status: true, releaseYear: true },
+      orderBy: { status: 'asc' },
+    });
+
+    expect(results).toEqual([null, null]);
+    expect(stored).toEqual([
+      { status: 'DRAFT', releaseYear: null },
+      { status: 'ACTIVE', releaseYear: null },
+    ]);
+  });
+
+  it('I2: duas publicações ao mesmo tempo publicam uma vez só, com um CARD_PUBLISHED', async () => {
+    const draft = await createDraft({ ...publishable, frontImageUrl: FRONT_IMAGE_URL });
+
+    const responses = await Promise.all(
+      [1, 2].map(() => asAdmin().post(`/cards/${draft.id}/publish`)),
+    );
+    const logs = await prisma.auditLog.count({
+      where: { entityId: draft.id, action: 'CARD_PUBLISHED' },
+    });
+
+    expect(responses.map(({ status }) => status).sort((a, b) => a - b)).toEqual([200, 409]);
+    expect(logs).toBe(1);
   });
 
   it('CA10: rascunho com a numeração já usada no álbum responde 409', async () => {

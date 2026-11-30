@@ -58,6 +58,7 @@ import type { CatalogReference, ReferencesRepository } from './catalog-reference
 type Stored<T> = T & { deletedAt: Date | null };
 
 const ADMIN_ID = crypto.randomUUID();
+const TRANSACTION = { id: 'tx' } as unknown as Transaction;
 const FRONT_IMAGE_URL = 'http://localhost:3000/uploads/cards/frente.png';
 const PAGE = { page: 1, pageSize: 20 };
 
@@ -196,9 +197,13 @@ class InMemoryCardsRepository implements CardsRepository {
     return Promise.resolve(Object.assign(findStored(this.cards, id), input));
   }
 
-  publish(id: string, changes: UpdateCardInput): Promise<Card> {
+  publish(id: string, changes: UpdateCardInput, tx: Transaction): Promise<Card | null> {
+    this.transactions.push(tx);
+    const draft = this.cards.find(
+      (card) => card.id === id && card.status === 'DRAFT' && !card.deletedAt,
+    );
     return Promise.resolve(
-      Object.assign(findStored(this.cards, id), changes, { status: 'ACTIVE' as const }),
+      draft ? Object.assign(draft, changes, { status: 'ACTIVE' as const }) : null,
     );
   }
 
@@ -389,6 +394,7 @@ describe('CatalogService', () => {
       summary: new FixedCatalogSummary(SUMMARY),
       cardUsage,
       defaultBacks,
+      runInTransaction: (work) => work(TRANSACTION),
     });
     franchise = buildCategory({ name: 'Pokémon' });
   });
@@ -770,6 +776,25 @@ describe('CatalogService', () => {
         entityType: 'card',
         entityId: draft.id,
       });
+    });
+
+    it('I2: troca o status e grava CARD_PUBLISHED na mesma transação', async () => {
+      const draft = await completeDraft();
+
+      await service.publishCard(ADMIN_ID, draft.id);
+
+      expect(cards.transactions).toEqual([TRANSACTION]);
+      expect(auditLog.transactions.at(-1)).toBe(TRANSACTION);
+    });
+
+    it('I2: perder a corrida para outra publicação responde ALREADY_PUBLISHED sem gravar log', async () => {
+      const draft = await completeDraft();
+      vi.spyOn(cards, 'publish').mockResolvedValueOnce(null);
+
+      await expect(service.publishCard(ADMIN_ID, draft.id)).rejects.toThrow(
+        CardAlreadyPublishedError,
+      );
+      expect(auditLog.actions()).not.toContain('CARD_PUBLISHED');
     });
 
     it('CA4: publicar sem raridade responde 400 no campo e mantém o DRAFT', async () => {

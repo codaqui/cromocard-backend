@@ -34,6 +34,7 @@ const catalogService = new CatalogService({
   summary: new PrismaCatalogSummaryRepository(prisma),
   cardUsage: collectionService,
   defaultBacks: new SettingsDefaultBacksReader(prisma),
+  runInTransaction,
 });
 
 const bulkDeleteService = new CardsBulkDeleteService({
