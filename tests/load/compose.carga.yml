@@ -1,0 +1,36 @@
+# Override do teste de carga: réplica de produção (fase 1) e projeto descartável no servidor (fase 2b).
+#   docker compose -p cromocard-carga --env-file tests/load/carga.env \
+#     -f infra/docker-compose.yml -f infra/compose.prod.yml -f tests/load/compose.carga.yml up -d postgres api
+# Usa os limites de produção (compose.prod.yml). Sobe só postgres e api: web, ws e cloudflared ficam fora do escopo.
+# As portas ficam presas em 127.0.0.1: o Docker ignora o ufw para portas publicadas.
+
+services:
+  postgres:
+    command:
+      [
+        'postgres',
+        '-c',
+        'shared_preload_libraries=pg_stat_statements',
+        '-c',
+        'pg_stat_statements.track=top',
+      ]
+    ports: ['127.0.0.1:${CARGA_DB_PORT:-5433}:5432']
+    networks: [data, carga]
+
+  api:
+    environment:
+      # Réplica sem e-mail, pagamento nem frete reais: o env.ts só aceita os drivers falsos fora de hml e prod.
+      # NODE_ENV continua production, que é o que pesa no desempenho.
+      APP_ENV: local
+      COOKIE_SECURE: 'false'
+      JOBS_ENABLED: 'false'
+      LOG_LEVEL: warn
+    ports: ['127.0.0.1:${CARGA_API_PORT:-3000}:3000']
+    networks: [edge, data, carga]
+
+  ws: { profiles: ['fora-do-teste'] }
+  web: { profiles: ['fora-do-teste'] }
+  cloudflared: { profiles: ['fora-do-teste'] }
+
+networks:
+  carga: {}
