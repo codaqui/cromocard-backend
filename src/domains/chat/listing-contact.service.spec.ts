@@ -16,7 +16,7 @@ const LISTING = 'anuncio-messi';
 
 const listings = { findListing: vi.fn(), hasBlocked: vi.fn() };
 const contacts = { isReachable: vi.fn() };
-const conversations = { findDirectConversationId: vi.fn(), createDirectConversation: vi.fn() };
+const conversations = { findOrCreateDirectConversation: vi.fn() };
 const service = new ListingContactService({ listings, contacts, conversations });
 
 const activeListing = (changes: Partial<ContactListing> = {}): ContactListing => ({
@@ -31,8 +31,10 @@ describe('ListingContactService.contactSeller', () => {
     listings.findListing.mockResolvedValue(activeListing());
     listings.hasBlocked.mockResolvedValue(false);
     contacts.isReachable.mockResolvedValue(true);
-    conversations.findDirectConversationId.mockResolvedValue(null);
-    conversations.createDirectConversation.mockResolvedValue('conversa-nova');
+    conversations.findOrCreateDirectConversation.mockResolvedValue({
+      id: 'conversa-nova',
+      created: true,
+    });
   });
 
   it('CA1: cria a conversa direta com o vendedor do anúncio', async () => {
@@ -41,18 +43,20 @@ describe('ListingContactService.contactSeller', () => {
       created: true,
     });
     expect(listings.findListing).toHaveBeenCalledWith(LISTING);
-    expect(conversations.createDirectConversation).toHaveBeenCalledWith(GABRIEL, TIAGO);
+    expect(conversations.findOrCreateDirectConversation).toHaveBeenCalledWith(GABRIEL, TIAGO);
   });
 
   it('CA2: abre a conversa que já existe entre os dois, sem criar outra', async () => {
-    conversations.findDirectConversationId.mockResolvedValue('conversa-antiga');
+    conversations.findOrCreateDirectConversation.mockResolvedValue({
+      id: 'conversa-antiga',
+      created: false,
+    });
 
     await expect(service.contactSeller(GABRIEL, LISTING)).resolves.toEqual({
       conversationId: 'conversa-antiga',
       created: false,
     });
-    expect(conversations.findDirectConversationId).toHaveBeenCalledWith(GABRIEL, TIAGO);
-    expect(conversations.createDirectConversation).not.toHaveBeenCalled();
+    expect(conversations.findOrCreateDirectConversation).toHaveBeenCalledWith(GABRIEL, TIAGO);
   });
 
   it('CA3: recusa o vendedor indisponível ou que bloqueou o cliente, sem criar nada', async () => {
@@ -62,7 +66,7 @@ describe('ListingContactService.contactSeller', () => {
       SellerUnavailableError,
     );
     expect(contacts.isReachable).toHaveBeenCalledWith(GABRIEL, TIAGO);
-    expect(conversations.createDirectConversation).not.toHaveBeenCalled();
+    expect(conversations.findOrCreateDirectConversation).not.toHaveBeenCalled();
   });
 
   it('CA4: recusa quando o cliente bloqueou o vendedor, antes de olhar a disponibilidade', async () => {
@@ -73,7 +77,7 @@ describe('ListingContactService.contactSeller', () => {
     );
     expect(listings.hasBlocked).toHaveBeenCalledWith(GABRIEL, TIAGO);
     expect(contacts.isReachable).not.toHaveBeenCalled();
-    expect(conversations.createDirectConversation).not.toHaveBeenCalled();
+    expect(conversations.findOrCreateDirectConversation).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -86,6 +90,6 @@ describe('ListingContactService.contactSeller', () => {
 
     await expect(service.contactSeller(GABRIEL, LISTING)).rejects.toBeInstanceOf(error);
     expect(listings.hasBlocked).not.toHaveBeenCalled();
-    expect(conversations.createDirectConversation).not.toHaveBeenCalled();
+    expect(conversations.findOrCreateDirectConversation).not.toHaveBeenCalled();
   });
 });

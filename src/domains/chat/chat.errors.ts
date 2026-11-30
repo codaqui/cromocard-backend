@@ -20,7 +20,7 @@ export class ContactBlockedError extends BusinessRuleError {
 
 export class ReplyTargetInvalidError extends ValidationError {
   constructor() {
-    super([{ field: 'replyToId', message: 'A mensagem citada não é desta conversa.' }]);
+    super([{ field: 'replyToId', message: 'A mensagem citada não existe nesta conversa.' }]);
   }
 }
 

@@ -12,9 +12,10 @@ import {
 } from './users.errors';
 import type { UserProfile, UserSummary, UsersRepository } from './users.repository';
 import type { BlockUserInput, SuspendUserInput, WarnUserInput } from './users.validator';
+import type { NotificationType } from '@/domains/notifications/notification-types';
 
 const USER_ENTITY = 'user';
-const WARNING_NOTIFICATION_TYPE = 'USER_WARNED';
+const WARNING_NOTIFICATION_TYPE: NotificationType = 'USER_WARNED';
 
 export interface SanctionAuditLog {
   record(
@@ -48,8 +49,16 @@ export interface Warning {
   reportId?: string;
 }
 
+export interface ContactReportResolverPort {
+  resolveForSanction(
+    resolution: { reportId: string; userId: string; adminId: string },
+    tx: Transaction,
+  ): Promise<void>;
+}
+
 export interface UserSanctionsServiceDeps {
   usersRepository: UsersRepository;
+  contactReports: ContactReportResolverPort;
   authService: SanctionAuthService;
   auditLogService: SanctionAuditLog;
   notifier: SanctionNotifier;
@@ -183,7 +192,7 @@ export class UserSanctionsService {
     tx: Transaction,
   ): Promise<void> {
     if (!reportId) return;
-    await this.deps.usersRepository.resolveContactReport({ reportId, userId, adminId }, tx);
+    await this.deps.contactReports.resolveForSanction({ reportId, userId, adminId }, tx);
   }
 
   private async findByIdOrThrow(id: string): Promise<UserProfile> {

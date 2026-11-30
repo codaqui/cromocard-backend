@@ -7,7 +7,12 @@ import {
   ReplyTargetInvalidError,
   ReplyTargetUnavailableError,
 } from './chat.errors';
-import { ChatService, type ChatStore, type ContactsStore } from './chat.service';
+import {
+  ChatService,
+  type ChatStore,
+  type ContactsStore,
+  type NewMessageNotifier,
+} from './chat.service';
 import type { ChatMessage, ConversationSummary } from './chat.types';
 
 const ANA = 'ana';
@@ -36,6 +41,7 @@ const QUOTED = '0199a000-0000-7000-8000-0000000000aa';
 
 let store: { [K in keyof ChatStore]: ReturnType<typeof vi.fn> };
 let contacts: { [K in keyof ContactsStore]: ReturnType<typeof vi.fn> };
+let notifier: { notifyNewMessage: ReturnType<typeof vi.fn> };
 let service: ChatService;
 
 beforeEach(() => {
@@ -46,16 +52,20 @@ beforeEach(() => {
     listMessages: vi.fn().mockResolvedValue({ items: [message], nextCursor: null }),
     markAsRead: vi.fn().mockResolvedValue(undefined),
     createMessage: vi.fn().mockResolvedValue(message),
+    findOrCreateDirectConversation: vi.fn().mockResolvedValue({ id: CONVERSATION, created: true }),
     findReplyTarget: vi.fn().mockResolvedValue({ conversationId: CONVERSATION, deletedAt: null }),
-    findDirectConversationId: vi.fn().mockResolvedValue(null),
-    createDirectConversation: vi.fn().mockResolvedValue(CONVERSATION),
     listPartnerIds: vi.fn().mockResolvedValue(['elisa']),
   };
   contacts = {
     search: vi.fn().mockResolvedValue([]),
     isReachable: vi.fn().mockResolvedValue(true),
   };
-  service = new ChatService(store as unknown as ChatStore, contacts as unknown as ContactsStore);
+  notifier = { notifyNewMessage: vi.fn().mockResolvedValue(undefined) };
+  service = new ChatService(
+    store as unknown as ChatStore,
+    contacts as unknown as ContactsStore,
+    notifier as unknown as NewMessageNotifier,
+  );
 });
 
 describe('listConversations', () => {
@@ -160,6 +170,18 @@ describe('responder uma mensagem (CCD045)', () => {
 
     await expect(service.sendMessage(ANA, reply)).rejects.toBeInstanceOf(ReplyTargetInvalidError);
     expect(store.createMessage).not.toHaveBeenCalled();
+    expect(notifier.notifyNewMessage).not.toHaveBeenCalled();
+  });
+
+  it('CCD053 CA16: depois de gravar, avisa quem recebe com o autor e o texto da mensagem', async () => {
+    await service.sendMessage(ANA, { conversationId: CONVERSATION, content: 'Oi' });
+
+    expect(notifier.notifyNewMessage).toHaveBeenCalledWith({
+      recipientId: 'elisa',
+      conversationId: CONVERSATION,
+      author: message.author,
+      content: 'Oi',
+    });
   });
 
   it('CA4: recusa com 422 a citação de uma mensagem excluída, sem gravar', async () => {
@@ -192,17 +214,16 @@ describe('Nova conversa (R13)', () => {
   it('CA13: cria a conversa com quem ainda não tinha', async () => {
     const result = await service.startConversation(ANA, 'renan');
 
-    expect(store.createDirectConversation).toHaveBeenCalledWith(ANA, 'renan');
+    expect(store.findOrCreateDirectConversation).toHaveBeenCalledWith(ANA, 'renan');
     expect(result).toMatchObject({ conversation: { id: CONVERSATION }, created: true });
   });
 
   it('CA13: reaproveita a conversa que já existe, sem criar outra', async () => {
-    store.findDirectConversationId.mockResolvedValue(CONVERSATION);
+    store.findOrCreateDirectConversation.mockResolvedValue({ id: CONVERSATION, created: false });
 
     const result = await service.startConversation(ANA, 'elisa');
 
-    expect(store.createDirectConversation).not.toHaveBeenCalled();
-    expect(result.created).toBe(false);
+    expect(result).toMatchObject({ conversation: { id: CONVERSATION }, created: false });
   });
 
   it('CA14: recusa com 404 quem está bloqueado, suspenso ou não existe', async () => {
@@ -211,7 +232,7 @@ describe('Nova conversa (R13)', () => {
     await expect(service.startConversation(ANA, 'gabriela')).rejects.toBeInstanceOf(
       ContactNotFoundError,
     );
-    expect(store.createDirectConversation).not.toHaveBeenCalled();
+    expect(store.findOrCreateDirectConversation).not.toHaveBeenCalled();
   });
 
   it('repassa a busca de contatos com a aba', async () => {

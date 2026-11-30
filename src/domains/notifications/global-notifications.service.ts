@@ -9,6 +9,7 @@ import {
   NotScheduledError,
 } from './global-notifications.errors';
 import type {
+  Delivery,
   DispatchData,
   GlobalNotificationRecord,
   GlobalNotificationsRepository,
@@ -36,6 +37,7 @@ export interface GlobalNotificationsServiceDeps {
   mail: MailProvider;
   logger: GlobalNotificationsLogger;
   frontendUrl: string;
+  realtime: { publishDispatch(globalNotificationId: string): Promise<void> };
   clock?: () => Date;
   runInBackground?: (task: () => Promise<void>) => void;
 }
@@ -48,6 +50,15 @@ export type GlobalNotificationView = Omit<GlobalNotificationRecord, 'audience' |
 const AUDIT_ENTITY = 'global_notification';
 const CHANNEL_SEPARATOR = ',';
 const EMAIL_BATCH_SIZE = 50;
+
+function deliveryTo(recipients: Recipient[], inApp: boolean, sentAt: Date): Delivery {
+  return {
+    recipientIds: recipients.map(({ id }) => id),
+    inAppRecipientIds: recipients.filter(({ wantsInApp }) => wantsInApp).map(({ id }) => id),
+    inApp,
+    sentAt,
+  };
+}
 
 const defaultRunInBackground = (task: () => Promise<void>) => {
   setImmediate(() => void task());
@@ -106,11 +117,10 @@ export class GlobalNotificationsService {
     const data = dispatchDataOf(adminId, input);
     if (input.scheduledAt) return this.schedule(data, input.scheduledAt);
 
-    const record = await this.deps.repository.createSent(data, {
-      recipientIds: recipients.map(({ id }) => id),
-      inApp: input.channels.includes('IN_APP'),
-      sentAt: this.clock(),
-    });
+    const record = await this.deps.repository.createSent(
+      data,
+      deliveryTo(recipients, input.channels.includes('IN_APP'), this.clock()),
+    );
     await this.afterDelivery(record, recipients);
     return toView(record);
   }
@@ -166,7 +176,21 @@ export class GlobalNotificationsService {
       },
     });
     if (channelsOf(record).includes('EMAIL')) {
-      this.runInBackground(() => this.sendEmails(record, recipients));
+      const emailRecipients = recipients.filter(({ wantsEmail }) => wantsEmail);
+      this.runInBackground(() => this.sendEmails(record, emailRecipients));
+    }
+    this.runInBackground(() => this.publishRealtime(record.id));
+  }
+
+  /** O disparo já foi gravado e auditado: a falha do tempo real só vai para o log (ADR-075, item 4). */
+  private async publishRealtime(globalNotificationId: string) {
+    try {
+      await this.deps.realtime.publishDispatch(globalNotificationId);
+    } catch (error) {
+      this.deps.logger.error(
+        { err: error, globalNotificationId },
+        'Falha ao publicar o disparo em tempo real',
+      );
     }
   }
 
@@ -176,11 +200,10 @@ export class GlobalNotificationsService {
       scheduled.admin.id,
       now,
     );
-    const record = await this.deps.repository.deliverScheduled(scheduled.id, {
-      recipientIds: recipients.map(({ id }) => id),
-      inApp: channelsOf(scheduled).includes('IN_APP'),
-      sentAt: now,
-    });
+    const record = await this.deps.repository.deliverScheduled(
+      scheduled.id,
+      deliveryTo(recipients, channelsOf(scheduled).includes('IN_APP'), now),
+    );
     if (!record) return false;
     await this.afterDelivery(record, recipients);
     return true;

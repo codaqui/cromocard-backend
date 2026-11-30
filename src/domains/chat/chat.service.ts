@@ -25,9 +25,8 @@ export type ChatStore = Pick<
   | 'listMessages'
   | 'markAsRead'
   | 'createMessage'
+  | 'findOrCreateDirectConversation'
   | 'findReplyTarget'
-  | 'findDirectConversationId'
-  | 'createDirectConversation'
   | 'listPartnerIds'
 >;
 
@@ -36,6 +35,15 @@ export type ContactsStore = Pick<ContactsRepository, 'search' | 'isReachable'>;
 export interface StartedConversation {
   conversation: ConversationSummary;
   created: boolean;
+}
+
+export interface NewMessageNotifier {
+  notifyNewMessage(event: {
+    recipientId: string;
+    conversationId: string;
+    author: { name: string; username: string | null };
+    content: string;
+  }): Promise<void>;
 }
 
 export interface SentMessage {
@@ -47,6 +55,7 @@ export class ChatService {
   constructor(
     private readonly repository: ChatStore,
     private readonly contacts: ContactsStore,
+    private readonly notifier: NewMessageNotifier,
   ) {}
 
   listContacts(userId: string, query: ContactsQuery) {
@@ -55,9 +64,8 @@ export class ChatService {
 
   async startConversation(userId: string, contactId: string): Promise<StartedConversation> {
     if (!(await this.contacts.isReachable(userId, contactId))) throw new ContactNotFoundError();
-    const existing = await this.repository.findDirectConversationId(userId, contactId);
-    const id = existing ?? (await this.repository.createDirectConversation(userId, contactId));
-    return { conversation: await this.conversationOf(userId, id), created: existing === null };
+    const { id, created } = await this.repository.findOrCreateDirectConversation(userId, contactId);
+    return { conversation: await this.conversationOf(userId, id), created };
   }
 
   async listConversations(userId: string, query: ListConversationsQuery) {
@@ -85,6 +93,12 @@ export class ChatService {
     if (block) throw new ContactBlockedError();
     if (input.replyToId) await this.ensureReplyTarget(input.conversationId, input.replyToId);
     const message = await this.repository.createMessage({ ...input, authorId: userId });
+    await this.notifier.notifyNewMessage({
+      recipientId: contact.id,
+      conversationId: input.conversationId,
+      author: message.author,
+      content: message.content,
+    });
     return { message, recipientId: contact.id };
   }
 

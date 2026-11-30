@@ -12,7 +12,7 @@ import type { ContactListing, ListingContactRepository } from './listing-contact
 export interface ListingContactDeps {
   listings: Pick<ListingContactRepository, 'findListing' | 'hasBlocked'>;
   contacts: Pick<ContactsRepository, 'isReachable'>;
-  conversations: Pick<ChatRepository, 'findDirectConversationId' | 'createDirectConversation'>;
+  conversations: Pick<ChatRepository, 'findOrCreateDirectConversation'>;
 }
 
 export interface ListingContact {
@@ -29,10 +29,11 @@ export class ListingContactService {
       userId,
     );
     await this.ensureSellerReachable(userId, sellerId);
-    const existing = await this.deps.conversations.findDirectConversationId(userId, sellerId);
-    if (existing) return { conversationId: existing, created: false };
-    const conversationId = await this.deps.conversations.createDirectConversation(userId, sellerId);
-    return { conversationId, created: true };
+    const { id, created } = await this.deps.conversations.findOrCreateDirectConversation(
+      userId,
+      sellerId,
+    );
+    return { conversationId: id, created };
   }
 
   private ensureContactable(listing: ContactListing | null, userId: string): ContactListing {
