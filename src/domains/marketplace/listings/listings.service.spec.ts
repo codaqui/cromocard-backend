@@ -4,6 +4,7 @@ import { Prisma } from '@/generated/prisma/client';
 
 import type {
   CardListingsSummaryRecord,
+  CardLowestPriceRecord,
   ListingsRepository,
   ListingSummaryRecord,
 } from './listings.repository';
@@ -28,11 +29,14 @@ function listing(
 function serviceWith(
   items: ListingSummaryRecord[],
   summary: CardListingsSummaryRecord = { activeCount: 0, lowestPrice: null },
+  lowest: CardLowestPriceRecord[] = [],
 ) {
   const repository: ListingsRepository = {
     findAvailableByCard: (_cardId, query) =>
       Promise.resolve({ items: items.slice(0, query.pageSize), total: items.length }),
     summarizeAvailableByCard: () => Promise.resolve(summary),
+    findLowestPricesByCards: (cardIds) =>
+      Promise.resolve(lowest.filter(({ cardId }) => cardIds.includes(cardId))),
   };
   return new ListingsService(repository);
 }
@@ -103,5 +107,16 @@ describe('listCardListingsQuerySchema', () => {
   it('recusa mais de 50 por página e um excludeListingId que não é uuid', () => {
     expect(listCardListingsQuerySchema.safeParse({ pageSize: '51' }).success).toBe(false);
     expect(listCardListingsQuerySchema.safeParse({ excludeListingId: 'x' }).success).toBe(false);
+  });
+
+  it('devolve o menor preço de cada carta como string decimal e omite a carta sem anúncio (CCD056, R12)', async () => {
+    const service = serviceWith([], undefined, [
+      { cardId: 'messi', lowestPrice: new Prisma.Decimal('1750') },
+      { cardId: 'neymar', lowestPrice: null },
+    ]);
+
+    const prices = await service.lowestPricesByCards(['messi', 'neymar', 'pele']);
+
+    expect([...prices]).toEqual([['messi', '1750.00']]);
   });
 });
