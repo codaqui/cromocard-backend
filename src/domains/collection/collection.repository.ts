@@ -33,7 +33,6 @@ function activeOrThrow({ id, deletedAt, user }: CollectionWithOwner): OwnedColle
 const activeAlbumSelect = {
   albumId: true,
   isFavorite: true,
-  progressPercentage: true,
   createdAt: true,
   album: { select: { title: true, coverUrl: true, totalCards: true } },
 } satisfies Prisma.UserAlbumSelect;

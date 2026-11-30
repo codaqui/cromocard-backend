@@ -269,7 +269,7 @@ describe('Favoritar álbum (CCD055)', () => {
 
   async function addToCollection(albumId: string) {
     const { id: collectionId } = await prisma.collection.create({ data: { userId: collector.id } });
-    await prisma.userAlbum.create({ data: { collectionId, albumId, progressPercentage: 40.74 } });
+    await prisma.userAlbum.create({ data: { collectionId, albumId } });
     const marks = ['OWNED', 'DUPLICATE', 'MISSING'] as const;
     for (const [index, status] of marks.entries()) {
       const card = await prisma.card.create({
@@ -385,7 +385,7 @@ describe('Favoritar álbum (CCD055)', () => {
         totalCards: 54,
         coverUrl: null,
       },
-      progress: { ownedCards: 2, totalCards: 54, percentage: 40.74 },
+      progress: { ownedCards: 2, totalCards: 54, percentage: 3.7 },
     });
     expect(pokemon).toMatchObject({ album: { publisher: null, totalCards: 120 }, progress: null });
     expect((res.body as { meta: unknown }).meta).toEqual({
@@ -394,6 +394,22 @@ describe('Favoritar álbum (CCD055)', () => {
       total: 2,
       totalPages: 1,
     });
+  });
+
+  it('CCD014 R9: marcar mais uma carta como possuída sobe a porcentagem do álbum favorito', async () => {
+    const { id: collectionId } = await prisma.collection.findUniqueOrThrow({
+      where: { userId: collector.id },
+    });
+    const card = await prisma.card.create({
+      data: { name: `Copa 3 ${MARKER}`, number: 'C3', albumId: albumIds.copa },
+    });
+    await prisma.collectionCard.create({
+      data: { collectionId, cardId: card.id, status: 'OWNED' },
+    });
+
+    const [, copa] = dataOf<FavoriteAlbum[]>(await listAlbums());
+
+    expect(copa?.progress).toEqual({ ownedCards: 3, totalCards: 54, percentage: 5.56 });
   });
 
   it('a busca nos álbuns ignora maiúsculas e acentos, e a paginação divide a lista', async () => {
