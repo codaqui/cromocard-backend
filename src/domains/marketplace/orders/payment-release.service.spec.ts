@@ -212,6 +212,60 @@ describe('PaymentReleaseService.release', () => {
   });
 });
 
+describe('PaymentReleaseService.release com o gancho onReleased (CCD111)', () => {
+  it('CCD111 CA6: chama o gancho dentro da transação, depois de gravar o COMPLETED, com a transferência e os valores', async () => {
+    const { service, repository, payments } = paymentReleaseServiceWith();
+    const seen: unknown[] = [];
+
+    await service.release('messi', {
+      onReleased: (_tx, released) => {
+        seen.push({ released, status: repository.find('messi')?.status });
+        return Promise.resolve();
+      },
+    });
+
+    expect(seen).toEqual([
+      {
+        released: {
+          orderId: 'messi',
+          transferId: payments.transferOf('messi')?.id,
+          platformFee: '87.50',
+          netAmount: '1662.50',
+        },
+        status: OrderStatus.COMPLETED,
+      },
+    ]);
+  });
+
+  it('CCD111 R11: a falha do gancho desfaz a liberação e não avisa o vendedor', async () => {
+    const { service, repository, mail } = paymentReleaseServiceWith();
+
+    await expect(
+      service.release('messi', { onReleased: () => Promise.reject(new Error('auditoria caiu')) }),
+    ).rejects.toThrow('auditoria caiu');
+
+    expect(repository.find('messi')).toMatchObject({
+      status: OrderStatus.DELIVERED,
+      stripeTransferId: null,
+    });
+    expect(mail.sent).toEqual([]);
+  });
+
+  it('CCD111 CA26 e CA27: sem liberar, o gancho não é chamado', async () => {
+    const { service } = paymentReleaseServiceWith([
+      releasableOrder({
+        seller: notReadySeller({ stripeAccountStatus: StripeAccountStatus.PENDING }),
+      }),
+    ]);
+    const onReleased = vi.fn(() => Promise.resolve());
+
+    await expect(service.release('messi', { onReleased })).rejects.toBeInstanceOf(
+      SellerAccountNotReadyError,
+    );
+    expect(onReleased).not.toHaveBeenCalled();
+  });
+});
+
 describe('PaymentReleaseService.releaseDue', () => {
   it('CA7: libera o entregue há 7 dias e deixa o de 6 dias', async () => {
     const { service, repository } = paymentReleaseServiceWith([

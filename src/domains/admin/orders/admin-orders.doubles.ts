@@ -1,5 +1,10 @@
 import type { RecordAuditLogInput } from '@/domains/admin/audit-logs/audit-logs.validator';
+import { InvalidOrderStatusError } from '@/domains/marketplace/orders/orders.errors';
 import { RecordingLogger } from '@/domains/marketplace/orders/payment-release.doubles';
+import type {
+  ReleasedPayment,
+  ReleaseOptions,
+} from '@/domains/marketplace/orders/payment-release.service';
 import { Prisma } from '@/generated/prisma/client';
 import { OrderStatus, PaymentStatus, StripeAccountStatus } from '@/generated/prisma/enums';
 import type { Transaction, TransactionOptions } from '@/lib/transaction';
@@ -8,6 +13,7 @@ import { FakePaymentProvider } from '@/providers/payment/fake.payment-provider';
 import { FakeShippingProvider } from '@/providers/shipping/fake.shipping-provider';
 
 import { AdminOrderCancellationService } from './admin-order-cancellation.service';
+import { AdminOrderReleaseService } from './admin-order-release.service';
 
 import type {
   AdminOrderListRecord,
@@ -234,8 +240,13 @@ export function adminOrdersWith(orders: StoredAdminOrder[] = [adminOrder()]) {
   return { repository, details, audit: new RecordingAudit() };
 }
 
-export function cancellationServiceWith(orders?: StoredAdminOrder[]) {
-  const { repository, details, audit } = adminOrdersWith(orders);
+type AdminOrdersBase = ReturnType<typeof adminOrdersWith>;
+
+export function cancellationServiceWith(
+  orders?: StoredAdminOrder[],
+  base: AdminOrdersBase = adminOrdersWith(orders),
+) {
+  const { repository, details, audit } = base;
   const deps = {
     payments: new FakePaymentProvider(),
     shipping: new FakeShippingProvider(),
@@ -253,4 +264,43 @@ export function cancellationServiceWith(orders?: StoredAdminOrder[]) {
     now: () => NOW,
   });
   return { service, repository, audit, ...deps };
+}
+
+export class FakeReleases {
+  readonly released: ReleasedPayment[] = [];
+  failure: Error | null = null;
+
+  constructor(private readonly repository: InMemoryAdminOrders) {}
+
+  release(orderId: string, { onReleased }: Required<ReleaseOptions>): Promise<void> {
+    return this.repository.transaction(async (tx) => {
+      const order = this.repository.find(orderId);
+      if (order.status !== OrderStatus.DELIVERED) throw new InvalidOrderStatusError();
+      if (this.failure) throw this.failure;
+      const released = {
+        orderId,
+        transferId: `tr_fake_${order.code}`,
+        platformFee: '87.50',
+        netAmount: '1662.50',
+      };
+      Object.assign(order, {
+        status: OrderStatus.COMPLETED,
+        stripeTransferId: released.transferId,
+        platformFee: new Prisma.Decimal(released.platformFee),
+        releasedAt: NOW,
+      });
+      await onReleased(tx, released);
+      this.released.push(released);
+    });
+  }
+}
+
+export function releaseServiceWith(
+  orders?: StoredAdminOrder[],
+  base: AdminOrdersBase = adminOrdersWith(orders),
+) {
+  const { repository, details, audit } = base;
+  const releases = new FakeReleases(repository);
+  const service = new AdminOrderReleaseService({ statuses: repository, releases, audit, details });
+  return { service, repository, releases, audit, details };
 }
