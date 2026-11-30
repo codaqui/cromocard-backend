@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createApp } from '@/app';
 import type { UserRole } from '@/generated/prisma/client';
@@ -191,24 +191,34 @@ describe('PATCH /notifications/:id/read', () => {
 });
 
 describe('ações da central inteira (CCD054)', () => {
-  let carla: { id: string; token: string };
-  let diego: { id: string; token: string };
+  interface Account {
+    id: string;
+    token: string;
+  }
+  let carla: Account;
+  let diego: Account;
 
   const call = (method: 'post' | 'delete', path: string, token: string) =>
     request(app)[method](`${BASE}${path}`).set('Authorization', `Bearer ${token}`);
+  const readAll = async (token: string) =>
+    ((await call('post', '/read-all', token)).body as { data: { ids: string[] } }).data.ids;
+  const markUnread = (token: string, ids: unknown) =>
+    call('post', '/mark-unread', token).send({ ids });
+  const updatedOf = (res: { body: unknown }) =>
+    (res.body as { data: { updated: number } }).data.updated;
   const notificationsOf = (userId: string) =>
     prisma.notification.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } });
+  const of = (userId: string, type: string, minutes: number) => ({
+    userId,
+    title: `${type} ${String(minutes)}`,
+    message: 'm',
+    type,
+    createdAt: minutesAgo(minutes),
+  });
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     carla = await createUser('carla');
     diego = await createUser('diego');
-    const of = (userId: string, type: string, minutes: number) => ({
-      userId,
-      title: `${type} ${String(minutes)}`,
-      message: 'm',
-      type,
-      createdAt: minutesAgo(minutes),
-    });
     await prisma.notification.createMany({
       data: [
         of(carla.id, 'NEW_MESSAGE', 50),
@@ -221,39 +231,59 @@ describe('ações da central inteira (CCD054)', () => {
   });
 
   it('CA4, CA13: marca todas as não lidas, de todas as categorias, e devolve os ids', async () => {
-    const res = await call('post', '/read-all', carla.token);
+    const unread = (await notificationsOf(carla.id)).filter(({ isRead }) => !isRead);
+
+    const ids = await readAll(carla.token);
     const after = (await get(carla.token, '?filter=MESSAGES')).body as ListBody;
 
-    expect(res.status).toBe(200);
-    expect((res.body as { data: { ids: string[] } }).data.ids).toHaveLength(3);
+    expect([...ids].sort()).toEqual(unread.map(({ id }) => id).sort());
     expect(after.meta.counts.UNREAD).toBe(0);
     expect((await notificationsOf(diego.id))[0]?.isRead).toBe(false);
   });
 
-  it('CA10: desfazer volta a não lidas só as informadas e ignora as de outro usuário', async () => {
-    const [ofCarla] = await notificationsOf(carla.id);
-    const [ofDiego] = await notificationsOf(diego.id);
-    await prisma.notification.update({ where: { id: ofDiego?.id ?? '' }, data: { isRead: true } });
+  it('CA10: desfazer volta a não lidas só as que o marcar todas leu', async () => {
+    const readBefore = (await notificationsOf(carla.id)).find(({ isRead }) => isRead);
 
-    const res = await request(app)
-      .post(`${BASE}/mark-unread`)
-      .set('Authorization', `Bearer ${carla.token}`)
-      .send({ ids: [ofCarla?.id, ofDiego?.id] });
+    const ids = await readAll(carla.token);
+    const res = await markUnread(carla.token, ids);
+    const after = (await get(carla.token)).body as ListBody;
 
     expect(res.status).toBe(200);
-    expect((res.body as { data: { updated: number } }).data.updated).toBe(1);
+    expect(updatedOf(res)).toBe(3);
+    expect(after.meta.counts.UNREAD).toBe(3);
+    expect(after.data.find(({ id }) => id === readBefore?.id)?.isRead).toBe(true);
+  });
+
+  it('CA10: desfazer ignora as notificações de outro usuário', async () => {
+    const [ofDiego] = await notificationsOf(diego.id);
+    await readAll(diego.token);
+
+    const res = await markUnread(carla.token, [ofDiego?.id]);
+
+    expect(updatedOf(res)).toBe(0);
     expect((await notificationsOf(diego.id))[0]?.isRead).toBe(true);
   });
 
-  it('desfazer recusa lista vazia e id inválido com 400', async () => {
-    const send = (ids: unknown) =>
-      request(app)
-        .post(`${BASE}/mark-unread`)
-        .set('Authorization', `Bearer ${carla.token}`)
-        .send({ ids });
+  it('CA10: com mais de 500 não lidas, o desfazer funciona em lotes de 500', async () => {
+    await prisma.notification.createMany({
+      data: Array.from({ length: 498 }, (_, index) => of(carla.id, 'GLOBAL', 60 + index)),
+    });
 
-    await expect(send([])).resolves.toMatchObject({ status: 400 });
-    await expect(send(['nao-e-uuid'])).resolves.toMatchObject({ status: 400 });
+    const ids = await readAll(carla.token);
+    const whole = await markUnread(carla.token, ids);
+    const first = await markUnread(carla.token, ids.slice(0, 500));
+    const rest = await markUnread(carla.token, ids.slice(500));
+
+    expect(ids).toHaveLength(501);
+    expect(whole.status).toBe(400);
+    expect(updatedOf(first)).toBe(500);
+    expect(updatedOf(rest)).toBe(1);
+    expect(((await get(carla.token)).body as ListBody).meta.counts.UNREAD).toBe(501);
+  });
+
+  it('desfazer recusa lista vazia e id inválido com 400', async () => {
+    await expect(markUnread(carla.token, [])).resolves.toMatchObject({ status: 400 });
+    await expect(markUnread(carla.token, ['nao-e-uuid'])).resolves.toMatchObject({ status: 400 });
   });
 
   it('CA11: exclui uma notificação com soft delete e a de outro usuário responde 404', async () => {
@@ -270,6 +300,23 @@ describe('ações da central inteira (CCD054)', () => {
     expect((await notificationsOf(diego.id))[0]?.deletedAt).toBeNull();
   });
 
+  it('CA11: a notificação já excluída responde 404 e fica fora do marcar todas e do desfazer', async () => {
+    const [removed] = await notificationsOf(carla.id);
+    const id = removed?.id ?? '';
+    await call('delete', `/${id}`, carla.token);
+    const deletedAt = (await notificationsOf(carla.id))[0]?.deletedAt;
+
+    const again = await call('delete', `/${id}`, carla.token);
+    const ids = await readAll(carla.token);
+    const undo = await markUnread(carla.token, [id]);
+
+    expect(again.status).toBe(404);
+    expect((await notificationsOf(carla.id))[0]?.deletedAt).toEqual(deletedAt);
+    expect(ids).toHaveLength(2);
+    expect(ids).not.toContain(id);
+    expect(updatedOf(undo)).toBe(0);
+  });
+
   it('CA1, CA13: limpa a central inteira com soft delete, sem tocar nas de outro usuário', async () => {
     const res = await call('delete', '', carla.token);
 
@@ -280,15 +327,13 @@ describe('ações da central inteira (CCD054)', () => {
     expect((await notificationsOf(diego.id))[0]?.deletedAt).toBeNull();
   });
 
-  it('CA3: com a central vazia, limpar responde 204 e nada muda', async () => {
-    const deletedAt = async () =>
-      (await notificationsOf(carla.id)).map((row) => row.deletedAt?.getTime());
-    const before = await deletedAt();
+  it('CA3: cliente sem notificações limpa a central e recebe 204', async () => {
+    const empty = await createUser('elisa');
 
-    const res = await call('delete', '', carla.token);
+    const res = await call('delete', '', empty.token);
 
     expect(res.status).toBe(204);
-    expect(await deletedAt()).toEqual(before);
+    expect(await notificationsOf(empty.id)).toEqual([]);
   });
 
   it('CA5: sem token, as quatro ações respondem 401', async () => {
@@ -299,6 +344,17 @@ describe('ações da central inteira (CCD054)', () => {
     await expect(request(app).delete(BASE)).resolves.toMatchObject({ status: 401 });
     await expect(request(app).delete(`${BASE}/${UNKNOWN_ID}`)).resolves.toMatchObject({
       status: 401,
+    });
+  });
+
+  it('o administrador recebe 403 nas quatro ações', async () => {
+    const admin = await createUser('admin', 'ADMIN');
+
+    await expect(call('post', '/read-all', admin.token)).resolves.toMatchObject({ status: 403 });
+    await expect(markUnread(admin.token, [UNKNOWN_ID])).resolves.toMatchObject({ status: 403 });
+    await expect(call('delete', '', admin.token)).resolves.toMatchObject({ status: 403 });
+    await expect(call('delete', `/${UNKNOWN_ID}`, admin.token)).resolves.toMatchObject({
+      status: 403,
     });
   });
 });
