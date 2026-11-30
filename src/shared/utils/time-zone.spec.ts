@@ -45,4 +45,13 @@ describe('time-zone', () => {
 
     expect(monthsWithin(range, BRASILIA_TIME_ZONE)).toEqual(['2026-11', '2026-12', '2027-01']);
   });
+
+  it('para em 120 meses num intervalo maior que dez anos', () => {
+    const range = { from: new Date('2000-01-15T12:00:00Z'), to: new Date('2026-11-15T12:00:00Z') };
+
+    const months = monthsWithin(range, BRASILIA_TIME_ZONE);
+
+    expect(months).toHaveLength(120);
+    expect([months[0], months.at(-1)]).toEqual(['2000-01', '2009-12']);
+  });
 });
