@@ -8,6 +8,7 @@ tests/load/
 ├── carga.env.example        .env da réplica (copie para carga.env, fora do git)
 ├── data/generate-catalog.sql  ~180 mil cartas, 150 álbuns, 30 categorias e 1.000 usuários, todos "carga-"
 ├── lib/                     configuração, login e refresh, mistura de requisições, metas e resumo
+│   └── vendor/              k6-summary 0.1.0 copiado do jslib.k6.io (o teste não baixa código na hora)
 ├── scenarios/               um arquivo por teste (1 a 8 da seção 7 do plano)
 ├── scripts/coleta.sh        docker stats, pg_stat_* , vmstat e iostat durante o teste
 └── results/                 saída de cada execução (fora do git)

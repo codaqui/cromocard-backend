@@ -4,7 +4,15 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['dist/', 'coverage/', 'node_modules/', 'src/generated/', 'database/migrations/'],
+    ignores: [
+      'dist/',
+      'coverage/',
+      'node_modules/',
+      'src/generated/',
+      'database/migrations/',
+      // Código de terceiros copiado como veio (k6-summary, ver o cabeçalho do arquivo)
+      'tests/load/lib/vendor/',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,

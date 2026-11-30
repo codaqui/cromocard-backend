@@ -1,5 +1,5 @@
 // Gera summary.json e summary.md na pasta de resultados (RESULTS_DIR), além do resumo no terminal.
-import { textSummary } from 'https://jslib.k6.io/k6-summary/0.1.0/index.js';
+import { textSummary } from './vendor/k6-summary-0.1.0.js';
 
 import { ENVIRONMENT } from './config.js';
 
