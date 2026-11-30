@@ -15,16 +15,16 @@ describe('FakeShippingProvider', () => {
     const options = await quote('20040-020');
 
     expect(options.map(({ carrier, service }) => `${carrier} ${service}`)).toEqual([
+      'Jadlog .Package',
       'Correios PAC',
       'Correios SEDEX',
-      'Jadlog .Package',
     ]);
-    expect(options.map(({ priceInCents }) => priceInCents)).toEqual([1890, 3250, 2140]);
+    expect(options.map(({ priceInCents }) => priceInCents)).toEqual([1980, 2290, 3840]);
     expect(options.every(({ deliveryDays }) => deliveryDays > 0)).toBe(true);
   });
 
   it('não tem frete para o CEP de teste, com ou sem hífen (CA10)', async () => {
     await expect(quote(FAKE_ZIP_CODE_WITHOUT_SHIPPING)).resolves.toEqual([]);
-    await expect(quote('99999-999')).resolves.toEqual([]);
+    await expect(quote('69900-000')).resolves.toEqual([]);
   });
 });
