@@ -185,9 +185,8 @@ export class InMemoryAdminOrders implements AdminOrdersRepository {
   }
 
   find(id: string): StoredAdminOrder {
-    const order = this.orders.find((candidate) => candidate.id === id);
-    if (!order) throw new Error(`Pedido ${id} não existe no double`);
-    return order;
+    const [order] = this.orders.filter((candidate) => candidate.id === id);
+    return order as StoredAdminOrder;
   }
 
   private live(id: string): StoredAdminOrder | null {
