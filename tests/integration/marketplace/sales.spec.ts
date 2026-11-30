@@ -2,6 +2,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createApp } from '@/app';
+import { paymentReleaseService } from '@/domains/marketplace/orders/orders.module';
 import type { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/lib/prisma';
 import { mailProvider } from '@/providers/mail/mail.factory';
@@ -387,5 +388,102 @@ describe('POST /api/v1/shipping/webhook', () => {
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ received: true });
+  });
+});
+
+describe('POST /api/v1/shipping/webhook — entrega (CCD110)', () => {
+  const send = (event: string, data: Record<string, unknown>) => {
+    const body = JSON.stringify({ event, data });
+    return request(app)
+      .post('/api/v1/shipping/webhook')
+      .set('Content-Type', 'application/json')
+      .set('X-ME-Signature', signShippingWebhook(Buffer.from(body), FAKE_WEBHOOK_SECRET))
+      .send(body);
+  };
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
+  const shippedWithLabel = async (labelId: string, data: OrderData = {}) =>
+    createOrder(elisa, {
+      status: 'SHIPPED',
+      shippingLabelId: labelId,
+      trackingCode: 'ME789',
+      shippedAt: hoursAgo(20),
+      ...data,
+    });
+  const deliveryMailsOf = (orderId: string) =>
+    mailsToAna().filter(({ text }) => text.includes(`/pedidos/${orderId}`));
+
+  it('CA1: marca o pedido enviado como entregue no horário de Brasília e manda o e-mail ao comprador', async () => {
+    const labelId = `entrega-${marker}`;
+    const id = await shippedWithLabel(labelId);
+    const { code } = await orderOf(id);
+
+    const res = await send('order.delivered', { id: labelId, delivered_at: '2026-11-22 15:40:00' });
+    await settle();
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ received: true });
+    expect(await orderOf(id)).toMatchObject({
+      status: 'DELIVERED',
+      deliveredAt: new Date('2026-11-22T18:40:00Z'),
+    });
+    const [mail] = deliveryMailsOf(id);
+    expect(mail?.subject).toBe(
+      `Sua carta ${marker} Lionel Messi foi entregue — confira e confirme o recebimento`,
+    );
+    expect(mail?.text).toContain(`#PED-${String(code).padStart(5, '0')}`);
+    expect(mail?.text).toContain('liberado ao vendedor em 29/11/2026');
+  });
+
+  it('CA2: o mesmo aviso de novo responde 200, não muda a data e não repete o e-mail', async () => {
+    const labelId = `repetida-${marker}`;
+    const id = await shippedWithLabel(labelId);
+    await send('order.delivered', { id: labelId, delivered_at: '2026-11-22 15:40:00' });
+
+    const again = await send('order.delivered', {
+      id: labelId,
+      delivered_at: '2026-11-23 09:00:00',
+    });
+    await settle();
+
+    expect(again.status).toBe(200);
+    expect((await orderOf(id)).deliveredAt).toEqual(new Date('2026-11-22T18:40:00Z'));
+    expect(deliveryMailsOf(id)).toHaveLength(1);
+  });
+
+  it('CA2: a entrega de etiqueta desconhecida responde 200 sem mudar nada', async () => {
+    const before = await orderOf(ids.shipped);
+
+    const res = await send('order.delivered', { id: `desconhecida-${marker}` });
+
+    expect(res.status).toBe(200);
+    expect(await orderOf(ids.shipped)).toEqual(before);
+  });
+
+  it.each(['order.undelivered', 'order.cancelled'])(
+    'CA23: o %s responde 200 e o pedido não muda',
+    async (event) => {
+      const labelId = `${event}-${marker}`;
+      const id = await shippedWithLabel(labelId);
+
+      const res = await send(event, { id: labelId });
+
+      expect(res.status).toBe(200);
+      expect(await orderOf(id)).toMatchObject({ status: 'SHIPPED', deliveredAt: null });
+    },
+  );
+
+  it('CA19: com problema relatado, o pedido fica entregue e o job não libera o pagamento', async () => {
+    const labelId = `problema-${marker}`;
+    const id = await shippedWithLabel(labelId, { problemReportedAt: hoursAgo(30) });
+
+    await send('order.delivered', { id: labelId, delivered_at: '2026-11-01 10:00:00' });
+    await paymentReleaseService.releaseDue();
+
+    expect(await orderOf(id)).toMatchObject({
+      status: 'DELIVERED',
+      deliveredAt: new Date('2026-11-01T13:00:00Z'),
+      stripeTransferId: null,
+      releasedAt: null,
+    });
   });
 });
