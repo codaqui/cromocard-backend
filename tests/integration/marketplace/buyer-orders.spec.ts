@@ -13,6 +13,7 @@ const fixtures = new MarketplaceFixtures(`meus-pedidos-${crypto.randomUUID().sli
 let seller: TestUser;
 let ana: TestUser;
 let bruno: TestUser;
+let admin: TestUser;
 let listingId: string;
 let anaAddress: string;
 let albumId: string;
@@ -68,6 +69,7 @@ beforeAll(async () => {
   await fixtures.createAddress(seller, { zipCode: '04538-132' });
   ana = await fixtures.createUser('ana');
   bruno = await fixtures.createUser('bruno');
+  admin = await fixtures.createUser('admin', 'ADMIN');
   anaAddress = await fixtures.createAddress(ana, { zipCode: '01310-200' });
   listingId = await fixtures.createListing(seller);
   ids.delivered = (
@@ -170,6 +172,14 @@ describe('GET /api/v1/orders', () => {
     const res = await request(app).get('/api/v1/orders');
 
     expect(res.status).toBe(401);
+  });
+
+  it('R1: o vendedor lista as compras dele e o administrador recebe 403', async () => {
+    const [asSeller, asAdmin] = await Promise.all([list(seller), list(admin)]);
+
+    expect(asSeller.status).toBe(200);
+    expect((asSeller.body as ListBody).data).toEqual([]);
+    expect(asAdmin.status).toBe(403);
   });
 });
 
