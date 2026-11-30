@@ -8,7 +8,15 @@ import { MarketplaceFixtures, type TestUser } from './marketplace-fixtures';
 const app = createApp();
 const fixtures = new MarketplaceFixtures(`checkout-${crypto.randomUUID().slice(0, 8)}`);
 const ids = {} as Record<
-  'listing' | 'paused' | 'soldOut' | 'homeless' | 'home' | 'farm' | 'otherHome',
+  | 'listing'
+  | 'paused'
+  | 'soldOut'
+  | 'homeless'
+  | 'home'
+  | 'farm'
+  | 'otherHome'
+  | 'deleted'
+  | 'ofSuspendedSeller',
   string
 >;
 const users = {} as Record<
@@ -39,6 +47,8 @@ beforeAll(async () => {
   });
   await fixtures.createAddress(users.seller, { zipCode: '04538-132' });
   const homelessSeller = await fixtures.createUser('semcasa', 'SELLER');
+  const suspendedSeller = await fixtures.createUser('bloqueado', 'SELLER', { status: 'SUSPENDED' });
+  await fixtures.createAddress(suspendedSeller, { zipCode: '04538-132' });
   Object.assign(ids, {
     home: await fixtures.createAddress(users.buyer, { zipCode: '01310-200' }),
     farm: await fixtures.createAddress(users.buyer, {
@@ -51,6 +61,8 @@ beforeAll(async () => {
     paused: await fixtures.createListing(users.seller, { status: 'PAUSED' }),
     soldOut: await fixtures.createListing(users.seller, { availableQuantity: 0 }),
     homeless: await fixtures.createListing(homelessSeller),
+    deleted: await fixtures.createListing(users.seller, { deletedAt: new Date() }),
+    ofSuspendedSeller: await fixtures.createListing(suspendedSeller),
   });
 });
 
@@ -87,6 +99,25 @@ describe('GET /api/v1/listings/:id/checkout', () => {
       'LISTING_UNAVAILABLE',
       'LISTING_UNAVAILABLE',
     ]);
+  });
+
+  it('CA8: anúncio excluído ou de vendedor suspenso responde 404 no checkout e no pedido', async () => {
+    const order = (listingId: string) =>
+      request(app)
+        .post('/api/v1/orders')
+        .set('Authorization', `Bearer ${users.buyer.token}`)
+        .send({ listingId, addressId: ids.home, shippingServiceId: '2', cpf: '529.982.247-25' });
+
+    const responses = await Promise.all([
+      get(users.buyer, ids.deleted),
+      get(users.buyer, ids.ofSuspendedSeller),
+      order(ids.deleted),
+      order(ids.ofSuspendedSeller),
+    ]);
+
+    expect(responses.map((res) => [res.status, errorOf(res)])).toEqual(
+      Array.from({ length: 4 }, () => [404, 'LISTING_NOT_FOUND']),
+    );
   });
 
   it('CA13: sem token 401, conta suspensa 403 ACCOUNT_INACTIVE, administrador 403 e vendedor compra', async () => {
