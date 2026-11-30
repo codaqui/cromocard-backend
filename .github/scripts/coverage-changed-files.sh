@@ -24,8 +24,7 @@ for file in "${changed_files[@]}"; do
   include_args+=("--coverage.include=${file}")
 done
 
-# Em série, como no test:integration: os testes de integração dividem o mesmo banco.
-npx vitest run --no-file-parallelism --coverage "${include_args[@]}" \
+npx vitest run --coverage "${include_args[@]}" \
   --coverage.thresholds.perFile \
   --coverage.thresholds.lines=90 \
   --coverage.thresholds.functions=90 \
