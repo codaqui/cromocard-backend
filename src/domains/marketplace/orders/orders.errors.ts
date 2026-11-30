@@ -1,5 +1,5 @@
 import { AppError } from '@/shared/errors/app-error';
-import { BusinessRuleError, ConflictError, NotFoundError } from '@/shared/errors/http-errors';
+import { BusinessRuleError, NotFoundError } from '@/shared/errors/http-errors';
 
 export class AccountInactiveError extends AppError {
   constructor() {
@@ -20,13 +20,6 @@ export class NoShippingAvailableError extends BusinessRuleError {
 export class SellerWithoutAddressError extends BusinessRuleError {
   constructor() {
     super('Este vendedor ainda não pode enviar cartas', 'SELLER_WITHOUT_ADDRESS');
-  }
-}
-
-export class CpfInUseError extends ConflictError {
-  constructor() {
-    const message = 'Este CPF já está em uso em outra conta.';
-    super(message, 'CPF_IN_USE', [{ field: 'cpf', message }]);
   }
 }
 

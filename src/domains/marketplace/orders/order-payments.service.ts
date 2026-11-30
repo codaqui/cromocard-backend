@@ -52,13 +52,14 @@ export class OrderPaymentsService {
   async expire({ id, sessionId }: CompletedPayment): Promise<void> {
     const orderId = await this.orderOf(id, sessionId);
     if (!orderId) return;
-    await this.deps.transaction((tx) => this.cancelUnpaid(tx, orderId));
+    await this.deps.transaction((tx) => this.cancelUnpaid(tx, orderId, id));
   }
 
-  cancelUnpaid = async (tx: Transaction, orderId: string): Promise<void> => {
+  cancelUnpaid = async (tx: Transaction, orderId: string, eventId?: string): Promise<void> => {
     const listingId = await this.deps.repository.cancelUnpaid(tx, orderId);
+    const origin = eventId ? 'checkout.session.expired' : 'cancel_url';
     this.deps.logger.info(
-      { orderId, canceled: listingId !== null },
+      { eventId, origin, orderId, canceled: listingId !== null },
       'Pedido sem pagamento cancelado',
     );
     if (listingId) await this.deps.listings.release(tx, listingId);
