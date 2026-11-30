@@ -105,7 +105,10 @@ class InMemoryFavorites
   summary(userId: string) {
     const cards = this.active(userId, 'cards').length;
     const albums = this.active(userId, 'albums').length;
-    return Promise.resolve({ cards, albums, groups: 0, total: cards + albums });
+    const groups = this.active(userId, 'groups').filter((row) =>
+      this.visibleTo(userId, row),
+    ).length;
+    return Promise.resolve({ cards, albums, groups, total: cards + albums + groups });
   }
 
   private matches(
@@ -568,6 +571,34 @@ describe('FavoritesService: grupos (CCD057)', () => {
     expect(groupNames((await service.list(USER, 'groups', query())).items)).toEqual([
       'Trocas da Copa 2026',
     ]);
+  });
+
+  it('CA12: o resumo soma os grupos de que o usuário é membro e deixa de fora o grupo de que ele saiu', async () => {
+    const { service, repository } = setup();
+    await service.add(USER, card('messi'));
+    await service.add(USER, card('neymar'));
+    for (const key of ['trocas', 'pokemon', 'advertido', 'magic']) {
+      Object.assign(repository.catalog.groups[key] as GroupEntry, { status: GroupStatus.ACTIVE });
+      await service.add(USER, group(key));
+    }
+    const advertido = repository.catalog.groups.advertido as GroupEntry;
+
+    advertido.members = [];
+
+    expect(await service.summary(USER)).toEqual({ cards: 2, albums: 0, groups: 3, total: 5 });
+  });
+
+  it('CA10: o grupo excluído sai do resumo, e o suspenso continua contando', async () => {
+    const { service, repository } = setup();
+    await service.add(USER, group('trocas'));
+    await service.add(USER, group('pokemon'));
+
+    Object.assign(repository.catalog.groups.trocas as GroupEntry, {
+      status: GroupStatus.SUSPENDED,
+    });
+    delete repository.catalog.groups.pokemon;
+
+    expect(await service.summary(USER)).toEqual({ cards: 0, albums: 0, groups: 1, total: 1 });
   });
 
   it('CA13: a busca filtra os grupos favoritados pelo nome, sem misturar com os outros alvos', async () => {

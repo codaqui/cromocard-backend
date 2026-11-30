@@ -135,10 +135,13 @@ export class PrismaFavoritesRepository
     const [counts] = await this.prisma.$queryRaw<[Omit<FavoritesSummary, 'total'>]>`
       SELECT count(*) FILTER (WHERE f.type = 'CARD' AND c.id IS NOT NULL)::int AS cards,
              count(*) FILTER (WHERE f.type = 'ALBUM' AND a.id IS NOT NULL)::int AS albums,
-             count(*) FILTER (WHERE f.type = 'GROUP')::int AS groups
+             count(*) FILTER (WHERE f.type = 'GROUP' AND gm.id IS NOT NULL)::int AS groups
         FROM favorites f
         LEFT JOIN cards c ON c.id = f.card_id AND c.status = 'ACTIVE' AND c.deleted_at IS NULL
         LEFT JOIN albums a ON a.id = f.album_id AND a.status = 'ACTIVE' AND a.deleted_at IS NULL
+        LEFT JOIN groups g ON g.id = f.group_id AND g.deleted_at IS NULL
+        LEFT JOIN group_members gm ON gm.group_id = g.id AND gm.user_id = f.user_id
+                                  AND gm.deleted_at IS NULL
        WHERE f.user_id = ${userId}::uuid AND f.deleted_at IS NULL`;
     return { ...counts, total: counts.cards + counts.albums + counts.groups };
   }
