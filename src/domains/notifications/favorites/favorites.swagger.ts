@@ -47,7 +47,25 @@ const albumItem = z.object({
     .nullable()
     .openapi({ description: 'Progresso na coleção; null se o álbum não está na coleção' }),
 });
-const summary = z.object({ cards: count, albums: count, groups: count, total: count });
+const groupItem = z.object({
+  id: z.uuid(),
+  favoritedAt: z.iso.datetime(),
+  group: z.object({
+    id: z.uuid(),
+    name: z.string().openapi({ example: 'Mestres Pokémon' }),
+    memberCount: count.openapi({ example: 142, description: 'Membros ativos do grupo' }),
+  }),
+  muted: z.boolean().openapi({
+    example: false,
+    description: 'true quando as notificações do grupo estão silenciadas para quem chamou',
+  }),
+});
+const summary = z.object({
+  cards: count,
+  albums: count,
+  groups: count.openapi({ description: 'Grupos não excluídos de que quem chamou é membro ativo' }),
+  total: count,
+});
 
 const target = { tags, security, request: { params: favoriteTargetParamsSchema } };
 
@@ -71,7 +89,8 @@ const paths: RouteConfig[] = [
     path: `${PATH}/summary`,
     tags,
     security,
-    summary: 'Conta os favoritos ativos por tipo, para as abas e os Itens Salvos (CCD055, CCD056)',
+    summary:
+      'Conta os favoritos ativos por tipo, para as abas e os Itens Salvos (CCD055, CCD056, CCD057)',
     responses: {
       200: { description: 'Contagem', ...json(z.object({ data: summary })) },
       ...unauthorized,
@@ -87,11 +106,16 @@ const paths: RouteConfig[] = [
     albumItem,
     'Lista os álbuns ativos favoritados, mais recentes primeiro, com o progresso na coleção (CCD055)',
   ),
+  listPath(
+    'groups',
+    groupItem,
+    'Lista os grupos favoritados de que quem chamou é membro ativo, mais recentes primeiro, com os membros ativos e o silêncio (CCD057)',
+  ),
   {
     method: 'get',
     path: `${PATH}/{type}/{id}`,
     ...target,
-    summary: 'Diz se o item está nos favoritos de quem chamou (CCD055, CCD056)',
+    summary: 'Diz se o item está nos favoritos de quem chamou (CCD055, CCD056, CCD057)',
     responses: {
       200: { description: 'Estado', ...json(z.object({ data: state })) },
       ...invalid,
@@ -102,15 +126,17 @@ const paths: RouteConfig[] = [
     method: 'put',
     path: `${PATH}/{type}/{id}`,
     ...target,
-    summary: 'Favorita o item; repetir não cria outro favorito (CCD055, CCD056, ADR-078)',
+    summary: 'Favorita o item; repetir não cria outro favorito (CCD055, CCD056, CCD057, ADR-078)',
     responses: {
       200: { description: 'Favoritado', ...json(z.object({ data: state })) },
       ...invalid,
       ...unauthorized,
+      403: { description: 'NOT_GROUP_MEMBER: quem chamou não é membro ativo do grupo' },
       404: {
         description:
-          'CARD_NOT_FOUND: a carta não existe, foi excluída ou está em rascunho; ALBUM_NOT_FOUND: o álbum não existe, foi excluído ou está inativo',
+          'CARD_NOT_FOUND: a carta não existe, foi excluída ou está em rascunho; ALBUM_NOT_FOUND: o álbum não existe, foi excluído ou está inativo; GROUP_NOT_FOUND: o grupo não existe ou foi excluído',
       },
+      422: { description: 'GROUP_UNAVAILABLE: o grupo está suspenso' },
     },
   },
   {
@@ -118,7 +144,7 @@ const paths: RouteConfig[] = [
     path: `${PATH}/{type}/{id}`,
     ...target,
     summary:
-      'Remove o item dos favoritos (soft delete); sem favorito ativo, nada muda (CCD055, CCD056)',
+      'Remove o item dos favoritos (soft delete); sem favorito ativo, nada muda (CCD055, CCD056, CCD057)',
     responses: { 204: { description: 'Removido' }, ...invalid, ...unauthorized },
   },
 ];
