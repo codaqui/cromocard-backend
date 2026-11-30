@@ -8,3 +8,4 @@ infra
 .github
 docs
 *.md
+tests/load/lib/vendor
