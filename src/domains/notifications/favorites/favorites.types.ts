@@ -41,7 +41,11 @@ export interface FavoriteAlbumItem {
 
 export type FavoriteAlbumRecord = Omit<FavoriteAlbumItem, 'progress'>;
 
-export type FavoriteItem = FavoriteCardItem | FavoriteAlbumItem;
+/** O item que a listagem de cada tipo devolve (`FavoritesListers`). */
+export interface FavoriteItems {
+  cards: FavoriteCardItem;
+  albums: FavoriteAlbumItem;
+}
 
 export interface FavoritesSummary {
   cards: number;

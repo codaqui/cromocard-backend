@@ -1,15 +1,20 @@
 import type { Paginated } from '@/shared/utils/pagination';
 
-import type { FavoriteListers } from './favorite-listers';
+import type { FavoritesListers } from './favorite-listers';
 import { favoriteTargets, type FavoriteTargetKey } from './favorite-targets';
 import type { FavoritesRepository } from './favorites.repository';
-import type { FavoriteItem, FavoriteRef, FavoriteState, FavoritesSummary } from './favorites.types';
+import type {
+  FavoriteItems,
+  FavoriteRef,
+  FavoriteState,
+  FavoritesSummary,
+} from './favorites.types';
 import type { ListFavoritesQuery } from './favorites.validator';
 
 export class FavoritesService {
   constructor(
     private readonly repository: FavoritesRepository,
-    private readonly listers: FavoriteListers,
+    private readonly listers: FavoritesListers,
   ) {}
 
   async status(userId: string, ref: FavoriteRef): Promise<FavoriteState> {
@@ -27,12 +32,12 @@ export class FavoritesService {
     await this.repository.remove(userId, ref);
   }
 
-  list(
+  list<Type extends FavoriteTargetKey>(
     userId: string,
-    target: FavoriteTargetKey,
+    type: Type,
     query: ListFavoritesQuery,
-  ): Promise<Paginated<FavoriteItem>> {
-    return this.listers[target].list(userId, query);
+  ): Promise<Paginated<FavoriteItems[Type]>> {
+    return this.listers[type].list(userId, query);
   }
 
   summary(userId: string): Promise<FavoritesSummary> {

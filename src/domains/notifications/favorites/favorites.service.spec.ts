@@ -13,7 +13,6 @@ import type {
 } from './favorites.repository';
 import { FavoritesService } from './favorites.service';
 import type {
-  FavoriteAlbumItem,
   FavoriteAlbumRecord,
   FavoriteCardItem,
   FavoriteCardRecord,
@@ -171,8 +170,7 @@ function setup() {
 const card = (id: string): FavoriteRef => ({ target: 'cards', id });
 const album = (id: string): FavoriteRef => ({ target: 'albums', id });
 const query = (input: Record<string, unknown> = {}) => listFavoritesQuerySchema.parse(input);
-const cardNames = (items: unknown[]) => (items as FavoriteCardItem[]).map((item) => item.card.name);
-const albumItems = (items: unknown[]) => items as FavoriteAlbumItem[];
+const cardNames = (items: FavoriteCardItem[]) => items.map((item) => item.card.name);
 
 describe('FavoritesService: cartas (CCD056)', () => {
   it('CA1: favorita a carta e o estado passa a favoritado', async () => {
@@ -224,10 +222,7 @@ describe('FavoritesService: cartas (CCD056)', () => {
     const { items, meta } = await service.list(USER, 'cards', query());
 
     expect(cardNames(items)).toEqual(['Neymar Jr', 'Lionel Messi']);
-    expect((items as FavoriteCardItem[]).map((item) => item.lowestListingPrice)).toEqual([
-      null,
-      '1750.00',
-    ]);
+    expect(items.map((item) => item.lowestListingPrice)).toEqual([null, '1750.00']);
     expect(meta).toEqual({ page: 1, pageSize: 20, total: 2, totalPages: 1 });
   });
 
@@ -302,7 +297,7 @@ describe('FavoritesService: álbuns (CCD055)', () => {
 
     const { items, meta } = await service.list(USER, 'albums', query());
 
-    expect(albumItems(items).map((item) => [item.album.title, item.progress])).toEqual([
+    expect(items.map((item) => [item.album.title, item.progress])).toEqual([
       ['Destinos Brilhantes', null],
       ['Copa do Mundo 2026', COPA_PROGRESS],
     ]);
@@ -315,7 +310,7 @@ describe('FavoritesService: álbuns (CCD055)', () => {
 
     const { items } = await service.list(OTHER, 'albums', query());
 
-    expect(albumItems(items).map((item) => item.progress)).toEqual([null]);
+    expect(items.map((item) => item.progress)).toEqual([null]);
   });
 
   it('a busca e a paginação valem para os álbuns, sem misturar com as cartas', async () => {
@@ -327,10 +322,8 @@ describe('FavoritesService: álbuns (CCD055)', () => {
     const searched = await service.list(USER, 'albums', query({ q: 'copa' }));
     const secondPage = await service.list(USER, 'albums', query({ page: 2, pageSize: 1 }));
 
-    expect(albumItems(searched.items).map((item) => item.album.title)).toEqual([
-      'Copa do Mundo 2026',
-    ]);
-    expect(albumItems(secondPage.items).map((item) => item.album.id)).toEqual(['copa']);
+    expect(searched.items.map((item) => item.album.title)).toEqual(['Copa do Mundo 2026']);
+    expect(secondPage.items.map((item) => item.album.id)).toEqual(['copa']);
     expect(secondPage.meta).toEqual({ page: 2, pageSize: 1, total: 2, totalPages: 2 });
   });
 });
