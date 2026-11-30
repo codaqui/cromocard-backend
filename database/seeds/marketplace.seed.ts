@@ -55,6 +55,7 @@ const marketplaceSchema = z.object({
       listing: seedKey,
       buyer: seedKey,
       address: seedKey,
+      quantity: z.number().int().min(1).default(1),
       shipping: money,
       status: z.enum(OrderStatus),
       method: z.enum(PaymentMethod),
@@ -164,13 +165,14 @@ const toListingData = ({ key, seller, card, condition, price, quantity, status }
 
 function toOrderData(order: SeedOrder) {
   const listing = listingOf(order.listing);
-  const itemsAmount = new Prisma.Decimal(listing.price);
+  const itemsAmount = new Prisma.Decimal(listing.price).times(order.quantity);
   return {
     id: orderIdOf(order.key),
     listingId: listingIdOf(order.listing),
     buyerId: userIdOf(order.buyer),
     sellerId: userIdOf(listing.seller),
     shippingAddressId: addressIdOf(order.address),
+    quantity: order.quantity,
     itemsAmount,
     shippingAmount: new Prisma.Decimal(order.shipping),
     totalAmount: itemsAmount.plus(order.shipping),
