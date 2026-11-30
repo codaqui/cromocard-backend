@@ -1,6 +1,13 @@
+import type { RecordAuditLogInput } from '@/domains/admin/audit-logs/audit-logs.validator';
+import { RecordingLogger } from '@/domains/marketplace/orders/payment-release.doubles';
 import { Prisma } from '@/generated/prisma/client';
 import { OrderStatus, PaymentStatus, StripeAccountStatus } from '@/generated/prisma/enums';
 import type { Transaction, TransactionOptions } from '@/lib/transaction';
+import { InMemoryMailProvider } from '@/providers/mail/memory.mail-provider';
+import { FakePaymentProvider } from '@/providers/payment/fake.payment-provider';
+import { FakeShippingProvider } from '@/providers/shipping/fake.shipping-provider';
+
+import { AdminOrderCancellationService } from './admin-order-cancellation.service';
 
 import type {
   AdminOrderListRecord,
@@ -13,6 +20,7 @@ import type {
   SummaryWindow,
   TabCountRows,
 } from './admin-orders.repository';
+import { AdminOrdersService } from './admin-orders.service';
 import { isProblemReported } from './admin-orders.status-detail';
 import type { AdminOrderTab } from './admin-orders.validator';
 
@@ -156,7 +164,8 @@ export class InMemoryAdminOrders implements AdminOrdersRepository {
   }
 
   lockForCancel(_tx: Transaction, id: string): Promise<AdminOrderRecord | null> {
-    return Promise.resolve(this.live(id));
+    const order = this.live(id);
+    return Promise.resolve(order && { ...order });
   }
 
   markCanceled(_tx: Transaction, { orderId, reason, refundedAt }: CanceledOrder): Promise<void> {
@@ -192,4 +201,56 @@ export class InMemoryAdminOrders implements AdminOrdersRepository {
       throw error;
     }
   }
+}
+
+export class RecordingListings {
+  readonly released: string[] = [];
+
+  release(_tx: Transaction, listingId: string): Promise<void> {
+    this.released.push(listingId);
+    return Promise.resolve();
+  }
+}
+
+export class RecordingAudit {
+  readonly entries: RecordAuditLogInput[] = [];
+
+  record(input: RecordAuditLogInput): Promise<RecordAuditLogInput> {
+    this.entries.push(input);
+    return Promise.resolve(input);
+  }
+}
+
+export const BUYER_ORDER_URL = (orderId: string) => `https://cromocard.dev/pedidos/${orderId}`;
+export const SELLER_ORDERS_URL = 'https://cromocard.dev/vendedor/pedidos';
+
+export function adminOrdersWith(orders: StoredAdminOrder[] = [adminOrder()]) {
+  const repository = new InMemoryAdminOrders(orders);
+  const details = new AdminOrdersService({
+    repository,
+    releaseDays: RELEASE_DAYS,
+    now: () => NOW,
+  });
+  return { repository, details, audit: new RecordingAudit() };
+}
+
+export function cancellationServiceWith(orders?: StoredAdminOrder[]) {
+  const { repository, details, audit } = adminOrdersWith(orders);
+  const deps = {
+    payments: new FakePaymentProvider(),
+    shipping: new FakeShippingProvider(),
+    listings: new RecordingListings(),
+    mail: new InMemoryMailProvider(),
+    logger: new RecordingLogger(),
+  };
+  const service = new AdminOrderCancellationService({
+    ...deps,
+    repository,
+    audit,
+    details,
+    transaction: repository.transaction,
+    links: { buyerOrderUrl: BUYER_ORDER_URL, sellerOrdersUrl: SELLER_ORDERS_URL },
+    now: () => NOW,
+  });
+  return { service, repository, audit, ...deps };
 }
