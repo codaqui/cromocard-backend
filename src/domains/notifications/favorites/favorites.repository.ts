@@ -2,11 +2,23 @@ import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 import { AlbumStatus, CardStatus } from '@/generated/prisma/enums';
 import { notDeleted } from '@/shared/utils/soft-delete';
 
-import { activeFavoritesWhere, albumsList, cardsList, type FavoriteList } from './favorite-lists';
+import {
+  availabilityOf,
+  groupAvailability,
+  type TargetAvailability,
+} from './favorite-availability';
+import {
+  activeFavoritesWhere,
+  albumsList,
+  cardsList,
+  groupsList,
+  type FavoriteList,
+} from './favorite-lists';
 import { favoriteTargets, type FavoriteTargetKey } from './favorite-targets';
 import type {
   FavoriteAlbumRecord,
   FavoriteCardRecord,
+  FavoriteGroupItem,
   FavoriteRef,
   FavoritesSummary,
 } from './favorites.types';
@@ -36,8 +48,15 @@ export interface FavoriteAlbumsPages {
   ): Promise<FavoritesPage<FavoriteAlbumRecord>>;
 }
 
+export interface FavoriteGroupsPages {
+  findGroupsPage(
+    userId: string,
+    query: FavoritesPageQuery,
+  ): Promise<FavoritesPage<FavoriteGroupItem>>;
+}
+
 export interface FavoritesRepository {
-  isTargetAvailable(ref: FavoriteRef): Promise<boolean>;
+  targetAvailability(userId: string, ref: FavoriteRef): Promise<TargetAvailability>;
   isFavorited(userId: string, ref: FavoriteRef): Promise<boolean>;
   add(userId: string, ref: FavoriteRef): Promise<void>;
   remove(userId: string, ref: FavoriteRef): Promise<void>;
@@ -52,20 +71,32 @@ function activeFavorite(userId: string, { target, id }: FavoriteRef): Prisma.Fav
   return { userId, [favoriteTargets[target].field]: id, ...notDeleted };
 }
 
+async function availabilityByCount(count: Promise<number>): Promise<TargetAvailability> {
+  return availabilityOf((await count) > 0);
+}
+
 export class PrismaFavoritesRepository
-  implements FavoritesRepository, FavoriteCardsPages, FavoriteAlbumsPages
+  implements FavoritesRepository, FavoriteCardsPages, FavoriteAlbumsPages, FavoriteGroupsPages
 {
   constructor(private readonly prisma: PrismaClient) {}
 
-  private readonly availability: Record<FavoriteTargetKey, (id: string) => Promise<number>> = {
-    cards: (id) =>
-      this.prisma.card.count({ where: { id, status: CardStatus.ACTIVE, ...notDeleted } }),
-    albums: (id) =>
-      this.prisma.album.count({ where: { id, status: AlbumStatus.ACTIVE, ...notDeleted } }),
+  private readonly availability: Record<
+    FavoriteTargetKey,
+    (userId: string, id: string) => Promise<TargetAvailability>
+  > = {
+    cards: (_userId, id) =>
+      availabilityByCount(
+        this.prisma.card.count({ where: { id, status: CardStatus.ACTIVE, ...notDeleted } }),
+      ),
+    albums: (_userId, id) =>
+      availabilityByCount(
+        this.prisma.album.count({ where: { id, status: AlbumStatus.ACTIVE, ...notDeleted } }),
+      ),
+    groups: async (userId, id) => groupAvailability(await this.groupAccess(userId, id)),
   };
 
-  async isTargetAvailable({ target, id }: FavoriteRef): Promise<boolean> {
-    return (await this.availability[target](id)) > 0;
+  targetAvailability(userId: string, { target, id }: FavoriteRef): Promise<TargetAvailability> {
+    return this.availability[target](userId, id);
   }
 
   async isFavorited(userId: string, ref: FavoriteRef): Promise<boolean> {
@@ -96,6 +127,10 @@ export class PrismaFavoritesRepository
     return this.findPage(userId, albumsList, query);
   }
 
+  findGroupsPage(userId: string, query: FavoritesPageQuery) {
+    return this.findPage(userId, groupsList, query);
+  }
+
   async summary(userId: string): Promise<FavoritesSummary> {
     const [counts] = await this.prisma.$queryRaw<[Omit<FavoritesSummary, 'total'>]>`
       SELECT count(*) FILTER (WHERE f.type = 'CARD' AND c.id IS NOT NULL)::int AS cards,
@@ -106,6 +141,14 @@ export class PrismaFavoritesRepository
         LEFT JOIN albums a ON a.id = f.album_id AND a.status = 'ACTIVE' AND a.deleted_at IS NULL
        WHERE f.user_id = ${userId}::uuid AND f.deleted_at IS NULL`;
     return { ...counts, total: counts.cards + counts.albums + counts.groups };
+  }
+
+  private async groupAccess(userId: string, id: string) {
+    const group = await this.prisma.group.findFirst({
+      where: { id, ...notDeleted },
+      select: { status: true, members: { where: { userId, ...notDeleted }, select: { id: true } } },
+    });
+    return group && { status: group.status, isMember: group.members.length > 0 };
   }
 
   private async findPage<Row, Item>(

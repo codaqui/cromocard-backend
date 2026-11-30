@@ -1,7 +1,7 @@
 import { Prisma } from '@/generated/prisma/client';
 import { FavoriteType } from '@/generated/prisma/enums';
 
-import type { FavoriteAlbumRecord, FavoriteCardRecord } from './favorites.types';
+import type { FavoriteAlbumRecord, FavoriteCardRecord, FavoriteGroupItem } from './favorites.types';
 
 export interface FavoriteList<Row, Item> {
   type: FavoriteType;
@@ -29,6 +29,15 @@ interface FavoriteAlbumRow {
   publisher: string | null;
   totalCards: number;
   coverUrl: string | null;
+}
+
+interface FavoriteGroupRow {
+  id: string;
+  favoritedAt: Date;
+  groupId: string;
+  name: string;
+  memberCount: number;
+  muted: boolean;
 }
 
 const ACCENTED = 'áàâãäéèêëíìîïóòôõöúùûüç';
@@ -88,5 +97,26 @@ export const albumsList: FavoriteList<FavoriteAlbumRow, FavoriteAlbumRecord> = {
     id,
     favoritedAt: favoritedAt.toISOString(),
     album: { id: albumId, ...album },
+  }),
+};
+
+export const groupsList: FavoriteList<FavoriteGroupRow, FavoriteGroupItem> = {
+  type: FavoriteType.GROUP,
+  select: Prisma.sql`
+    SELECT f.id::text, f.created_at AS "favoritedAt", g.id::text AS "groupId", g.name,
+           (SELECT count(*)::int FROM group_members m
+             WHERE m.group_id = g.id AND m.deleted_at IS NULL) AS "memberCount",
+           coalesce(gm.muted_until > now(), false) AS muted`,
+  from: Prisma.sql`
+      FROM favorites f
+      JOIN groups g ON g.id = f.group_id AND g.deleted_at IS NULL
+      JOIN group_members gm ON gm.group_id = g.id AND gm.user_id = f.user_id
+                           AND gm.deleted_at IS NULL`,
+  searchColumn: Prisma.sql`g.name`,
+  toRecord: ({ id, favoritedAt, groupId, name, memberCount, muted }) => ({
+    id,
+    favoritedAt: favoritedAt.toISOString(),
+    group: { id: groupId, name, memberCount },
+    muted,
   }),
 };

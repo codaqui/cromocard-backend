@@ -41,7 +41,14 @@ export interface FavoriteAlbumItem {
 
 export type FavoriteAlbumRecord = Omit<FavoriteAlbumItem, 'progress'>;
 
-export type FavoriteItem = FavoriteCardItem | FavoriteAlbumItem;
+export interface FavoriteGroupItem {
+  id: string;
+  favoritedAt: string;
+  group: { id: string; name: string; memberCount: number };
+  muted: boolean;
+}
+
+export type FavoriteItem = FavoriteCardItem | FavoriteAlbumItem | FavoriteGroupItem;
 
 export interface FavoritesSummary {
   cards: number;
