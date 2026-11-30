@@ -327,6 +327,26 @@ describe('rascunho de carta (CCD106)', () => {
     expect(counted.find(({ id }) => id === franchise.id)?.cardsCount).toBe(0);
   });
 
+  it('ADR-083: a contagem da franquia em cache exclui o rascunho e muda logo ao publicar', async () => {
+    const franchise = await prisma.category.create({ data: { name: `${MARKER} em cache` } });
+    const draft = await createDraft({
+      ...publishable,
+      categoryId: franchise.id,
+      frontImageUrl: FRONT_IMAGE_URL,
+    });
+    const franchiseCount = async () => {
+      const res = await asAdmin().get(`/categories?q=${encodeURIComponent(franchise.name)}`);
+      const items = (res.body as { data: { id: string; cardsCount: number }[] }).data;
+      return items.find(({ id }) => id === franchise.id)?.cardsCount;
+    };
+
+    const withDraft = await franchiseCount();
+    await asAdmin().post(`/cards/${draft.id}/publish`);
+
+    expect(withDraft).toBe(0);
+    expect(await franchiseCount()).toBe(1);
+  });
+
   it('R3: depois de publicado, o rascunho entra no total do álbum', async () => {
     const album = await prisma.album.create({ data: { title: `${MARKER} Rocket` } });
     const draft = await createDraft({

@@ -821,6 +821,20 @@ describe('CatalogService', () => {
       expect(auditLog.actions()).not.toContain('CARD_PUBLISHED');
     });
 
+    it('I2, ADR-083: limpa o cache da contagem só quando a publicação grava', async () => {
+      const draft = await completeDraft();
+      cardCountsCache.clears = 0;
+      vi.spyOn(cards, 'publish').mockResolvedValueOnce(null);
+
+      await expect(service.publishCard(ADMIN_ID, draft.id)).rejects.toThrow(
+        CardAlreadyPublishedError,
+      );
+      expect(cardCountsCache.clears).toBe(0);
+
+      await service.publishCard(ADMIN_ID, draft.id);
+      expect(cardCountsCache.clears).toBe(1);
+    });
+
     it('CA4: publicar sem raridade responde 400 no campo e mantém o DRAFT', async () => {
       const draft = await completeDraft({ rarityId: null });
 
