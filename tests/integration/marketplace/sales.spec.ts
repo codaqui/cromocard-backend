@@ -279,6 +279,18 @@ describe('POST /api/v1/sales/:id/shipping-label', () => {
     });
   });
 
+  it('CA19: sem corpo nenhum, a compra da Jadlog também pede a agência', async () => {
+    const id = await createOrder(elisa, {
+      shippingMethod: 'Jadlog .Package',
+      shippingService: '3',
+    });
+
+    const res = await asUser(elisa, request(app).post(`/api/v1/sales/${id}/shipping-label`));
+
+    expect(res.status).toBe(400);
+    expect((await orderOf(id)).status).toBe('PAID');
+  });
+
   it('CA8: o pedido de outro vendedor responde 404', async () => {
     expect((await purchase(elisa, ids.fabio)).status).toBe(404);
   });
@@ -335,6 +347,39 @@ describe('POST /api/v1/shipping/webhook', () => {
       trackingCode: 'AA123456789BR',
       trackingUrl: 'https://www.melhorrastreio.com.br/rastreio/AA123456789BR',
     });
+  });
+
+  it('CA21: a postagem sem código grava a data e mantém o rastreio da compra', async () => {
+    const labelId = `sem-codigo-${marker}`;
+    const id = await createOrder(elisa, {
+      status: 'SHIPPED',
+      shippingLabelId: labelId,
+      trackingCode: 'ME456',
+      trackingUrl: 'https://www.melhorrastreio.com.br/rastreio/ME456',
+      shippedAt: hoursAgo(5),
+    });
+
+    const res = await send({
+      event: 'order.posted',
+      data: { id: labelId, posted_at: '2026-11-21T10:00:00Z' },
+    });
+
+    expect(res.status).toBe(200);
+    expect(await orderOf(id)).toMatchObject({
+      shippedAt: new Date('2026-11-21T10:00:00Z'),
+      trackingCode: 'ME456',
+      trackingUrl: 'https://www.melhorrastreio.com.br/rastreio/ME456',
+    });
+  });
+
+  it('CA21: recusa o corpo que não é JSON sem mudar o pedido', async () => {
+    const res = await request(app)
+      .post('/api/v1/shipping/webhook')
+      .set('Content-Type', 'text/plain')
+      .send('order.posted');
+
+    expect(res.status).toBe(400);
+    expect((await orderOf(ids.shipped)).trackingCode).not.toBeNull();
   });
 
   it('CA21: a etiqueta desconhecida responde 200 sem mudar nada', async () => {
