@@ -51,3 +51,11 @@ export const listSellerListingsQuerySchema = paginationQuerySchema.extend({
 export type ListSellerListingsQuery = z.infer<typeof listSellerListingsQuerySchema>;
 export type SellerListingTab = (typeof SELLER_LISTING_TABS)[number];
 export type SellerListingSort = (typeof SELLER_LISTING_SORTS)[number];
+
+export const updateListingSchema = createListingSchema
+  .omit({ cardId: true })
+  .extend({ photoUrls: z.array(z.url()).max(MAX_LISTING_PHOTOS).optional() });
+
+export type UpdateListingInput = z.infer<typeof updateListingSchema>;
+
+export const listingIdParamsSchema = z.object({ id: z.uuid() });

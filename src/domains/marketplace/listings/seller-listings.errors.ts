@@ -32,3 +32,33 @@ export class ForeignListingPhotoError extends ValidationError {
     super([{ field: 'photoUrls', message: 'Envie as fotos pelo upload do anúncio' }]);
   }
 }
+
+export class InvalidListingStatusError extends BusinessRuleError {
+  constructor() {
+    super('Esta ação não vale para o status atual do anúncio', 'INVALID_LISTING_STATUS');
+  }
+}
+
+export class ListingHasPendingOrderError extends BusinessRuleError {
+  constructor() {
+    super(
+      'Este anúncio tem uma compra em andamento e não pode ser pausado agora',
+      'LISTING_HAS_PENDING_ORDER',
+    );
+  }
+}
+
+export class ListingHasOpenOrdersError extends BusinessRuleError {
+  constructor() {
+    super(
+      'Este anúncio tem pedidos em andamento e não pode ser excluído',
+      'LISTING_HAS_OPEN_ORDERS',
+    );
+  }
+}
+
+export class ReactivationAccountRestrictedError extends BusinessRuleError {
+  constructor() {
+    super('Não foi possível reativar: sua conta está com restrição', 'STRIPE_ACCOUNT_NOT_READY');
+  }
+}
