@@ -10,6 +10,8 @@ import { createShippingProvider } from '@/providers/shipping/shipping.factory';
 import type { DomainModule } from '@/shared/types/domain-module';
 
 import { BuyerGuard } from './buyer-guard';
+import { PrismaBuyerOrdersRepository } from './buyer-orders.repository';
+import { BuyerOrdersService } from './buyer-orders.service';
 import { CancelCheckoutService } from './cancel-checkout.service';
 import { PrismaBuyersRepository } from './buyers.repository';
 import { CheckoutController } from './checkout.controller';
@@ -80,8 +82,15 @@ const cancelCheckoutService = new CancelCheckoutService({
   logger,
 });
 
+const buyerOrdersService = new BuyerOrdersService({
+  repository: new PrismaBuyerOrdersRepository(prisma),
+  releaseDays: env.PAYMENT_RELEASE_DAYS,
+});
+
 export const ordersModule: DomainModule = {
   basePath: '/orders',
-  router: createOrdersRoutes(new OrdersController(ordersService, cancelCheckoutService)),
+  router: createOrdersRoutes(
+    new OrdersController(ordersService, cancelCheckoutService, buyerOrdersService),
+  ),
   registerDocs: registerOrdersDocs,
 };
