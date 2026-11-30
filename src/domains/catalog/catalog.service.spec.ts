@@ -827,6 +827,12 @@ describe('CatalogService', () => {
       );
     });
 
+    it('B2: criar a carta já publicada grava CARD_CREATED, e não CARD_PUBLISHED', async () => {
+      await newCard();
+
+      expect(auditLog.actions()).toEqual(['CARD_CREATED']);
+    });
+
     it('L10: publicar carta já ACTIVE responde ALREADY_PUBLISHED', async () => {
       const card = await newCard();
 
@@ -911,6 +917,24 @@ describe('CatalogService', () => {
       const updated = await service.updateCard(ADMIN_ID, draft.id, { backImageUrl: null });
 
       expect(updated).toMatchObject({ status: 'DRAFT', backImageUrl: null });
+    });
+
+    it('B4: vale o verso do ancestral mais próximo que tenha verso, e não o da raiz', async () => {
+      const setBack = 'http://localhost:3000/uploads/cards/verso-base-set.png';
+      const baseSet = await service.createCategory(ADMIN_ID, {
+        name: 'Base Set',
+        parentCategoryId: franchiseId(),
+      });
+      const holo = await service.createCategory(ADMIN_ID, {
+        name: 'Holo',
+        parentCategoryId: baseSet.id,
+      });
+      backs = { [franchise.id]: DEFAULT_BACK, [baseSet.id]: setBack };
+      const draft = await completeDraft({ categoryId: holo.id });
+
+      const published = await service.publishCard(ADMIN_ID, draft.id);
+
+      expect(published.backImageUrl).toBe(setBack);
     });
 
     it('R9: sem verso padrão cadastrado, o verso fica vazio', async () => {
