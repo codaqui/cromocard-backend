@@ -10,6 +10,7 @@ function setup(records: CategoryRootRecord[] = []) {
       calls.push(ids);
       return Promise.resolve(records.filter(({ categoryId }) => ids.includes(categoryId)));
     },
+    findSubtree: (rootId) => Promise.resolve(rootId === 'pokemon' ? ['pokemon', 'sv'] : []),
   };
   return { service: new CategoryRootsService(repository), calls };
 }
@@ -46,5 +47,11 @@ describe('CategoryRootsService', () => {
     const { service } = setup();
 
     expect((await service.rootsOf(['orfa'])).has('orfa')).toBe(false);
+  });
+
+  it('CCD078 L6: devolve a raiz e as subcategorias para o filtro', async () => {
+    const { service } = setup();
+
+    expect(await service.subtreeOf('pokemon')).toEqual(['pokemon', 'sv']);
   });
 });

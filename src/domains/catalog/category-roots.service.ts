@@ -6,7 +6,11 @@ export interface CategoryRootsReader {
   rootsOf(categoryIds: string[]): Promise<Map<string, CategoryRoot>>;
 }
 
-export class CategoryRootsService implements CategoryRootsReader {
+export interface CategorySubtreeReader {
+  subtreeOf(rootId: string): Promise<string[]>;
+}
+
+export class CategoryRootsService implements CategoryRootsReader, CategorySubtreeReader {
   constructor(private readonly repository: CategoryRootsRepository) {}
 
   async rootsOf(categoryIds: string[]): Promise<Map<string, CategoryRoot>> {
@@ -19,5 +23,9 @@ export class CategoryRootsService implements CategoryRootsReader {
         { id: rootId, name: rootName },
       ]),
     );
+  }
+
+  subtreeOf(rootId: string): Promise<string[]> {
+    return this.repository.findSubtree(rootId);
   }
 }
