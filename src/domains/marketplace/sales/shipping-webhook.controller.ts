@@ -18,7 +18,7 @@ export function fakeLabelPage(labelId: string): string {
 }
 
 export class ShippingWebhookController {
-  constructor(private readonly postings: ShippingPostingService) {}
+  constructor(private readonly postings: Pick<ShippingPostingService, 'receive'>) {}
 
   receive = async (req: Request, res: Response): Promise<void> => {
     await this.postings.receive(rawBodyOf(req), req.get(SIGNATURE_HEADER));
