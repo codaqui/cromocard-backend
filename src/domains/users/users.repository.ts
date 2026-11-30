@@ -250,13 +250,13 @@ async function findShortIdMatches(prisma: PrismaClient, q: string | undefined): 
   return rows.map((row) => row.id);
 }
 
-function buildOrderBy(sort: ListUsersQuery['sort']): Prisma.UserOrderByWithRelationInput {
-  if (!sort) return { name: 'asc' };
+function buildOrderBy(sort: ListUsersQuery['sort']): Prisma.UserOrderByWithRelationInput[] {
+  if (!sort) return [{ name: 'asc' }, { id: 'asc' }];
 
   const direction = sort.startsWith('-') ? 'desc' : 'asc';
   const field = sort.replace(/^-/, '') as 'name' | 'email' | 'createdAt';
 
-  return { [field]: direction };
+  return [{ [field]: direction }, { id: direction }];
 }
 
 export class PrismaUsersRepository implements UsersRepository {
