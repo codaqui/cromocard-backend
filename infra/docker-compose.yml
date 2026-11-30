@@ -37,6 +37,7 @@ x-marketplace: &marketplace
   STRIPE_CONNECT_WEBHOOK_SECRET: ${STRIPE_CONNECT_WEBHOOK_SECRET:-}
   SHIPPING_DRIVER: ${SHIPPING_DRIVER:-fake}
   MELHOR_ENVIO_TOKEN: ${MELHOR_ENVIO_TOKEN:-}
+  MELHOR_ENVIO_WEBHOOK_SECRET: ${MELHOR_ENVIO_WEBHOOK_SECRET:-}
   MELHOR_ENVIO_BASE_URL: ${MELHOR_ENVIO_BASE_URL:-https://sandbox.melhorenvio.com.br}
   MELHOR_ENVIO_WEBHOOK_SECRET: ${MELHOR_ENVIO_WEBHOOK_SECRET:-}
   # Dias entre a entrega e a liberação automática do pagamento (CCD110): 0 em homologação.

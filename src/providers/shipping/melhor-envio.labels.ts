@@ -5,7 +5,9 @@ import {
   type MelhorEnvioClient,
   type MelhorEnvioReply,
   type MelhorEnvioRequest,
+  type Pause,
 } from './melhor-envio.client';
+import { insuranceValueInReais } from './melhor-envio.insurance';
 import { LABEL_FAILURE_MESSAGE, ShippingLabelRejectedError } from './shipping.errors';
 import type {
   AgencyQuery,
@@ -22,16 +24,17 @@ const CENTS_PER_REAL = 100;
 const COMPANY_ID = { Correios: 1, Jadlog: 2 } as const;
 const UNAUTHORIZED_STATUSES = [401, 403];
 const FALLBACK_REASON = 'Etiqueta recusada pelo Melhor Envio.';
+const TRACKING_ATTEMPTS = 5;
+const TRACKING_RETRY_MS = 1_000;
 
 const cartSchema = z.object({ id: z.union([z.string(), z.number()]).transform(String) });
-const generateSchema = z.record(
-  z.string(),
-  z.object({ status: z.boolean(), message: z.string().optional() }),
-);
+const generateSchema = z.record(z.string(), z.unknown());
+const generatedLabelSchema = z.object({ status: z.boolean(), message: z.string().optional() });
 const orderSchema = z.object({
   tracking: z.string().trim().min(1).nullish(),
   self_tracking: z.string().trim().min(1).nullish(),
 });
+type GeneratedOrder = z.infer<typeof orderSchema>;
 const printSchema = z.object({ url: z.url() });
 const rejectionSchema = z.object({
   message: z.string().optional(),
@@ -51,6 +54,7 @@ const agencySchema = z.object({
 });
 
 const reais = (cents: number) => cents / CENTS_PER_REAL;
+const sleep: Pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const digits = (value: string) => value.replace(/\D/g, '');
 
 function partyOf({ name, document, phone, email, address }: ShippingParty) {
@@ -82,7 +86,7 @@ function cartBodyOf(input: LabelPurchaseInput) {
       { height: box.heightCm, width: box.widthCm, length: box.lengthCm, weight: box.weightKg },
     ],
     options: {
-      insurance_value: reais(item.valueInCents),
+      insurance_value: insuranceValueInReais(item.valueInCents),
       receipt: false,
       own_hand: false,
       reverse: false,
@@ -105,7 +109,10 @@ function agencyAddressOf(agency: z.infer<typeof agencySchema>): string {
 }
 
 export class MelhorEnvioLabels {
-  constructor(private readonly client: MelhorEnvioClient) {}
+  constructor(
+    private readonly client: MelhorEnvioClient,
+    private readonly pause: Pause = sleep,
+  ) {}
 
   async purchase(input: LabelPurchaseInput): Promise<PurchasedLabel> {
     const { id } = this.parse(cartSchema, await this.labelStep('/cart', cartBodyOf(input)));
@@ -155,21 +162,30 @@ export class MelhorEnvioLabels {
   }
 
   private ensureGenerated(id: string, body: unknown): void {
-    const generated = this.parse(generateSchema, body)[id];
-    if (generated?.status) return;
-    throw new ShippingLabelRejectedError(generated?.message ?? FALLBACK_REASON);
+    const generated = generatedLabelSchema.safeParse(this.parse(generateSchema, body)[id]);
+    if (generated.data?.status) return;
+    throw new ShippingLabelRejectedError(generated.data?.message ?? FALLBACK_REASON);
   }
 
   private async trackingOf(id: string): Promise<PurchasedLabel> {
-    const order = this.parse(
-      orderSchema,
-      await this.client.sendOk({
-        path: `${API}/orders/${id}`,
-        failureMessage: LABEL_FAILURE_MESSAGE,
-      }),
-    );
+    const order = await this.generatedOrderOf(id);
     const trackingCode = order.tracking ?? order.self_tracking ?? id;
     return { labelId: id, trackingCode, trackingUrl: trackingUrlOf(trackingCode) };
+  }
+
+  private async generatedOrderOf(id: string, attempt = 1): Promise<GeneratedOrder> {
+    const order = await this.orderOf(id);
+    if (order.tracking || attempt >= TRACKING_ATTEMPTS) return order;
+    await this.pause(TRACKING_RETRY_MS);
+    return this.generatedOrderOf(id, attempt + 1);
+  }
+
+  private async orderOf(id: string): Promise<GeneratedOrder> {
+    const order = await this.client.sendOk({
+      path: `${API}/orders/${id}`,
+      failureMessage: LABEL_FAILURE_MESSAGE,
+    });
+    return this.parse(orderSchema, order);
   }
 
   private request(path: string, body: unknown): MelhorEnvioRequest {

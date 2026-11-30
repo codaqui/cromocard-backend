@@ -28,14 +28,24 @@ function providerWith(routes: Record<string, Route>) {
     if (!key) return Promise.reject(new TypeError(`sem rota para ${url}`));
     return Promise.resolve(routes[key]?.(url, init) ?? json({}, 404));
   });
-  const provider = new MelhorEnvioShippingProvider({ baseUrl: BASE, token: 'token-teste', fetch });
-  return { provider, fetch };
+  const pause = vi.fn<(milliseconds: number) => Promise<void>>().mockResolvedValue(undefined);
+  const provider = new MelhorEnvioShippingProvider({
+    baseUrl: BASE,
+    token: 'token-teste',
+    fetch,
+    pause,
+  });
+  return { provider, fetch, pause };
 }
 
 const happyRoutes = (overrides: Record<string, Route> = {}): Record<string, Route> => ({
   '/api/v2/me/cart': () => json({ id: 'ord-123' }),
   '/api/v2/me/shipment/checkout': () => json({ purchase: { id: 'pur-1' } }),
-  '/api/v2/me/shipment/generate': () => json({ 'ord-123': { status: true, message: 'Gerada' } }),
+  '/api/v2/me/shipment/generate': () =>
+    json({
+      generate_key: 'a359cdea-752e-4c4b-a18c-d2b42347ba46',
+      'ord-123': { message: 'Envio encaminhado para geração', status: true },
+    }),
   '/api/v2/me/orders/ord-123': () => json({ tracking: 'AA123456789BR', self_tracking: 'ME123' }),
   ...overrides,
 });
@@ -63,7 +73,7 @@ describe('MelhorEnvioShippingProvider — etiqueta (CCD109)', () => {
     expect(bodyOf(fetch, '/api/v2/me/shipment/checkout')).toEqual({ orders: ['ord-123'] });
   });
 
-  it('R5: manda envio não comercial com declaração de conteúdo, CPF e telefone só com dígitos e o valor declarado em reais', async () => {
+  it('R5: manda envio não comercial com declaração de conteúdo, CPF e telefone só com dígitos, o valor declarado em reais e o seguro limitado a R$ 1.000,00', async () => {
     const { provider, fetch } = providerWith(happyRoutes());
 
     await provider.purchaseLabel(labelInput());
@@ -93,7 +103,7 @@ describe('MelhorEnvioShippingProvider — etiqueta (CCD109)', () => {
       products: [{ name: 'Charizard VMAX #SV107', quantity: 1, unitary_value: 1750 }],
       volumes: [{ height: 2, width: 11, length: 16, weight: 0.1 }],
       options: {
-        insurance_value: 1750,
+        insurance_value: 1000,
         receipt: false,
         own_hand: false,
         reverse: false,
@@ -130,6 +140,37 @@ describe('MelhorEnvioShippingProvider — etiqueta (CCD109)', () => {
     });
   });
 
+  it('espera o código da transportadora, que o Melhor Envio preenche segundos depois da geração', async () => {
+    const replies = [
+      { tracking: null, self_tracking: null },
+      { tracking: null, self_tracking: null },
+      { tracking: 'QH60994526BR', self_tracking: 'ME26006S7Y1BR' },
+    ];
+    const { provider, pause } = providerWith(
+      happyRoutes({ '/api/v2/me/orders/ord-123': () => json(replies.shift()) }),
+    );
+
+    await expect(provider.purchaseLabel(labelInput())).resolves.toMatchObject({
+      trackingCode: 'QH60994526BR',
+    });
+    expect(pause.mock.calls).toEqual([[1000], [1000]]);
+  });
+
+  it('para de esperar depois de 5 consultas e fica com o rastreio do Melhor Envio', async () => {
+    const { provider, fetch, pause } = providerWith(
+      happyRoutes({
+        '/api/v2/me/orders/ord-123': () => json({ tracking: null, self_tracking: 'ME123' }),
+      }),
+    );
+
+    await expect(provider.purchaseLabel(labelInput())).resolves.toMatchObject({
+      trackingCode: 'ME123',
+    });
+    const orderReads = fetch.mock.calls.filter(([url]) => urlOf(url).endsWith('/orders/ord-123'));
+    expect(orderReads).toHaveLength(5);
+    expect(pause).toHaveBeenCalledTimes(4);
+  });
+
   it.each<[string, Record<string, Route>, string]>([
     [
       'o carrinho responde 422 com o erro do campo',
@@ -159,8 +200,21 @@ describe('MelhorEnvioShippingProvider — etiqueta (CCD109)', () => {
       'Agência inválida.',
     ],
     [
+      'a geração não sai, mesmo com o generate_key ao lado',
+      {
+        '/api/v2/me/shipment/generate': () =>
+          json({ generate_key: 'k-1', 'ord-123': { status: false, message: 'Agência inválida.' } }),
+      },
+      'Agência inválida.',
+    ],
+    [
       'a geração não traz o pedido',
-      { '/api/v2/me/shipment/generate': () => json({}) },
+      { '/api/v2/me/shipment/generate': () => json({ generate_key: 'k-1' }) },
+      'Etiqueta recusada pelo Melhor Envio.',
+    ],
+    [
+      'a geração traz o pedido num formato inesperado',
+      { '/api/v2/me/shipment/generate': () => json({ 'ord-123': 'gerada' }) },
       'Etiqueta recusada pelo Melhor Envio.',
     ],
   ])('CA5: recusa com o motivo quando %s', async (_case, overrides, reason) => {
