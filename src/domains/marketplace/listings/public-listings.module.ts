@@ -1,0 +1,19 @@
+import { prisma } from '@/lib/prisma';
+import type { DomainModule } from '@/shared/types/domain-module';
+
+import { listingsService } from './listings.module';
+import { PublicListingsController } from './public-listings.controller';
+import { PrismaPublicListingsRepository } from './public-listings.repository';
+import { createPublicListingsRoutes } from './public-listings.routes';
+import { PublicListingsService } from './public-listings.service';
+import { registerPublicListingsDocs } from './public-listings.swagger';
+
+export const publicListingsModule: DomainModule = {
+  basePath: '/listings',
+  router: createPublicListingsRoutes(
+    new PublicListingsController(
+      new PublicListingsService(new PrismaPublicListingsRepository(prisma), listingsService),
+    ),
+  ),
+  registerDocs: registerPublicListingsDocs,
+};
