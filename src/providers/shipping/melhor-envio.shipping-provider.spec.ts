@@ -92,7 +92,7 @@ describe('MelhorEnvioShippingProvider', () => {
     ]);
   });
 
-  it('chama o calculate com o token, os CEPs só com dígitos, a caixa, o valor declarado em reais e o tempo limite', async () => {
+  it('chama o calculate com o token, os CEPs só com dígitos, a caixa, o valor declarado em reais, os serviços dos Correios e da Jadlog e o tempo limite', async () => {
     const { provider, fetch } = providerReplying(() => Promise.resolve(json([])));
 
     await provider.quote(input);
@@ -110,6 +110,7 @@ describe('MelhorEnvioShippingProvider', () => {
       to: { postal_code: '20040020' },
       package: { height: 2, width: 11, length: 16, weight: 0.1 },
       options: { insurance_value: 150, receipt: false, own_hand: false },
+      services: '1,2,3,4,17',
     });
   });
 
