@@ -301,10 +301,15 @@ describe('rascunho de carta (CCD106)', () => {
   });
 
   it('CA1, R3: o rascunho fica fora da busca de cartas, do perfil, do total do álbum e da contagem da franquia', async () => {
+    const franchise = await prisma.category.create({ data: { name: `${MARKER} só rascunho` } });
     const album = await prisma.album.create({
-      data: { title: `${MARKER} Fossil`, categoryId: publishable.categoryId },
+      data: { title: `${MARKER} Fossil`, categoryId: franchise.id },
     });
-    const draft = await createDraft({ name: `${MARKER} Invisível`, albumId: album.id });
+    const draft = await createDraft({
+      name: `${MARKER} Invisível`,
+      albumId: album.id,
+      categoryId: franchise.id,
+    });
     const customer = {
       Authorization: `Bearer ${signAccessToken({ id: crypto.randomUUID(), role: 'CUSTOMER' })}`,
     };
@@ -319,11 +324,7 @@ describe('rascunho de carta (CCD106)', () => {
     expect((search.body as { meta: { total: number } }).meta.total).toBe(0);
     expect(profile.status).toBe(404);
     expect((await prisma.album.findUniqueOrThrow({ where: { id: album.id } })).totalCards).toBe(0);
-    expect(counted.find(({ id }) => id === publishable.categoryId)?.cardsCount ?? 0).toBe(
-      await prisma.card.count({
-        where: { categoryId: publishable.categoryId, status: 'ACTIVE', deletedAt: null },
-      }),
-    );
+    expect(counted.find(({ id }) => id === franchise.id)?.cardsCount).toBe(0);
   });
 
   it('R3: depois de publicado, o rascunho entra no total do álbum', async () => {

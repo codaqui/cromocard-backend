@@ -1005,7 +1005,7 @@ describe('CatalogService', () => {
       expect(error).toMatchObject(numberTaken('004'));
     });
 
-    it('CA6: devolve as cartas com o mesmo nome como possíveis duplicatas', async () => {
+    it('repassa ao repository a busca de possíveis duplicatas', async () => {
       const draft = await newDraft();
 
       const duplicates = await service.findCardDuplicates({ name: 'Charizard' });
