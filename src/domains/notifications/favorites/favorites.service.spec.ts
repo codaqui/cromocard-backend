@@ -246,8 +246,7 @@ function setup() {
 const card = (id: string): FavoriteRef => ({ target: 'cards', id });
 const album = (id: string): FavoriteRef => ({ target: 'albums', id });
 const group = (id: string): FavoriteRef => ({ target: 'groups', id });
-const groupItems = (items: unknown[]) => items as FavoriteGroupItem[];
-const groupNames = (items: unknown[]) => groupItems(items).map((item) => item.group.name);
+const groupNames = (items: FavoriteGroupItem[]) => items.map((item) => item.group.name);
 const query = (input: Record<string, unknown> = {}) => listFavoritesQuerySchema.parse(input);
 const cardNames = (items: FavoriteCardItem[]) => items.map((item) => item.card.name);
 
@@ -510,7 +509,7 @@ describe('FavoritesService: grupos (CCD057)', () => {
 
     const { items, meta } = await service.list(USER, 'groups', query());
 
-    expect(groupItems(items)).toEqual([
+    expect(items).toEqual([
       {
         id: 'fav-2',
         favoritedAt: 't2',
@@ -533,7 +532,7 @@ describe('FavoritesService: grupos (CCD057)', () => {
 
     const { items } = await service.list(OTHER, 'groups', query());
 
-    expect(groupItems(items).map((item) => item.muted)).toEqual([false]);
+    expect(items.map((item) => item.muted)).toEqual([false]);
   });
 
   it('CA10: o grupo some da lista de quem sai, o favorito continua ativo e volta quando a pessoa entra de novo', async () => {
