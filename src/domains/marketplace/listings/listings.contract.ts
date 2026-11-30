@@ -1,12 +1,13 @@
 import type { Paginated } from '@/shared/utils/pagination';
 
 import type { ListCardListingsQuery } from './listings.validator';
+import type { SellerLocation } from './seller-location';
 
 export interface ListingSummary {
   id: string;
   price: string;
   condition: { name: string } | null;
-  seller: { id: string; username: string | null };
+  seller: { id: string; username: string | null; location: SellerLocation | null };
 }
 
 export interface CardListingsSummary {

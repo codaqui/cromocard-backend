@@ -104,4 +104,27 @@ describe('seedMarketplace', () => {
 
     expect(sizes()).toEqual(first);
   });
+
+  it('dá endereço principal a todo vendedor com anúncio, para o frete ter CEP de origem (L10)', async () => {
+    const { prisma, tableOf } = memoryDatabase();
+
+    await seedMarketplace(prisma);
+
+    const sellers = new Set([...tableOf('listing').values()].map(({ sellerId }) => sellerId));
+    const withPrimary = new Set(
+      [...tableOf('address').values()]
+        .filter(({ isPrimary, deletedAt }) => isPrimary && !deletedAt)
+        .map(({ userId }) => userId),
+    );
+    expect([...sellers].filter((seller) => !withPrimary.has(seller))).toEqual([]);
+  });
+
+  it('tem um anúncio da Messi esgotado, ainda ativo (R16)', async () => {
+    const { prisma, tableOf } = memoryDatabase();
+
+    await seedMarketplace(prisma);
+
+    const soldOut = tableOf('listing').get(seedId(SeedNamespace.listings, 'fabio-messi'));
+    expect(soldOut).toMatchObject({ status: 'ACTIVE', availableQuantity: 0 });
+  });
 });
