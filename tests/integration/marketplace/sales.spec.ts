@@ -417,7 +417,10 @@ describe('POST /api/v1/shipping/webhook — entrega (CCD110)', () => {
     const id = await shippedWithLabel(labelId);
     const { code } = await orderOf(id);
 
-    const res = await send('order.delivered', { id: labelId, delivered_at: '2026-11-22 15:40:00' });
+    const res = await send('order.delivered', {
+      id: labelId,
+      delivered_at: '2026-11-22T18:40:00+00:00',
+    });
     await settle();
 
     expect(res.status).toBe(200);
@@ -437,11 +440,11 @@ describe('POST /api/v1/shipping/webhook — entrega (CCD110)', () => {
   it('CA2: o mesmo aviso de novo responde 200, não muda a data e não repete o e-mail', async () => {
     const labelId = `repetida-${marker}`;
     const id = await shippedWithLabel(labelId);
-    await send('order.delivered', { id: labelId, delivered_at: '2026-11-22 15:40:00' });
+    await send('order.delivered', { id: labelId, delivered_at: '2026-11-22T18:40:00+00:00' });
 
     const again = await send('order.delivered', {
       id: labelId,
-      delivered_at: '2026-11-23 09:00:00',
+      delivered_at: '2026-11-23T12:00:00+00:00',
     });
     await settle();
 
@@ -476,7 +479,7 @@ describe('POST /api/v1/shipping/webhook — entrega (CCD110)', () => {
     const labelId = `problema-${marker}`;
     const id = await shippedWithLabel(labelId, { problemReportedAt: hoursAgo(30) });
 
-    await send('order.delivered', { id: labelId, delivered_at: '2026-11-01 10:00:00' });
+    await send('order.delivered', { id: labelId, delivered_at: '2026-11-01T13:00:00+00:00' });
     await paymentReleaseService.releaseDue();
 
     expect(await orderOf(id)).toMatchObject({

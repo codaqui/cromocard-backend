@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 describe('shipmentEventFromSignedBody: postagem (CCD109, R21)', () => {
-  it('CA21: devolve a etiqueta, a data da postagem no fuso de Brasília e o código da transportadora', () => {
+  it('CA21: devolve a etiqueta, a data da postagem sem fuso lida como UTC e o código da transportadora', () => {
     const body = eventOf('order.posted', {
       id: 'ord-123',
       tracking: 'AA123456789BR',
@@ -27,16 +27,22 @@ describe('shipmentEventFromSignedBody: postagem (CCD109, R21)', () => {
     expect(read(body)).toEqual({
       type: 'posted',
       labelId: 'ord-123',
-      at: new Date('2026-11-20T17:30:00Z'),
+      at: new Date('2026-11-20T14:30:00Z'),
       trackingCode: 'AA123456789BR',
     });
   });
 
-  it('aceita a data com fuso explícito', () => {
-    const body = eventOf('order.posted', { id: 'ord-123', posted_at: '2026-11-20T09:15:00Z' });
+  it.each(['2026-11-20T09:15:00Z', '2026-11-20T09:15:00+00:00', '2026-11-20T06:15:00-03:00'])(
+    'aceita a data com fuso explícito %s, o formato da documentação do webhook',
+    (postedAt) => {
+      const body = eventOf('order.posted', { id: 'ord-123', posted_at: postedAt });
 
-    expect(read(body)).toMatchObject({ at: new Date('2026-11-20T09:15:00Z'), trackingCode: null });
-  });
+      expect(read(body)).toMatchObject({
+        at: new Date('2026-11-20T09:15:00Z'),
+        trackingCode: null,
+      });
+    },
+  );
 
   it.each([
     ['sem a data', { id: 77, tracking: null }],
@@ -54,7 +60,7 @@ describe('shipmentEventFromSignedBody: postagem (CCD109, R21)', () => {
 });
 
 describe('shipmentEventFromSignedBody: entrega (CCD110, R1)', () => {
-  it('CA1: devolve a etiqueta e a data da entrega no fuso de Brasília', () => {
+  it('CA1: devolve a etiqueta e a data da entrega sem fuso lida como UTC', () => {
     const body = eventOf('order.delivered', {
       id: 'ord-123',
       delivered_at: '2026-11-22 15:40:00',
@@ -63,7 +69,7 @@ describe('shipmentEventFromSignedBody: entrega (CCD110, R1)', () => {
     expect(read(body)).toEqual({
       type: 'delivered',
       labelId: 'ord-123',
-      at: new Date('2026-11-22T18:40:00Z'),
+      at: new Date('2026-11-22T15:40:00Z'),
     });
   });
 

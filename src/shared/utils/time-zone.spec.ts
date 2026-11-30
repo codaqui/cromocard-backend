@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   BRASILIA_TIME_ZONE,
-  localDateTimeIn,
   monthIn,
   monthsWithin,
+  offsetlessDateTimeAsUtc,
   startOfDayIn,
   startOfMonthIn,
 } from './time-zone';
@@ -47,19 +47,17 @@ describe('time-zone', () => {
     expect(monthsWithin(range, BRASILIA_TIME_ZONE)).toEqual(['2026-11', '2026-12', '2027-01']);
   });
 
-  it('CA1: lê a data sem fuso do Melhor Envio como a hora de Brasília', () => {
-    expect(localDateTimeIn('2026-11-20 14:30:00', BRASILIA_TIME_ZONE)).toEqual(
-      new Date('2026-11-20T17:30:00Z'),
+  it('CA1: lê a data sem fuso como UTC, o fuso em que a API do Melhor Envio responde', () => {
+    expect(offsetlessDateTimeAsUtc('2026-11-30 18:05:07')).toEqual(
+      new Date('2026-11-30T18:05:07Z'),
     );
-    expect(localDateTimeIn('2026-11-20T23:15', BRASILIA_TIME_ZONE)).toEqual(
-      new Date('2026-11-21T02:15:00Z'),
-    );
+    expect(offsetlessDateTimeAsUtc('2026-11-20T23:15')).toEqual(new Date('2026-11-20T23:15:00Z'));
   });
 
   it.each(['2026-11-20T14:30:00Z', '20/11/2026 14:30', '2026-13-01 10:00:00', ''])(
     'devolve null para %j, que não é data e hora sem fuso',
     (value) => {
-      expect(localDateTimeIn(value, BRASILIA_TIME_ZONE)).toBeNull();
+      expect(offsetlessDateTimeAsUtc(value)).toBeNull();
     },
   );
 

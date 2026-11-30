@@ -36,16 +36,14 @@ export function startOfDayIn(instant: Date, timeZone: string): Date {
   return new Date(midnightAsUtc - offsetInMs(new Date(midnightAsUtc), timeZone));
 }
 
-const LOCAL_DATE_TIME = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?::(\d{2}))?$/;
+const OFFSETLESS_DATE_TIME = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?::(\d{2}))?$/;
 
-/** Lê `AAAA-MM-DD HH:MM[:SS]`, sem fuso, como a hora daquele fuso; `null` fora do formato. */
-export function localDateTimeIn(value: string, timeZone: string): Date | null {
-  const match = LOCAL_DATE_TIME.exec(value.trim());
+export function offsetlessDateTimeAsUtc(value: string): Date | null {
+  const match = OFFSETLESS_DATE_TIME.exec(value.trim());
   if (!match) return null;
   const [, date, time, seconds = '00'] = match;
   const asUtc = Date.parse(`${date}T${time}:${seconds}Z`);
-  if (Number.isNaN(asUtc)) return null;
-  return new Date(asUtc - offsetInMs(new Date(asUtc), timeZone));
+  return Number.isNaN(asUtc) ? null : new Date(asUtc);
 }
 
 export function startOfMonthIn(instant: Date, timeZone: string): Date {

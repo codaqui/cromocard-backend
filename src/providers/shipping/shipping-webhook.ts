@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 
 import { logger } from '@/config/logger';
 import { z } from '@/lib/zod';
-import { BRASILIA_TIME_ZONE, localDateTimeIn } from '@/shared/utils/time-zone';
+import { offsetlessDateTimeAsUtc } from '@/shared/utils/time-zone';
 
 import { InvalidShippingSignatureError } from './shipping.errors';
 import type { ShipmentEvent } from './shipping.provider';
@@ -33,7 +33,7 @@ function isSigned(rawBody: Buffer, signature: string | undefined, secret: string
 }
 
 function eventDateOf(value: string | null | undefined): Date {
-  const parsed = value ? (localDateTimeIn(value, BRASILIA_TIME_ZONE) ?? new Date(value)) : null;
+  const parsed = value ? (offsetlessDateTimeAsUtc(value) ?? new Date(value)) : null;
   return parsed && !Number.isNaN(parsed.getTime()) ? parsed : new Date();
 }
 

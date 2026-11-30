@@ -318,11 +318,11 @@ describe('MelhorEnvioShippingProvider — webhook (CCD109 e CCD110)', () => {
     );
   });
 
-  it('CCD110 CA1: lê a entrega com a data no fuso de Brasília', () => {
+  it('CCD110 CA1: lê a entrega com a data no formato do webhook, em ISO com fuso', () => {
     const body = Buffer.from(
       JSON.stringify({
         event: 'order.delivered',
-        data: { id: 'ord-123', delivered_at: '2026-11-22 09:00:00' },
+        data: { id: 'ord-123', delivered_at: '2026-11-22T12:00:00+00:00' },
       }),
     );
 

@@ -42,7 +42,7 @@ describe('ShippingEventsService (CCD109, R21; CCD110, R1 e R22)', () => {
     const { body, signature } = signed('order.posted', {
       id: 'fake-1',
       tracking: 'AA123456789BR',
-      posted_at: '2026-11-20 06:15:00',
+      posted_at: '2026-11-20T09:15:00+00:00',
     });
 
     await service.receive(body, signature);
@@ -60,7 +60,7 @@ describe('ShippingEventsService (CCD109, R21; CCD110, R1 e R22)', () => {
     const { service, postings, deliveries } = eventsServiceWith();
     const { body, signature } = signed('order.delivered', {
       id: 'fake-1',
-      delivered_at: '2026-11-22 15:40:00',
+      delivered_at: '2026-11-22T18:40:00+00:00',
     });
 
     await service.receive(body, signature);
