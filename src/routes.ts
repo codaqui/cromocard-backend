@@ -9,6 +9,7 @@ import {
   contactBlocksModule,
   contactReportsModule,
 } from '@/domains/chat/contact-moderation.module';
+import { listingContactModule } from '@/domains/chat/listing-contact.module';
 import { authModule, authService } from '@/domains/auth/auth.module';
 import { cardsModule } from '@/domains/catalog/cards/cards.module';
 import { listingDetailModule } from '@/domains/marketplace/listings/listing-detail.module';
@@ -30,6 +31,7 @@ import { communityAdminModule } from '@/domains/community/community.module';
 import { sellerListingsModule } from '@/domains/marketplace/listings/seller-listings.module';
 import { salesModule, shippingWebhookModule } from '@/domains/marketplace/sales/sales.module';
 import { uploadsModule } from '@/domains/uploads/uploads.module';
+import { favoritesModule } from '@/domains/notifications/favorites/favorites.module';
 import {
   globalNotificationsModule,
   notificationPreferencesModule,
@@ -68,6 +70,7 @@ const sharedModules: DomainModule[] = [
   globalNotificationsModule,
   notificationsModule,
   notificationPreferencesModule,
+  favoritesModule,
   sellerVerificationsModule,
   chatModule,
   contactBlocksModule,
@@ -76,6 +79,7 @@ const sharedModules: DomainModule[] = [
   sellerListingsModule,
   salesModule,
   shippingWebhookModule,
+  listingContactModule,
 ];
 
 export interface RoutesOptions {
