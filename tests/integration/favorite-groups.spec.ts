@@ -134,6 +134,20 @@ describe('Favoritar grupo (CCD057)', () => {
     expect(responses.map(({ status }) => status)).toEqual([401, 401, 401, 401]);
   });
 
+  it('o administrador recebe 403 FORBIDDEN nas rotas de grupo, mesmo sendo membro, e nada é gravado', async () => {
+    const admin = as(signAccessToken({ id: users.member.id, role: 'ADMIN' }));
+    const responses = await Promise.all([
+      request(app).put(`${FAVORITES}/groups/${groupIds.trocas}`).set(admin),
+      request(app).get(`${FAVORITES}/groups/${groupIds.trocas}`).set(admin),
+      request(app).delete(`${FAVORITES}/groups/${groupIds.trocas}`).set(admin),
+      request(app).get(`${FAVORITES}/groups`).set(admin),
+    ]);
+
+    expect(responses.map(({ status }) => status)).toEqual([403, 403, 403, 403]);
+    expect(new Set(responses.map(errorOf))).toEqual(new Set(['FORBIDDEN']));
+    expect(await savedRows(groupIds.trocas)).toEqual([]);
+  });
+
   it('CA1: o membro favorita o grupo, grava type GROUP só com o group_id e o estado vira favoritado', async () => {
     expect(await stateOf(groupIds.trocas)).toEqual({ favorited: false });
 
