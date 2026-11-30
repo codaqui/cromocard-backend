@@ -8,6 +8,7 @@ import { digitsOfZipCode } from './zip-code';
 
 const CALCULATE_PATH = '/api/v2/me/shipment/calculate';
 const CARRIERS: readonly Carrier[] = ['Correios', 'Jadlog'];
+const QUOTED_SERVICES = '1,2,3,4,17';
 const CENTS_PER_REAL = 100;
 
 const moneyInCents = z
@@ -76,6 +77,7 @@ function calculateBodyOf({
       receipt: false,
       own_hand: false,
     },
+    services: QUOTED_SERVICES,
   };
 }
 
