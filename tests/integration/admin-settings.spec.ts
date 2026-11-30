@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createApp } from '@/app';
 import { SETTING_KEYS } from '@/domains/admin/settings/setting-schemas';
+import { cardCounts } from '@/domains/catalog/catalog.module';
 import { signAccessToken } from '@/lib/jwt';
 import { prisma } from '@/lib/prisma';
 import { slugify } from '@/lib/slug';
@@ -381,6 +382,8 @@ describe('ordem das categorias padrão', () => {
         { name: `${MARKER} direta`, categoryId: categories.pokemon },
       ],
     });
+    // As cartas entram direto no banco, sem o service que limpa o cache da contagem (ADR-083).
+    cardCounts.clear();
     await asAdmin().patch('/default-categories', {
       categories: [{ id: categories.pokemon, backImageUrl: null }],
     });

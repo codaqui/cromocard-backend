@@ -1,7 +1,7 @@
 import type { Transaction, TransactionRunner } from '@/lib/transaction';
 
 import type { CardIdentity, CardsRepository } from './catalog-cards.repository';
-import type { CardUsage, CatalogAuditLog } from './catalog.ports';
+import type { CardCountsCache, CardUsage, CatalogAuditLog } from './catalog.ports';
 import type { BulkDeleteCardsInput } from './catalog.validator';
 
 export interface BulkDeleteResult {
@@ -15,6 +15,7 @@ export interface CardsBulkDeleteDeps {
   cards: BulkDeletableCards;
   auditLog: CatalogAuditLog;
   cardUsage: CardUsage;
+  cardCountsCache: CardCountsCache;
   runInTransaction: TransactionRunner;
 }
 
@@ -43,11 +44,12 @@ export class CardsBulkDeleteService {
     return { deleted, skipped } satisfies BulkDeleteResult;
   }
 
-  private removeAndAudit(removal: CardsRemoval): Promise<void> {
-    return this.deps.runInTransaction(async (tx) => {
+  private async removeAndAudit(removal: CardsRemoval): Promise<void> {
+    await this.deps.runInTransaction(async (tx) => {
       await this.deps.cards.softDeleteMany(removal.cardIds, tx);
       await this.audit(removal, tx);
     });
+    this.deps.cardCountsCache.clear();
   }
 
   private async audit({ adminId, cardIds, reason }: CardsRemoval, tx: Transaction) {

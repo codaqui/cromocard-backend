@@ -32,7 +32,7 @@ import {
   SlugTakenError,
 } from './catalog.errors';
 import type { CatalogSummary, CatalogSummaryRepository } from './catalog-summary.repository';
-import type { CardUsage } from './catalog.ports';
+import type { CardCountsCache, CardUsage } from './catalog.ports';
 import { CatalogService } from './catalog.service';
 import type {
   CreateAlbumInput,
@@ -264,6 +264,14 @@ class InMemoryCategoriesRepository implements CategoriesRepository {
   }
 }
 
+class CountsCacheSpy implements CardCountsCache {
+  clears = 0;
+
+  clear(): void {
+    this.clears += 1;
+  }
+}
+
 class InMemoryCardCounts implements CategoryCardCounts {
   totals = new Map<string, number>();
 
@@ -341,6 +349,7 @@ describe('CatalogService', () => {
   let auditLog: InMemoryAuditLog;
   let cardUsage: InMemoryCardUsage;
   let cardCounts: InMemoryCardCounts;
+  let cardCountsCache: CountsCacheSpy;
   let service: CatalogService;
   let franchise: Stored<Category>;
 
@@ -352,11 +361,13 @@ describe('CatalogService', () => {
     auditLog = new InMemoryAuditLog();
     cardUsage = new InMemoryCardUsage();
     cardCounts = new InMemoryCardCounts();
+    cardCountsCache = new CountsCacheSpy();
     service = new CatalogService({
       albums,
       cards,
       categories,
       cardCounts,
+      cardCountsCache,
       references,
       auditLog,
       summary: new FixedCatalogSummary(SUMMARY),
@@ -922,6 +933,43 @@ describe('CatalogService', () => {
     it('R15: lista as raridades e os idiomas do seed', async () => {
       await expect(service.listRarities()).resolves.toEqual(references.rarities);
       await expect(service.listLanguages()).resolves.toEqual(references.languages);
+    });
+  });
+
+  describe('contagem de cartas em cache (ADR-083)', () => {
+    it('limpa o cache a cada escrita de álbum', async () => {
+      const album = await newAlbum();
+      await service.updateAlbum(ADMIN_ID, album.id, { publisher: 'Panini' });
+      await service.deleteAlbum(ADMIN_ID, album.id);
+
+      expect(cardCountsCache.clears).toBe(3);
+    });
+
+    it('limpa o cache a cada escrita de carta', async () => {
+      const card = await newCard();
+      await service.updateCard(ADMIN_ID, card.id, { name: 'Raichu' });
+      await service.deleteCard(ADMIN_ID, card.id);
+
+      expect(cardCountsCache.clears).toBe(3);
+    });
+
+    it('limpa o cache a cada escrita de categoria', async () => {
+      const category = await service.createCategory(ADMIN_ID, { name: 'Futebol' });
+      await service.updateCategory(ADMIN_ID, category.id, { name: 'Esportes' });
+      await service.deleteCategory(ADMIN_ID, category.id);
+
+      expect(cardCountsCache.clears).toBe(3);
+    });
+
+    it('não limpa o cache nas leituras nem na escrita recusada', async () => {
+      const category = await service.createCategory(ADMIN_ID, { name: 'Futebol' });
+      cardCountsCache.clears = 0;
+
+      await service.listCategories(PAGE);
+      await service.findCategory(category.id);
+      await expect(service.deleteAlbum(ADMIN_ID, crypto.randomUUID())).rejects.toThrow();
+
+      expect(cardCountsCache.clears).toBe(0);
     });
   });
 });
