@@ -19,6 +19,7 @@ import type { ListCollectionCardsQuery } from './collection.validator';
 
 export const PRICE_WINDOW_DAYS = 30;
 const CENTS_PER_REAL = 100;
+const MAX_PERCENTAGE = 100;
 
 export interface CollectionServiceDeps {
   collections: CollectionRepository;
@@ -86,12 +87,6 @@ function collectorOf({ name, createdAt }: CollectionOwner) {
   return { firstName, memberSince: memberSinceFormat.format(createdAt) };
 }
 
-function averageProgressOf(albums: ActiveAlbum[]): number {
-  if (albums.length === 0) return 0;
-  const progress = albums.map(({ progressPercentage }) => progressPercentage.toNumber());
-  return roundTo(sum(progress) / albums.length, 2);
-}
-
 function cardTotalsOf(albums: ActiveAlbum[], marks: AlbumMarks[]): CardTotals {
   const total = sum(albums.map(({ album }) => album.totalCards));
   const owned = sum(marks.map((mark) => mark.owned));
@@ -115,15 +110,22 @@ function pickFeatured(albums: ActiveAlbum[], marks: AlbumMarks[]): ActiveAlbum |
   );
 }
 
-function progressOf(
-  { albumId, album, progressPercentage }: ActiveAlbum,
-  marks: AlbumMarks[],
-): AlbumProgress {
-  return {
-    ownedCards: marks.find((mark) => mark.albumId === albumId)?.owned ?? 0,
-    totalCards: album.totalCards,
-    percentage: progressPercentage.toNumber(),
-  };
+/** Possuídas ÷ total × 100 (CCD014 R9), com 2 casas: 0 sem total e no máximo 100. */
+function percentageOf(ownedCards: number, totalCards: number): number {
+  if (totalCards <= 0) return 0;
+  return roundTo(Math.min((ownedCards / totalCards) * 100, MAX_PERCENTAGE), 2);
+}
+
+function progressOf({ albumId, album }: ActiveAlbum, marks: AlbumMarks[]): AlbumProgress {
+  const ownedCards = marks.find((mark) => mark.albumId === albumId)?.owned ?? 0;
+  const { totalCards } = album;
+  return { ownedCards, totalCards, percentage: percentageOf(ownedCards, totalCards) };
+}
+
+function averageProgressOf(albums: ActiveAlbum[], marks: AlbumMarks[]): number {
+  if (albums.length === 0) return 0;
+  const percentages = albums.map((album) => progressOf(album, marks).percentage);
+  return roundTo(sum(percentages) / albums.length, 2);
 }
 
 function featuredAlbumOf(albums: ActiveAlbum[], marks: AlbumMarks[]): FeaturedAlbum | null {
@@ -171,7 +173,7 @@ export class CollectionService implements AlbumProgressReader {
     return {
       collector: collectorOf(owner),
       activeAlbums: albums.length,
-      averageProgress: averageProgressOf(albums),
+      averageProgress: averageProgressOf(albums, marks),
       cards: cardTotalsOf(albums, marks),
       estimatedValue,
       featuredAlbum: featuredAlbumOf(albums, marks),
