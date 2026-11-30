@@ -3,11 +3,13 @@ import { CardStatus, ListingStatus, UserStatus } from '@/generated/prisma/enums'
 import { toSkipTake } from '@/shared/utils/pagination';
 import { notDeleted } from '@/shared/utils/soft-delete';
 
-import type { ListPublicListingsQuery } from './public-listings.validator';
+import type { ListPublicListingsQuery, PublicListingsSort } from './public-listings.validator';
 
 const LISTING_ORDER = {
   '-createdAt': [{ createdAt: 'desc' }, { id: 'desc' }],
-} satisfies Record<ListPublicListingsQuery['sort'], Prisma.ListingOrderByWithRelationInput[]>;
+  price: [{ price: 'asc' }, { id: 'asc' }],
+  '-price': [{ price: 'desc' }, { id: 'desc' }],
+} satisfies Record<PublicListingsSort, Prisma.ListingOrderByWithRelationInput[]>;
 
 const publicListingWhere: Prisma.ListingWhereInput = {
   ...notDeleted,
@@ -16,6 +18,48 @@ const publicListingWhere: Prisma.ListingWhereInput = {
   seller: { is: { ...notDeleted, status: UserStatus.ACTIVE } },
   card: { is: { ...notDeleted, status: CardStatus.ACTIVE } },
 };
+
+export type PublicListingsFilter = Omit<ListPublicListingsQuery, 'categoryId'> & {
+  categoryIds?: string[];
+};
+
+const insensitive = (term: string) => ({ contains: term, mode: 'insensitive' as const });
+
+function categoryWhere(categoryIds?: string[]): Prisma.ListingWhereInput {
+  if (!categoryIds) return {};
+  return {
+    card: {
+      is: {
+        OR: [
+          { categoryId: { in: categoryIds } },
+          { categoryId: null, album: { is: { categoryId: { in: categoryIds } } } },
+        ],
+      },
+    },
+  };
+}
+
+function searchWhere(term?: string): Prisma.ListingWhereInput {
+  if (!term) return {};
+  return {
+    card: {
+      is: { OR: [{ name: insensitive(term) }, { album: { is: { title: insensitive(term) } } }] },
+    },
+  };
+}
+
+function filteredWhere(filter: PublicListingsFilter): Prisma.ListingWhereInput {
+  const { conditionId, minPrice, maxPrice } = filter;
+  return {
+    AND: [
+      publicListingWhere,
+      categoryWhere(filter.categoryIds),
+      searchWhere(filter.q),
+      conditionId ? { conditionId } : {},
+      { price: { gte: minPrice, lte: maxPrice } },
+    ],
+  };
+}
 
 const publicListingSelect = {
   id: true,
@@ -57,22 +101,23 @@ export interface MostWantedRecord {
 }
 
 export interface PublicListingsRepository {
-  findRecent(query: ListPublicListingsQuery): Promise<PublicListingPage>;
+  findPage(filter: PublicListingsFilter): Promise<PublicListingPage>;
   findMostWanted(since: Date, limit: number): Promise<MostWantedRecord[]>;
 }
 
 export class PrismaPublicListingsRepository implements PublicListingsRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async findRecent(query: ListPublicListingsQuery): Promise<PublicListingPage> {
+  async findPage(filter: PublicListingsFilter): Promise<PublicListingPage> {
+    const where = filteredWhere(filter);
     const [items, total] = await this.prisma.$transaction([
       this.prisma.listing.findMany({
-        where: publicListingWhere,
+        where,
         select: publicListingSelect,
-        orderBy: LISTING_ORDER[query.sort],
-        ...toSkipTake(query),
+        orderBy: LISTING_ORDER[filter.sort],
+        ...toSkipTake(filter),
       }),
-      this.prisma.listing.count({ where: publicListingWhere }),
+      this.prisma.listing.count({ where }),
     ]);
     return { items, total };
   }
