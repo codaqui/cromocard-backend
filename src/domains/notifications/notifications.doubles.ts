@@ -97,8 +97,9 @@ export class InMemoryNotificationsRepository implements NotificationsRepository 
     return Promise.resolve(targets.length);
   }
 
-  clearAll(userId: string): Promise<number> {
-    return Promise.resolve(this.removeWhere((record) => record.userId === userId));
+  clearAll(userId: string): Promise<void> {
+    this.removeWhere((record) => record.userId === userId);
+    return Promise.resolve();
   }
 
   remove(userId: string, id: string): Promise<boolean> {

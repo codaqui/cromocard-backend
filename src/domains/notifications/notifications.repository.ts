@@ -46,7 +46,7 @@ export interface NotificationsRepository {
   markAsRead(userId: string, id: string): Promise<NotificationRecord | null>;
   markAllAsRead(userId: string): Promise<string[]>;
   markAsUnread(userId: string, ids: readonly string[]): Promise<number>;
-  clearAll(userId: string): Promise<number>;
+  clearAll(userId: string): Promise<void>;
   remove(userId: string, id: string): Promise<boolean>;
   findByGlobalNotification(globalNotificationId: string): Promise<NotificationRecord[]>;
   /** Grava só se não houver uma não lida do mesmo tipo e link; devolve `null` quando já havia. */
@@ -131,12 +131,11 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
     return count;
   }
 
-  async clearAll(userId: string): Promise<number> {
-    const { count } = await this.prisma.notification.updateMany({
+  async clearAll(userId: string): Promise<void> {
+    await this.prisma.notification.updateMany({
       where: { userId, ...notDeleted },
       data: { deletedAt: new Date() },
     });
-    return count;
   }
 
   async remove(userId: string, id: string): Promise<boolean> {

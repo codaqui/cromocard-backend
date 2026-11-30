@@ -76,7 +76,8 @@ export class NotificationsService {
   }
 
   async remove(userId: string, id: string): Promise<void> {
-    if (!(await this.deps.repository.remove(userId, id))) throw new NotificationNotFoundError();
+    const removed = await this.deps.repository.remove(userId, id);
+    if (!removed) throw new NotificationNotFoundError();
   }
 
   async notify(notification: NewNotification, tx?: Transaction): Promise<void> {
