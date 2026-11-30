@@ -24,9 +24,9 @@ export class FavoritesController {
   };
 
   list = async (req: Request, res: Response): Promise<void> => {
-    favoriteTypeParamsSchema.parse(req.params);
+    const { type } = favoriteTypeParamsSchema.parse(req.params);
     const query = listFavoritesQuerySchema.parse(req.query);
-    const { items, meta } = await this.service.listCards(getAuthenticatedUser(req).id, query);
+    const { items, meta } = await this.service.list(getAuthenticatedUser(req).id, type, query);
     paginated(res, items, meta);
   };
 

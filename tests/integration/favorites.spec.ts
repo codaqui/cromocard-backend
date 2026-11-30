@@ -156,7 +156,7 @@ describe('Favoritar carta (CCD056)', () => {
 
   it('recusa tipo e identificador inválidos com 400', async () => {
     const [type, id] = await Promise.all([
-      request(app).put(`${FAVORITES}/albums/${ids.messi}`).set(as(tokens.user)),
+      request(app).put(`${FAVORITES}/stickers/${ids.messi}`).set(as(tokens.user)),
       request(app).put(`${FAVORITES}/cards/abc`).set(as(tokens.user)),
     ]);
 
