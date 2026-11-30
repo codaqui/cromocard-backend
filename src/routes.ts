@@ -9,8 +9,12 @@ import {
   contactBlocksModule,
   contactReportsModule,
 } from '@/domains/chat/contact-moderation.module';
+import { listingContactModule } from '@/domains/chat/listing-contact.module';
 import { authModule, authService } from '@/domains/auth/auth.module';
 import { cardsModule } from '@/domains/catalog/cards/cards.module';
+import { listingDetailModule } from '@/domains/marketplace/listings/listing-detail.module';
+import { addressesModule } from '@/domains/users/addresses/addresses.module';
+import { checkoutModule, ordersModule } from '@/domains/marketplace/orders/orders.module';
 import { catalogModule } from '@/domains/catalog/catalog.module';
 import {
   cardConditionsModule,
@@ -26,7 +30,12 @@ import { publicSettingsModule, settingsModule } from '@/domains/admin/settings/s
 import { communityAdminModule } from '@/domains/community/community.module';
 import { sellerListingsModule } from '@/domains/marketplace/listings/seller-listings.module';
 import { uploadsModule } from '@/domains/uploads/uploads.module';
-import { globalNotificationsModule } from '@/domains/notifications/notifications.module';
+import { favoritesModule } from '@/domains/notifications/favorites/favorites.module';
+import {
+  globalNotificationsModule,
+  notificationPreferencesModule,
+  notificationsModule,
+} from '@/domains/notifications/notifications.module';
 import {
   connectedAccountsModule,
   paymentsWebhookModule,
@@ -45,6 +54,10 @@ const sharedModules: DomainModule[] = [
   cardsModule,
   cardOptionsModule,
   cardConditionsModule,
+  listingDetailModule,
+  addressesModule,
+  checkoutModule,
+  ordersModule,
   catalogRequestsModule,
   catalogRequestVotesModule,
   collectionModule,
@@ -54,12 +67,16 @@ const sharedModules: DomainModule[] = [
   auditLogsModule,
   communityAdminModule,
   globalNotificationsModule,
+  notificationsModule,
+  notificationPreferencesModule,
+  favoritesModule,
   sellerVerificationsModule,
   chatModule,
   contactBlocksModule,
   connectedAccountsModule,
   paymentsWebhookModule,
   sellerListingsModule,
+  listingContactModule,
 ];
 
 export interface RoutesOptions {

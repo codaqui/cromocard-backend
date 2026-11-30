@@ -4,6 +4,7 @@ import { notDeleted } from '@/shared/utils/soft-delete';
 import { toSkipTake } from '@/shared/utils/pagination';
 
 import type { ListCardListingsQuery } from './listings.validator';
+import { primaryAddressSelect, type SellerLocation } from './seller-location';
 
 const LISTING_ORDER = {
   price: [{ price: 'asc' }, { createdAt: 'asc' }],
@@ -13,11 +14,16 @@ export interface ListingSummaryRecord {
   id: string;
   price: Prisma.Decimal;
   condition: { name: string } | null;
-  seller: { id: string; username: string | null };
+  seller: { id: string; username: string | null; addresses: SellerLocation[] };
 }
 
 export interface CardListingsSummaryRecord {
   activeCount: number;
+  lowestPrice: Prisma.Decimal | null;
+}
+
+export interface CardLowestPriceRecord {
+  cardId: string;
   lowestPrice: Prisma.Decimal | null;
 }
 
@@ -29,9 +35,13 @@ export interface ListingSummaryPage {
 export interface ListingsRepository {
   findAvailableByCard(cardId: string, query: ListCardListingsQuery): Promise<ListingSummaryPage>;
   summarizeAvailableByCard(cardId: string): Promise<CardListingsSummaryRecord>;
+  findLowestPricesByCards(cardIds: string[]): Promise<CardLowestPriceRecord[]>;
 }
 
-function availableOf(cardId: string, excludeListingId?: string): Prisma.ListingWhereInput {
+function availableOf(
+  cardId: string | Prisma.UuidFilter,
+  excludeListingId?: string,
+): Prisma.ListingWhereInput {
   return {
     cardId,
     ...notDeleted,
@@ -46,7 +56,7 @@ const summarySelect = {
   id: true,
   price: true,
   condition: { select: { name: true } },
-  seller: { select: { id: true, username: true } },
+  seller: { select: { id: true, username: true, addresses: primaryAddressSelect } },
 } satisfies Prisma.ListingSelect;
 
 export class PrismaListingsRepository implements ListingsRepository {
@@ -76,5 +86,15 @@ export class PrismaListingsRepository implements ListingsRepository {
       _min: { price: true },
     });
     return { activeCount: result._count._all, lowestPrice: result._min.price };
+  }
+
+  async findLowestPricesByCards(cardIds: string[]): Promise<CardLowestPriceRecord[]> {
+    if (cardIds.length === 0) return [];
+    const groups = await this.prisma.listing.groupBy({
+      by: ['cardId'],
+      where: availableOf({ in: cardIds }),
+      _min: { price: true },
+    });
+    return groups.map(({ cardId, _min }) => ({ cardId, lowestPrice: _min.price }));
   }
 }
