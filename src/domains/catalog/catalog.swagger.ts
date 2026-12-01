@@ -1,10 +1,12 @@
 import type { OpenAPIRegistry, RouteConfig } from '@asteasolutions/zod-to-openapi';
 
 import { MAX_UPLOAD_SIZE_IN_MEGABYTES } from '@/domains/uploads/uploads.module';
+import { CardStatus } from '@/generated/prisma/enums';
 import { z } from '@/lib/zod';
 
 import {
   bulkDeleteCardsSchema,
+  cardDuplicatesQuerySchema,
   catalogItemIdParamSchema,
   CATEGORY_BADGES,
   createAlbumSchema,
@@ -55,6 +57,8 @@ const cardResponse = z.object({
   code: z.string().nullable(),
   variants: z.string().nullable(),
   description: z.string().nullable(),
+  releaseYear: z.number().int().nullable(),
+  status: z.enum(CardStatus).openapi({ description: 'DRAFT = rascunho fora do catálogo (CCD106)' }),
   frontImageUrl: z.url().nullable(),
   backImageUrl: z.url().nullable(),
   albumId: z.uuid().nullable(),
@@ -224,7 +228,7 @@ const resources: CatalogResource[] = [
       },
       409: {
         description:
-          'CARD_NUMBER_TAKEN: número já usado no álbum, por uma carta ativa ou excluída (a mensagem diz qual); CARD_CODE_TAKEN: código já usado por uma carta não excluída (campo code, com o nome dela)',
+          'CARD_NUMBER_TAKEN: número já usado no álbum, por uma carta ativa ou excluída (a mensagem diz qual; com carta não excluída, `details` aponta o campo number com "A numeração <n> já existe neste álbum."); CARD_CODE_TAKEN: código já usado por uma carta não excluída (campo code, com o nome dela)',
       },
       422: { description: `${CATEGORY_TYPE_MISMATCH}: a carta só aceita categoria de carta` },
     },
@@ -324,6 +328,56 @@ const bulkDeleteResponse = z.object({
   skipped: z.array(z.object({ id: z.uuid(), name: z.string(), number: z.string().nullable() })),
 });
 
+const cardDuplicateResponse = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  number: z.string().nullable(),
+  code: z.string().nullable(),
+  status: z.enum(CardStatus),
+});
+
+const cardDraftPaths: RouteConfig[] = [
+  {
+    method: 'post',
+    path: `${BASE_PATH}/cards/{id}/publish`,
+    tags,
+    security,
+    summary:
+      'Publica o rascunho: valida os obrigatórios com os campos enviados, aplica o verso padrão e, numa transação, grava os campos, troca o status só se a carta ainda for rascunho e registra CARD_PUBLISHED (CCD106, L12)',
+    request: {
+      ...itemRequest,
+      body: { required: false, content: { 'application/json': { schema: updateCardSchema } } },
+    },
+    responses: {
+      200: { description: 'Carta publicada', ...single(cardResponse) },
+      400: { description: 'VALIDATION_ERROR: `details` lista os campos obrigatórios que faltam' },
+      ...accessErrors,
+      404: { description: 'CARD_NOT_FOUND' },
+      409: {
+        description:
+          'ALREADY_PUBLISHED: a carta já está no catálogo, inclusive quando outra requisição a publicou ao mesmo tempo; CARD_NUMBER_TAKEN ou CARD_CODE_TAKEN: numeração ou código em uso, com o campo em `details`',
+      },
+    },
+  },
+  {
+    method: 'get',
+    path: `${BASE_PATH}/cards/duplicates`,
+    tags,
+    security,
+    summary:
+      'Possíveis duplicatas: mesmo nome no álbum, ou sem álbum, sem diferenciar maiúsculas e acentos (CCD106)',
+    request: { query: cardDuplicatesQuerySchema },
+    responses: {
+      200: {
+        description: 'Até 5 cartas, rascunhos inclusive',
+        ...json(z.object({ data: z.array(cardDuplicateResponse) })),
+      },
+      ...validationError,
+      ...accessErrors,
+    },
+  },
+];
+
 const cardsMaintenancePaths: RouteConfig[] = [
   {
     method: 'get',
@@ -356,6 +410,7 @@ const cardsMaintenancePaths: RouteConfig[] = [
 const catalogPaths: RouteConfig[] = [
   ...resources.flatMap(resourcePaths),
   ...cardsMaintenancePaths,
+  ...cardDraftPaths,
   ...importPaths,
   referencePath('/rarities', 'Lista as raridades do seed, na ordem de exibição (CCD061)'),
   referencePath('/languages', 'Lista os idiomas do seed (CCD061)'),

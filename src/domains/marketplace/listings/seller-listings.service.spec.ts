@@ -64,6 +64,8 @@ function setup(
     lockActiveCard,
     lockActiveCondition,
     create,
+    findPageBySeller: vi.fn(),
+    countBySeller: vi.fn(),
     ...overrides,
   };
   const service = new SellerListingsService({

@@ -108,8 +108,10 @@ jobs:
           BASE_REF: origin/${{ github.base_ref }}
         run: bash .github/scripts/coverage-changed-files.sh "$BASE_REF"
 
-  # 3) Scan de segredos com o gitleaks em todo o histórico do repositório.
+  # 3) Scan de segredos com o gitleaks em todo o histórico do commit testado (HEAD).
   #    O repositório é público: um segredo que chega ao GitHub conta como vazado.
+  #    O --log-opts=HEAD deixa de fora as outras branches que o fetch-depth: 0 baixa: cada branch é
+  #    varrida no próprio CI, e o falso positivo de um PR aberto não reprova os outros.
   #    A gitleaks-action exige licença paga para organizações, por isso o job roda a imagem oficial.
   secrets:
     name: Scan de segredos (gitleaks)
@@ -125,6 +127,7 @@ jobs:
             --user "$(id -u):$(id -g)" -e HOME=/tmp \
             -v "${PWD}:/repo" \
             "${GITLEAKS_IMAGE}" git /repo \
+              --log-opts=HEAD \
               --redact \
               --no-banner \
               --verbose
