@@ -168,6 +168,7 @@ afterAll(async () => {
   await prisma.card.deleteMany({ where: { name: { startsWith: MARKER } } });
   await prisma.album.deleteMany({ where: { title: { startsWith: MARKER } } });
   await prisma.category.deleteMany({ where: { name: { startsWith: MARKER } } });
+  await prisma.notification.deleteMany({ where: { userId: { in: userIds } } });
   await prisma.user.deleteMany({ where: { id: { in: userIds } } });
 });
 
