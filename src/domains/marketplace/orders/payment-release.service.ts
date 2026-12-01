@@ -46,7 +46,6 @@ export type ReleaseSummary = Record<ReleaseResult, number>;
 
 type ReleaseOutcome = { result: 'released' | 'skipped' } | { result: 'failed'; error: unknown };
 
-/** Devolve o pedido a liberar, ou `null` para pular. A liberação manual lança em vez de pular. */
 type Eligibility = (order: ReleaseOrderRecord | null) => ReleaseOrderRecord | null;
 
 interface ReleaseAmounts {

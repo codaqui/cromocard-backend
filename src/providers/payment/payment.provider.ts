@@ -68,6 +68,5 @@ export interface PaymentProvider {
   createConnectedAccount(input: CreateConnectedAccountInput): Promise<{ id: string }>;
   createOnboardingLink(input: OnboardingLinkInput): Promise<string>;
   getConnectedAccount(accountId: string): Promise<ConnectedAccount>;
-  /** Repassa ao vendedor; reaproveita a transferência que já existir para o pedido. */
   createTransfer(input: CreateTransferInput): Promise<CreatedTransfer>;
 }
