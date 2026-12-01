@@ -3,6 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   listCollectionAlbumsQuerySchema,
   listCollectionCardsQuerySchema,
+  sharedAlbumCardsParamsSchema,
+  sharedAlbumCardsQuerySchema,
+  sharedCollectionParamsSchema,
+  updateCollectionSchema,
 } from './collection.validator';
 
 const parse = (query: Record<string, string>) => listCollectionCardsQuerySchema.safeParse(query);
@@ -64,5 +68,46 @@ describe('listCollectionAlbumsQuerySchema', () => {
     expect(result.error?.issues[0]?.message).toBe(
       'Ordene por mais recentes, maior progresso ou nome.',
     );
+  });
+});
+
+describe('updateCollectionSchema', () => {
+  it('R8: aceita ligar e desligar a coleção pública', () => {
+    expect(updateCollectionSchema.parse({ isPublic: true })).toEqual({ isPublic: true });
+    expect(updateCollectionSchema.parse({ isPublic: false })).toEqual({ isPublic: false });
+  });
+
+  it.each([{}, { isPublic: 'sim' }])('VALIDATION_ERROR: recusa %o', (body) => {
+    expect(updateCollectionSchema.safeParse(body).error?.issues[0]?.message).toBe(
+      'Informe se a coleção é pública.',
+    );
+  });
+});
+
+describe('sharedCollectionParamsSchema', () => {
+  it('R9: normaliza o nome de usuário como no cadastro', () => {
+    expect(sharedCollectionParamsSchema.parse({ username: ' @Ana.Colecionadora ' })).toEqual({
+      username: 'ana.colecionadora',
+    });
+  });
+});
+
+describe('sharedAlbumCardsParamsSchema e sharedAlbumCardsQuerySchema', () => {
+  const albumId = '0190a000-0000-7002-8418-03954948a887';
+
+  it('R9: aceita o álbum e pagina 24 cartas por padrão', () => {
+    expect(sharedAlbumCardsParamsSchema.parse({ username: 'ana', albumId })).toEqual({
+      username: 'ana',
+      albumId,
+    });
+    expect(sharedAlbumCardsQuerySchema.parse({})).toEqual({ page: 1, pageSize: 24 });
+  });
+
+  it('VALIDATION_ERROR: recusa o álbum que não é uuid e mais de 48 por página', () => {
+    expect(
+      sharedAlbumCardsParamsSchema.safeParse({ username: 'ana', albumId: 'copa' }).error?.issues[0]
+        ?.message,
+    ).toBe('Informe um álbum válido.');
+    expect(sharedAlbumCardsQuerySchema.safeParse({ pageSize: '49' }).success).toBe(false);
   });
 });

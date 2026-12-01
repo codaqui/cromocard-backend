@@ -10,6 +10,7 @@ export interface CollectionCardsFilter {
   status?: CollectionCardStatus;
   q?: string;
   categoryId?: string;
+  albumId?: string;
 }
 
 export interface CollectionCardsPageQuery {
@@ -83,11 +84,12 @@ const statusCondition: Record<CollectionCardStatus, Prisma.Sql> = {
 
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, (char) => `\\${char}`);
 
-function filterConditions({ status, q, categoryId }: CollectionCardsFilter): Prisma.Sql[] {
+function filterConditions({ status, q, categoryId, albumId }: CollectionCardsFilter): Prisma.Sql[] {
   return [
     ...(status ? [statusCondition[status]] : []),
     ...(q ? [Prisma.sql`c.name ILIKE ${`%${escapeLike(q)}%`}`] : []),
     ...(categoryId ? [Prisma.sql`a.category_id = ${categoryId}::uuid`] : []),
+    ...(albumId ? [Prisma.sql`a.id = ${albumId}::uuid`] : []),
   ];
 }
 
