@@ -6,14 +6,17 @@ import type {
   BuyerOrdersRepository,
   OrderDetailRecord,
   OrderListRecord,
+  ProblemReport,
   StatusCount,
 } from './buyer-orders.repository';
 import { BuyerOrdersService } from './buyer-orders.service';
+import { PROBLEM_REPORTABLE_STATUSES } from './order-release';
 
 export const RELEASE_DAYS = 7;
 
 export interface StoredBuyerOrder extends OrderDetailRecord {
   buyerId: string;
+  problemDescription?: string | null;
 }
 
 const at = (iso: string) => new Date(iso);
@@ -36,6 +39,9 @@ const DELIVERED_MESSI: StoredBuyerOrder = {
   shippedAt: at('2026-11-19T12:12:00Z'),
   deliveredAt: at('2026-11-20T13:05:00Z'),
   releasedAt: null,
+  stripeTransferId: null,
+  problemReportedAt: null,
+  releaseFailedAt: null,
   listing: {
     card: {
       name: 'Lionel Messi',
@@ -105,6 +111,20 @@ export class MemoryBuyerOrdersRepository implements BuyerOrdersRepository {
 
   findDetail(id: string, buyerId: string): Promise<OrderDetailRecord | null> {
     return Promise.resolve(this.ofBuyer(buyerId).find((order) => order.id === id) ?? null);
+  }
+
+  reportProblem({ orderId, buyerId, description, reportedAt }: ProblemReport): Promise<boolean> {
+    const reportable = this.ofBuyer(buyerId).filter(
+      (order) =>
+        order.id === orderId &&
+        PROBLEM_REPORTABLE_STATUSES.includes(order.status) &&
+        !order.stripeTransferId &&
+        !order.problemReportedAt,
+    );
+    reportable.forEach((order) =>
+      Object.assign(order, { problemDescription: description, problemReportedAt: reportedAt }),
+    );
+    return Promise.resolve(reportable.length > 0);
   }
 
   private ofBuyer(buyerId: string): StoredBuyerOrder[] {

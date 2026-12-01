@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { FAKE_WEBHOOK_SIGNATURE, FakePaymentProvider } from './fake.payment-provider';
+import {
+  FAKE_REJECTED_TRANSFER_ACCOUNT,
+  FAKE_WEBHOOK_SIGNATURE,
+  FakePaymentProvider,
+} from './fake.payment-provider';
 import { InvalidSignatureError, PaymentProviderError } from './payment.errors';
 
 const input = {
@@ -156,5 +160,44 @@ describe('FakePaymentProvider: conta conectada (CCD108)', () => {
       detailsSubmitted: true,
       transfersEnabled: true,
     });
+  });
+});
+
+describe('FakePaymentProvider: transferência ao vendedor (CCD110)', () => {
+  const transfer = (overrides = {}) => ({
+    orderId: 'pedido-1',
+    amountInCents: 166250,
+    destinationAccountId: 'acct_fake_tiago',
+    sourceChargeId: 'ch_fake_1',
+    ...overrides,
+  });
+
+  it('CA4: guarda a transferência do pedido com o valor, a conta e a cobrança de origem', async () => {
+    const provider = new FakePaymentProvider();
+
+    const { transferId } = await provider.createTransfer(transfer());
+
+    expect(transferId).toMatch(/^tr_fake_/);
+    expect(provider.transferOf('pedido-1')).toEqual({ ...transfer(), id: transferId });
+  });
+
+  it('CA27: devolve a transferência que já existe para o pedido, sem criar outra', async () => {
+    const provider = new FakePaymentProvider();
+
+    const first = await provider.createTransfer(transfer());
+    const again = await provider.createTransfer(transfer());
+    await provider.createTransfer(transfer({ orderId: 'pedido-2' }));
+
+    expect(again.transferId).toBe(first.transferId);
+    expect(provider.transfers.map(({ orderId }) => orderId)).toEqual(['pedido-1', 'pedido-2']);
+  });
+
+  it('CA9: recusa a transferência para a conta de recusa, sem guardar nada', async () => {
+    const provider = new FakePaymentProvider();
+
+    await expect(
+      provider.createTransfer(transfer({ destinationAccountId: FAKE_REJECTED_TRANSFER_ACCOUNT })),
+    ).rejects.toBeInstanceOf(PaymentProviderError);
+    expect(provider.transfers).toEqual([]);
   });
 });

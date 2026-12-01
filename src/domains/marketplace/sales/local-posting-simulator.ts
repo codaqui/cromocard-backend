@@ -1,11 +1,18 @@
-import { logger } from '@/config/logger';
+import type { ShipmentUpdate } from '@/providers/shipping/shipping.provider';
 
-import type { PostingNotice } from './shipping-posting.service';
+export interface LocalShipmentDelays {
+  postingMs: number;
+  deliveryMs: number;
+}
 
-export const LOCAL_POSTING_DELAY_MS = 5000;
+export const LOCAL_SHIPMENT_DELAYS: LocalShipmentDelays = { postingMs: 5000, deliveryMs: 5000 };
 
-export interface PostingApplier {
-  apply(posting: PostingNotice): Promise<void>;
+export interface ShipmentEventApplier {
+  apply(event: ShipmentUpdate): Promise<void>;
+}
+
+export interface SimulationLogger {
+  error(details: object, message: string): void;
 }
 
 export interface ShippingRuntime {
@@ -13,17 +20,44 @@ export interface ShippingRuntime {
   NODE_ENV: string;
 }
 
-export function simulateLocalPosting(applier: PostingApplier, delayMs = LOCAL_POSTING_DELAY_MS) {
-  return (labelId: string): void => {
+function applyLater(
+  events: ShipmentEventApplier,
+  eventOf: () => ShipmentUpdate,
+  delayMs: number,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
     setTimeout(() => {
-      applier
-        .apply({ labelId, postedAt: new Date(), trackingCode: null })
-        .catch((err: unknown) => logger.error({ err, labelId }, 'Falha ao simular a postagem'));
+      events.apply(eventOf()).then(resolve, reject);
     }, delayMs);
+  });
+}
+
+export function simulateLocalShipment(
+  events: ShipmentEventApplier,
+  logger: SimulationLogger,
+  delays = LOCAL_SHIPMENT_DELAYS,
+) {
+  return (labelId: string): void => {
+    const posted = (): ShipmentUpdate => ({
+      type: 'posted',
+      labelId,
+      at: new Date(),
+      trackingCode: null,
+    });
+    const delivered = (): ShipmentUpdate => ({ type: 'delivered', labelId, at: new Date() });
+    applyLater(events, posted, delays.postingMs)
+      .then(() => applyLater(events, delivered, delays.deliveryMs))
+      .catch((error: unknown) => {
+        logger.error({ err: error, labelId }, 'Falha na simulação local do frete');
+      });
   };
 }
 
-export function localPostingFor(runtime: ShippingRuntime, applier: PostingApplier) {
+export function localShipmentFor(
+  runtime: ShippingRuntime,
+  events: ShipmentEventApplier,
+  logger: SimulationLogger,
+) {
   const simulates = runtime.SHIPPING_DRIVER === 'fake' && runtime.NODE_ENV === 'development';
-  return simulates ? simulateLocalPosting(applier) : undefined;
+  return simulates ? simulateLocalShipment(events, logger) : undefined;
 }
