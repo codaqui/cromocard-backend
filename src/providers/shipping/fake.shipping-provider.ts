@@ -21,8 +21,8 @@ import { digitsOfZipCode } from './zip-code';
 
 export const FAKE_ZIP_CODE_WITHOUT_SHIPPING = '69900000';
 export const FAKE_ZIP_CODE_LABEL_REJECTED = '69900001';
-/** CEP em que a etiqueta é paga e o passo seguinte falha, para testar a retomada sem pagar de novo. */
 export const FAKE_ZIP_CODE_LABEL_PAID_THEN_FAILED = '69900002';
+export const FAKE_ZIP_CODE_LABEL_PAID_THEN_REJECTED = '69900003';
 export const FAKE_LABEL_REJECTION = 'A transportadora não atende o CEP de destino.';
 export const FAKE_AGENCY_REQUIRED = 'Informe a agência de postagem da Jadlog.';
 export const FAKE_CITY_WITHOUT_AGENCY = 'Boa Vista';
@@ -44,7 +44,6 @@ const FAKE_OPTIONS: readonly ShippingOption[] = [
 ];
 
 export interface FakeShippingConfig {
-  /** Endereço da página de exemplo que a API serve para imprimir a etiqueta falsa. */
   printBaseUrl?: string;
   webhookSecret?: string;
 }
@@ -53,6 +52,15 @@ function rejectionOf({ serviceId, agencyId, to }: LabelPurchaseInput): string | 
   if (digitsOfZipCode(to.address.zipCode) === FAKE_ZIP_CODE_LABEL_REJECTED)
     return FAKE_LABEL_REJECTION;
   if (serviceId === FAKE_JADLOG_SERVICE_ID && !agencyId) return FAKE_AGENCY_REQUIRED;
+  return null;
+}
+
+function paidLabelFailureOf({ to }: LabelPurchaseInput): Error | null {
+  const zipCode = digitsOfZipCode(to.address.zipCode);
+  if (zipCode === FAKE_ZIP_CODE_LABEL_PAID_THEN_FAILED)
+    return new ShippingProviderError(LABEL_FAILURE_MESSAGE);
+  if (zipCode === FAKE_ZIP_CODE_LABEL_PAID_THEN_REJECTED)
+    return new ShippingLabelRejectedError(FAKE_LABEL_REJECTION);
   return null;
 }
 
@@ -72,10 +80,8 @@ export class FakeShippingProvider implements ShippingProvider {
     this.purchased += 1;
     const sequence = `${Date.now().toString(36)}${this.purchased}`;
     const trackingCode = `FK${sequence.toUpperCase()}BR`;
-    if (digitsOfZipCode(input.to.address.zipCode) === FAKE_ZIP_CODE_LABEL_PAID_THEN_FAILED) {
-      const failure = new ShippingProviderError(LABEL_FAILURE_MESSAGE);
-      return Promise.reject(new LabelPaidError(`fake-${sequence}`, failure));
-    }
+    const failure = paidLabelFailureOf(input);
+    if (failure) return Promise.reject(new LabelPaidError(`fake-${sequence}`, failure));
     return Promise.resolve({
       labelId: `fake-${sequence}`,
       trackingCode,

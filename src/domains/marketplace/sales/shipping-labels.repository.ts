@@ -34,8 +34,8 @@ export type LabelOrderRecord = Prisma.OrderGetPayload<{ select: typeof labelOrde
 export interface ShippedOrder {
   orderId: string;
   labelId: string;
-  trackingCode: string;
-  trackingUrl: string;
+  trackingCode: string | null;
+  trackingUrl: string | null;
   shippedAt: Date;
 }
 
@@ -72,8 +72,7 @@ export interface ShippingLabelsRepository {
     sellerId: string,
   ): Promise<LabelOrderRecord | null>;
   markShipped(tx: Transaction, shipped: ShippedOrder): Promise<void>;
-  /** Guarda o id da etiqueta já paga, com o pedido ainda `PAID`, para o retry retomá-la. */
-  recordLabel(tx: Transaction, orderId: string, labelId: string): Promise<void>;
+  recordLabel(tx: Transaction, orderId: string, labelId: string | null): Promise<void>;
   findOwned(orderId: string, sellerId: string): Promise<LabelOrderRecord | null>;
   applyPosting(posting: PostedShipment): Promise<boolean>;
   markDelivered(tx: Transaction, delivery: DeliveredShipment): Promise<DeliveredOrderRecord | null>;
@@ -101,7 +100,7 @@ export class PrismaShippingLabelsRepository implements ShippingLabelsRepository 
     });
   }
 
-  async recordLabel(tx: Transaction, orderId: string, labelId: string): Promise<void> {
+  async recordLabel(tx: Transaction, orderId: string, labelId: string | null): Promise<void> {
     await tx.order.update({ where: { id: orderId }, data: { shippingLabelId: labelId } });
   }
 

@@ -1,6 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-import { logger } from '@/config/logger';
 import { z } from '@/lib/zod';
 import { offsetlessDateTimeAsUtc } from '@/shared/utils/time-zone';
 
@@ -37,7 +36,6 @@ function eventDateOf(value: string | null | undefined): Date {
   return parsed && !Number.isNaN(parsed.getTime()) ? parsed : new Date();
 }
 
-/** Corpo assinado que não é JSON vira `undefined`, e o evento é ignorado com 200 em vez de 500. */
 function jsonOf(rawBody: Buffer): unknown {
   try {
     return JSON.parse(rawBody.toString('utf8'));
@@ -77,6 +75,5 @@ export function shipmentEventFromSignedBody(
   const { event, data } = parsed.data;
   const read = shipmentEventReaders.get(event);
   if (read) return read(data);
-  logger.info({ event, labelId: data.id }, 'Evento do Melhor Envio ignorado');
-  return null;
+  return { type: 'ignored', event, labelId: data.id };
 }

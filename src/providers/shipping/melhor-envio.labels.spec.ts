@@ -133,11 +133,13 @@ describe('MelhorEnvioShippingProvider — etiqueta (CCD109)', () => {
     });
   });
 
-  it('usa o id da etiqueta quando não há código nenhum', async () => {
+  it('CA26: sem código nenhum, devolve o rastreio nulo, nunca o id interno da etiqueta', async () => {
     const { provider } = providerWith(happyRoutes({ '/api/v2/me/orders/ord-123': () => json({}) }));
 
-    await expect(provider.purchaseLabel(labelInput())).resolves.toMatchObject({
-      trackingCode: 'ord-123',
+    await expect(provider.purchaseLabel(labelInput())).resolves.toEqual({
+      labelId: 'ord-123',
+      trackingCode: null,
+      trackingUrl: null,
     });
   });
 

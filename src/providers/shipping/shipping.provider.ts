@@ -56,8 +56,8 @@ export interface LabelPurchaseInput {
 
 export interface PurchasedLabel {
   labelId: string;
-  trackingCode: string;
-  trackingUrl: string;
+  trackingCode: string | null;
+  trackingUrl: string | null;
 }
 
 export interface AgencyQuery {
@@ -85,7 +85,15 @@ export interface ShipmentDelivered {
   at: Date;
 }
 
-export type ShipmentEvent = ShipmentPosted | ShipmentDelivered;
+export interface ShipmentIgnored {
+  type: 'ignored';
+  event: string;
+  labelId: string;
+}
+
+export type ShipmentUpdate = ShipmentPosted | ShipmentDelivered;
+
+export type ShipmentEvent = ShipmentUpdate | ShipmentIgnored;
 
 export type LabelCancellation = 'CANCELED' | 'NOT_CANCELLABLE';
 
@@ -94,13 +102,10 @@ export interface ShippingQuoteProvider {
 }
 
 export interface ShippingLabelProvider {
-  /** Falha depois do pagamento da etiqueta lança `LabelPaidError`, com o id dela. */
   purchaseLabel(input: LabelPurchaseInput): Promise<PurchasedLabel>;
-  /** Termina uma etiqueta já paga (gerar e rastrear) sem pagar de novo. */
   resumeLabel(labelId: string): Promise<PurchasedLabel>;
   labelPrintUrl(labelId: string): Promise<string>;
   agencies(query: AgencyQuery): Promise<ShippingAgency[]>;
-  /** Confere a assinatura do webhook e devolve a postagem ou a entrega, ou `null` para outro evento. */
   parseShipmentEvent(rawBody: Buffer, signature: string | undefined): ShipmentEvent | null;
   /** Cancela a etiqueta ainda não postada; a já postada volta `NOT_CANCELLABLE`. */
   cancelLabel(labelId: string): Promise<LabelCancellation>;

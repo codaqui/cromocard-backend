@@ -22,6 +22,7 @@ describe('createShippingProvider', () => {
     const { createShippingProvider } = await loadFactory({
       SHIPPING_DRIVER: 'melhor-envio',
       MELHOR_ENVIO_TOKEN: 'token-exemplo',
+      MELHOR_ENVIO_WEBHOOK_SECRET: 'segredo-exemplo',
     });
     const { MelhorEnvioShippingProvider } = await import('./melhor-envio.shipping-provider');
 
