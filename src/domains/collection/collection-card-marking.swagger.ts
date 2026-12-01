@@ -17,9 +17,17 @@ const marking = z.object({
   album: z.object({
     albumId: z.uuid(),
     progressPercentage: z.number().min(0).max(100).openapi({ example: 81.48 }),
-    counts: z.object({ all: count, owned: count, missing: count, duplicateCards: count }).openapi({
-      description: 'As contagens das abas do detalhe do álbum (CCD013)',
-    }),
+    counts: z
+      .object({
+        all: count,
+        owned: count,
+        missing: count,
+        duplicateCards: count,
+        extraCopies: count,
+      })
+      .openapi({
+        description: 'As contagens das abas do detalhe do álbum (CCD013)',
+      }),
   }),
 });
 
