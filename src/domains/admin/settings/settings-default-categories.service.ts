@@ -4,7 +4,7 @@ import type {
 } from '@/domains/catalog/catalog-default-categories.service';
 import type { Transaction, TransactionRunner } from '@/lib/transaction';
 
-import { type DefaultBacks, defaultBacksSchema, SETTING_KEYS } from './setting-schemas';
+import { type DefaultBacks, parseDefaultBacks, SETTING_KEYS } from './setting-schemas';
 import type { SettingsStore } from './settings.store';
 import type { DefaultCategoriesInput } from './settings.validator';
 
@@ -78,8 +78,6 @@ export class DefaultCategoriesSettingsService {
   }
 
   private async readBacks(tx?: Transaction): Promise<DefaultBacks> {
-    const stored = await this.deps.store.findValue(SETTING_KEYS.defaultBacks, tx);
-    const parsed = defaultBacksSchema.safeParse(stored ?? {});
-    return parsed.success ? parsed.data : {};
+    return parseDefaultBacks(await this.deps.store.findValue(SETTING_KEYS.defaultBacks, tx));
   }
 }

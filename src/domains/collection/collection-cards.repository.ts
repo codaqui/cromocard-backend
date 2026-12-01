@@ -1,3 +1,4 @@
+import { visibleCardSql } from '@/domains/catalog/card-options/card-options.module';
 import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 import type { CollectionCardStatus } from '@/generated/prisma/enums';
 import { notDeleted } from '@/shared/utils/soft-delete';
@@ -104,7 +105,7 @@ function collectionCardsJoins(collectionId: string): Prisma.Sql {
 }
 
 function whereOf(filter: CollectionCardsFilter): Prisma.Sql {
-  const conditions = [Prisma.sql`c.deleted_at IS NULL`, ...filterConditions(filter)];
+  const conditions = [visibleCardSql('c'), ...filterConditions(filter)];
   return Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`;
 }
 

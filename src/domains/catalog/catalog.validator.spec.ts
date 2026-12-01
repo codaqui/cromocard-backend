@@ -86,11 +86,23 @@ describe('createCardSchema', () => {
     ]);
   });
 
-  it('R6: na edição não deixa apagar a franquia, a raridade nem o idioma', () => {
-    expect(updateCardSchema.safeParse({ categoryId: null }).success).toBe(false);
-    expect(updateCardSchema.safeParse({ rarityId: null }).success).toBe(false);
-    expect(updateCardSchema.safeParse({ languageId: null }).success).toBe(false);
-    expect(updateCardSchema.safeParse({ albumId: null }).success).toBe(true);
+  it('CCD106 R2: a edição aceita esvaziar franquia, raridade e idioma, porque o rascunho pode ficar incompleto', () => {
+    expect(updateCardSchema.safeParse({ categoryId: null, rarityId: null }).success).toBe(true);
+    expect(updateCardSchema.safeParse({ languageId: null, albumId: null }).success).toBe(true);
+  });
+
+  it('CCD106 R2: o rascunho exige só o nome', () => {
+    expect(createCardSchema.safeParse({ status: 'DRAFT', name: 'Charizard' }).success).toBe(true);
+    expect(failedFields(createCardSchema.safeParse({ status: 'DRAFT', name: '' }))).toEqual([
+      'name',
+    ]);
+  });
+
+  it('CCD106 R8: aceita o ano de lançamento como inteiro positivo', () => {
+    expect(createCardSchema.parse({ ...validCard, releaseYear: 1999 }).releaseYear).toBe(1999);
+    expect(failedFields(createCardSchema.safeParse({ ...validCard, releaseYear: 0 }))).toEqual([
+      'releaseYear',
+    ]);
   });
 
   it('R6: recusa carta sem nome ou com nome acima de 160 caracteres', () => {
@@ -112,9 +124,12 @@ describe('createCardSchema', () => {
     expect(createCardSchema.safeParse({ ...validCard, rarityId: 'x' }).success).toBe(false);
   });
 
-  it('R6: na edição não deixa apagar a imagem da frente', () => {
-    expect(updateCardSchema.safeParse({ frontImageUrl: null }).success).toBe(false);
-    expect(updateCardSchema.safeParse({ backImageUrl: null }).success).toBe(true);
+  it('CCD106 R6: sem status a carta é publicada e responde com a mensagem do campo', () => {
+    const result = createCardSchema.safeParse(omit(validCard, 'rarityId'));
+
+    expect(result.error?.issues.map(({ path, message }) => [path[0], message])).toEqual([
+      ['rarityId', 'Selecione a raridade.'],
+    ]);
   });
 });
 
