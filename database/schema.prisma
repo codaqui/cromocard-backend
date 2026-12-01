@@ -67,6 +67,8 @@ model User {
   profile                         Profile?
   createdGroups                   Group[]
   groupMemberships                GroupMember[]
+  groupJoinRequests               GroupJoinRequest[]        @relation("GroupJoinRequestRequester")
+  reviewedGroupJoinRequests       GroupJoinRequest[]        @relation("GroupJoinRequestReviewer")
   authoredGroupMessages           GroupMessage[]
   reportsFiled                    Report[]                  @relation("ReportReporter")
   reportsModerated                Report[]                  @relation("ReportModerator")
@@ -336,10 +338,11 @@ model Group {
   updatedAt     DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt     DateTime?       @map("deleted_at") @db.Timestamptz(6)
 
-  creator   User           @relation(fields: [creatorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_groups_creator_id")
-  members   GroupMember[]
-  messages  GroupMessage[]
-  favorites Favorite[]
+  creator      User               @relation(fields: [creatorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_groups_creator_id")
+  members      GroupMember[]
+  messages     GroupMessage[]
+  favorites    Favorite[]
+  joinRequests GroupJoinRequest[]
 
   @@map("groups")
 }
@@ -366,6 +369,24 @@ model GroupMember {
 
   @@unique([groupId, userId])
   @@map("group_members")
+}
+
+model GroupJoinRequest {
+  id           String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  groupId      String        @map("group_id") @db.Uuid
+  userId       String        @map("user_id") @db.Uuid
+  reviewedById String?       @map("reviewed_by_id") @db.Uuid
+  status       RequestStatus @default(PENDING)
+  reviewedAt   DateTime?     @map("reviewed_at") @db.Timestamptz(6)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime?     @map("deleted_at") @db.Timestamptz(6)
+
+  group      Group @relation(fields: [groupId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_group_join_requests_group_id")
+  user       User  @relation("GroupJoinRequestRequester", fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_group_join_requests_user_id")
+  reviewedBy User? @relation("GroupJoinRequestReviewer", fields: [reviewedById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_group_join_requests_reviewed_by_id")
+
+  @@map("group_join_requests")
 }
 
 enum MessageContentType {
