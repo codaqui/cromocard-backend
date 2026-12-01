@@ -416,7 +416,7 @@ describe('CatalogRequestsService', () => {
     it('CA2: cria a carta publicada, liga a solicitação, registra o log e avisa o solicitante', async () => {
       const approved = await service.approve(REQUEST_ID, ADMIN_ID);
 
-      expect(catalog.cards).toEqual([cardData]);
+      expect(catalog.cards).toEqual([{ ...cardData, status: 'ACTIVE' }]);
       expect(approved.createdItem).toEqual({
         type: 'CARD',
         id: CREATED_ID,

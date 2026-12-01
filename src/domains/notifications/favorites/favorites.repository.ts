@@ -1,5 +1,9 @@
+import {
+  visibleCardSql,
+  visibleCardWhere,
+} from '@/domains/catalog/card-options/card-options.module';
 import { Prisma, type PrismaClient } from '@/generated/prisma/client';
-import { AlbumStatus, CardStatus } from '@/generated/prisma/enums';
+import { AlbumStatus } from '@/generated/prisma/enums';
 import { notDeleted } from '@/shared/utils/soft-delete';
 
 import { activeFavoritesWhere, albumsList, cardsList, type FavoriteList } from './favorite-lists';
@@ -58,8 +62,7 @@ export class PrismaFavoritesRepository
   constructor(private readonly prisma: PrismaClient) {}
 
   private readonly availability: Record<FavoriteTargetKey, (id: string) => Promise<number>> = {
-    cards: (id) =>
-      this.prisma.card.count({ where: { id, status: CardStatus.ACTIVE, ...notDeleted } }),
+    cards: (id) => this.prisma.card.count({ where: { id, ...visibleCardWhere } }),
     albums: (id) =>
       this.prisma.album.count({ where: { id, status: AlbumStatus.ACTIVE, ...notDeleted } }),
   };
@@ -102,7 +105,7 @@ export class PrismaFavoritesRepository
              count(*) FILTER (WHERE f.type = 'ALBUM' AND a.id IS NOT NULL)::int AS albums,
              count(*) FILTER (WHERE f.type = 'GROUP')::int AS groups
         FROM favorites f
-        LEFT JOIN cards c ON c.id = f.card_id AND c.status = 'ACTIVE' AND c.deleted_at IS NULL
+        LEFT JOIN cards c ON c.id = f.card_id AND ${visibleCardSql('c')}
         LEFT JOIN albums a ON a.id = f.album_id AND a.status = 'ACTIVE' AND a.deleted_at IS NULL
        WHERE f.user_id = ${userId}::uuid AND f.deleted_at IS NULL`;
     return { ...counts, total: counts.cards + counts.albums + counts.groups };

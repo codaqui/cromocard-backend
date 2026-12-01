@@ -1,3 +1,7 @@
+import {
+  visibleCardSql,
+  visibleCardWhere,
+} from '@/domains/catalog/card-options/card-options.module';
 import type { Prisma, PrismaClient } from '@/generated/prisma/client';
 import type { CollectionCardStatus } from '@/generated/prisma/enums';
 import { NotFoundError } from '@/shared/errors/http-errors';
@@ -60,7 +64,7 @@ export function activeAlbumsOf(collectionId: string) {
 
 export function activeCardsOf(collectionId: string) {
   return {
-    ...notDeleted,
+    ...visibleCardWhere,
     album: { ...notDeleted, userAlbums: { some: { collectionId, ...notDeleted } } },
   } satisfies Prisma.CardWhereInput;
 }
@@ -119,7 +123,7 @@ export class PrismaCollectionRepository implements CollectionRepository {
                AS "extraCopies",
              max(cc.updated_at) AS "lastMarkedAt"
         FROM collection_cards cc
-        JOIN cards c ON c.id = cc.card_id AND c.deleted_at IS NULL
+        JOIN cards c ON c.id = cc.card_id AND ${visibleCardSql('c')}
         JOIN albums a ON a.id = c.album_id AND a.deleted_at IS NULL
         JOIN user_albums ua ON ua.album_id = a.id
                            AND ua.collection_id = cc.collection_id

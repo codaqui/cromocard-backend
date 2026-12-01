@@ -55,12 +55,19 @@ const marketplaceSchema = z.object({
       listing: seedKey,
       buyer: seedKey,
       address: seedKey,
+      quantity: z.number().int().min(1).default(1),
       shipping: money,
       status: z.enum(OrderStatus),
       method: z.enum(PaymentMethod),
       payment: z.enum(PaymentStatus),
       paidHoursAgo: z.number().int().min(0),
       changedHoursAgo: z.number().int().min(0),
+      shippingMethod: z.string().max(60).default('Correios PAC'),
+      shippedHoursAgo: z.number().int().min(0).optional(),
+      deliveredHoursAgo: z.number().int().min(0).optional(),
+      releasedHoursAgo: z.number().int().min(0).optional(),
+      trackingCode: z.string().max(40).optional(),
+      cancelReason: z.string().max(255).optional(),
     }),
   ),
   priceHistory: z.array(
@@ -88,6 +95,24 @@ const listingIdOf = keyResolver(SeedNamespace.listings, marketplace.listings, 'm
 const orderIdOf = keyResolver(SeedNamespace.orders, marketplace.orders, 'marketplace.json');
 
 const hoursAgo = (hours: number) => new Date(Date.now() - hours * HOUR_IN_MS);
+const hoursAgoOrNull = (hours?: number) => (hours === undefined ? null : hoursAgo(hours));
+
+const PAID_STATUSES: readonly PaymentStatus[] = [PaymentStatus.APPROVED, PaymentStatus.REFUNDED];
+const TRACKING_URL = 'https://www.melhorrastreio.com.br/rastreio/';
+
+const isPaid = (order: SeedOrder) => PAID_STATUSES.includes(order.payment);
+
+const trackingOf = ({ trackingCode }: SeedOrder) => ({
+  trackingCode: trackingCode ?? null,
+  trackingUrl: trackingCode ? `${TRACKING_URL}${trackingCode}` : null,
+});
+
+const timelineOf = (order: SeedOrder) => ({
+  paidAt: isPaid(order) ? hoursAgo(order.paidHoursAgo) : null,
+  shippedAt: hoursAgoOrNull(order.shippedHoursAgo),
+  deliveredAt: hoursAgoOrNull(order.deliveredHoursAgo),
+  releasedAt: hoursAgoOrNull(order.releasedHoursAgo),
+});
 
 const sampleListingPhotos = [
   { name: 'front', rgb: [214, 92, 62] },
@@ -140,18 +165,22 @@ const toListingData = ({ key, seller, card, condition, price, quantity, status }
 
 function toOrderData(order: SeedOrder) {
   const listing = listingOf(order.listing);
-  const itemsAmount = new Prisma.Decimal(listing.price);
+  const itemsAmount = new Prisma.Decimal(listing.price).times(order.quantity);
   return {
     id: orderIdOf(order.key),
     listingId: listingIdOf(order.listing),
     buyerId: userIdOf(order.buyer),
     sellerId: userIdOf(listing.seller),
     shippingAddressId: addressIdOf(order.address),
+    quantity: order.quantity,
     itemsAmount,
     shippingAmount: new Prisma.Decimal(order.shipping),
     totalAmount: itemsAmount.plus(order.shipping),
-    shippingMethod: 'Correios PAC',
+    shippingMethod: order.shippingMethod,
     status: order.status,
+    cancelReason: order.cancelReason ?? null,
+    ...trackingOf(order),
+    ...timelineOf(order),
     createdAt: hoursAgo(order.paidHoursAgo + 1),
     updatedAt: hoursAgo(order.changedHoursAgo),
   };
@@ -164,6 +193,8 @@ const toPaymentData = (order: SeedOrder, total: Prisma.Decimal) => ({
   value: total,
   status: order.payment,
   gatewayReference: `SEED-${order.key.toUpperCase()}`,
+  paidAt: isPaid(order) ? hoursAgo(order.paidHoursAgo) : null,
+  refundedAt: order.payment === PaymentStatus.REFUNDED ? hoursAgo(order.changedHoursAgo) : null,
   createdAt: hoursAgo(order.paidHoursAgo),
   updatedAt: hoursAgo(order.paidHoursAgo),
 });
