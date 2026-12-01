@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { listCollectionCardsQuerySchema } from './collection.validator';
+import {
+  listCollectionAlbumsQuerySchema,
+  listCollectionCardsQuerySchema,
+} from './collection.validator';
 
 const parse = (query: Record<string, string>) => listCollectionCardsQuerySchema.safeParse(query);
 
@@ -36,5 +39,30 @@ describe('listCollectionCardsQuerySchema', () => {
   it('VALIDATION_ERROR: no máximo 48 cartas por página', () => {
     expect(parse({ pageSize: '48' }).success).toBe(true);
     expect(parse({ pageSize: '49' }).success).toBe(false);
+  });
+});
+
+describe('listCollectionAlbumsQuerySchema', () => {
+  const parseAlbums = (query: Record<string, string>) =>
+    listCollectionAlbumsQuerySchema.safeParse(query);
+
+  it('CCD008 L10: sem ordem, abre pelos mais recentes', () => {
+    expect(parseAlbums({}).data).toEqual({ sort: 'recent' });
+  });
+
+  it('CCD008 R12: aceita maior progresso e nome', () => {
+    expect([parseAlbums({ sort: 'progress' }).data, parseAlbums({ sort: 'name' }).data]).toEqual([
+      { sort: 'progress' },
+      { sort: 'name' },
+    ]);
+  });
+
+  it('CCD008 R12: recusa outra ordem com a mensagem em pt-BR', () => {
+    const result = parseAlbums({ sort: 'value' });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe(
+      'Ordene por mais recentes, maior progresso ou nome.',
+    );
   });
 });

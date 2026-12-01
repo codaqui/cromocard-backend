@@ -3,7 +3,10 @@ import type { OpenAPIRegistry, RouteConfig } from '@asteasolutions/zod-to-openap
 import { CollectionCardStatus } from '@/generated/prisma/enums';
 import { z } from '@/lib/zod';
 
-import { listCollectionCardsQuerySchema } from './collection.validator';
+import {
+  listCollectionAlbumsQuerySchema,
+  listCollectionCardsQuerySchema,
+} from './collection.validator';
 
 const tags = ['Coleção'];
 const security = [{ bearerAuth: [] }];
@@ -37,6 +40,9 @@ const summary = z.object({
   activeAlbums: count,
   averageProgress: percent.openapi({ description: 'Média do progresso dos álbuns ativos (L4)' }),
   cards: cardTotals,
+  ownedLast7Days: count.openapi({
+    description: 'Cartas possuídas marcadas nos últimos 7 dias ("+n esta semana", CCD008 R10)',
+  }),
   estimatedValue: z.object({
     amount: money.openapi({ description: 'Soma do preço médio de 30 dias das cartas possuídas' }),
     variationPercent: z.number().nullable().openapi({
@@ -87,6 +93,24 @@ const cardsMeta = z.object({
   categories: z.array(reference).openapi({ description: 'Categorias dos álbuns ativos' }),
 });
 
+const album = z.object({
+  albumId: z.uuid(),
+  title: z.string(),
+  coverUrl: z.string().nullable(),
+  publisher: z.string().nullable(),
+  description: z.string().nullable(),
+  year: z.number().int().nullable(),
+  category: reference.nullable(),
+  totalCards: count,
+  ownedCards: count.openapi({ description: 'Cartas possuídas ou repetidas, uma vez cada' }),
+  missingCards: count.openapi({ description: 'Total do álbum menos as possuídas' }),
+  extraCopies: count.openapi({ description: 'Cópias além da primeira ("a mais")' }),
+  progressPercentage: percent,
+  estimatedValue: money.openapi({
+    description: 'Soma do preço médio de 30 dias (vendas) das possuídas',
+  }),
+});
+
 const paths: RouteConfig[] = [
   {
     method: 'get',
@@ -122,6 +146,22 @@ const paths: RouteConfig[] = [
   },
 ];
 
+const albumsPath: RouteConfig = {
+  method: 'get',
+  path: '/collections/me/albums',
+  tags,
+  security,
+  summary: 'Álbuns da coleção do cliente para Meus álbuns (CCD008)',
+  description: 'Lista inteira, sem paginação, com os contadores e o valor estimado de cada álbum.',
+  request: { query: listCollectionAlbumsQuerySchema },
+  responses: {
+    200: { description: 'Álbuns na ordem pedida', ...json(z.object({ data: z.array(album) })) },
+    400: { description: 'VALIDATION_ERROR: ordem fora de recent, progress ou name' },
+    ...accessErrors,
+    404: notFound,
+  },
+};
+
 export function registerCollectionDocs(registry: OpenAPIRegistry): void {
-  paths.forEach((path) => registry.registerPath(path));
+  [...paths, albumsPath].forEach((path) => registry.registerPath(path));
 }
