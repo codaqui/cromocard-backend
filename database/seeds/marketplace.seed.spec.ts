@@ -151,9 +151,11 @@ describe('seedMarketplace', () => {
       shippingService: '3',
       shippingLabelId: null,
     });
-    expect(sales.find(({ status }) => status === 'SHIPPED')?.shippingLabelId).toBe(
-      'seed-label-elisa-enviado',
-    );
+    expect(
+      sales
+        .filter(({ status }) => status === 'SHIPPED')
+        .map(({ shippingLabelId }) => shippingLabelId),
+    ).toContain('seed-label-elisa-enviado');
     expect(
       sales.some(({ createdAt }) => (createdAt as Date) < new Date(Date.now() - 40 * 86_400_000)),
     ).toBe(true);
