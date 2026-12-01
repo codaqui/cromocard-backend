@@ -17,6 +17,7 @@ import { publicListingsModule } from '@/domains/marketplace/listings/public-list
 import { addressesModule } from '@/domains/users/addresses/addresses.module';
 import { checkoutModule, ordersModule } from '@/domains/marketplace/orders/orders.module';
 import { catalogModule } from '@/domains/catalog/catalog.module';
+import { publicCategoriesModule } from '@/domains/catalog/public-categories.module';
 import {
   cardConditionsModule,
   cardOptionsModule,
@@ -30,6 +31,7 @@ import { reportsModule } from '@/domains/admin/reports/reports.module';
 import { publicSettingsModule, settingsModule } from '@/domains/admin/settings/settings.module';
 import { communityAdminModule } from '@/domains/community/community.module';
 import { sellerListingsModule } from '@/domains/marketplace/listings/seller-listings.module';
+import { sellerMetricsModule } from '@/domains/marketplace/seller-metrics/seller-metrics.module';
 import { uploadsModule } from '@/domains/uploads/uploads.module';
 import { favoritesModule } from '@/domains/notifications/favorites/favorites.module';
 import {
@@ -42,6 +44,9 @@ import {
   paymentsWebhookModule,
 } from '@/domains/marketplace/payments/payments.module';
 import { createUsersModule } from '@/domains/users/users.module';
+import { publicAlbumsModule } from '@/domains/catalog/public-albums/public-albums.module';
+import { languagesModule, raritiesModule } from '@/domains/catalog/public-references.module';
+import { searchModule } from '@/domains/search/search.module';
 import type { DomainModule } from '@/shared/types/domain-module';
 import { auditLogsModule } from '@/domains/admin/audit-logs/audit-logs.module';
 import { sellerVerificationsModule } from '@/domains/admin/seller-verifications/seller-verifications.module';
@@ -55,11 +60,17 @@ const sharedModules: DomainModule[] = [
   cardsModule,
   cardOptionsModule,
   cardConditionsModule,
+  publicCategoriesModule,
   publicListingsModule,
+  searchModule,
+  publicAlbumsModule,
+  raritiesModule,
+  languagesModule,
   listingDetailModule,
   addressesModule,
   checkoutModule,
   ordersModule,
+  sellerMetricsModule,
   catalogRequestsModule,
   catalogRequestVotesModule,
   collectionModule,
