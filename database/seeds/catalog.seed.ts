@@ -44,6 +44,8 @@ const cardsSchema = z.array(
     category: seedKey.optional(),
     number: z.string().max(20).optional(),
     name: z.string().max(160),
+    description: z.string().optional(),
+    variants: z.string().max(120).optional(),
     rarity: seedKey.optional(),
     language: seedKey.optional(),
   }),
