@@ -255,6 +255,20 @@ describe('AdminOrderCancellationService.cancel (CCD111)', () => {
     expect(mail.sent).toEqual([]);
   });
 
+  it('R20: se o banco falhar depois do reembolso, a nova tentativa fecha o cancelamento sem reembolsar duas vezes', async () => {
+    const { service, repository, payments, audit } = cancellationServiceWith();
+    vi.spyOn(repository, 'markCanceled').mockRejectedValueOnce(new Error('banco caiu'));
+
+    await expect(service.cancel(request)).rejects.toThrow('banco caiu');
+    expect(repository.find(ORDER_ID).status).toBe(OrderStatus.DELIVERED);
+
+    await service.cancel(request);
+
+    expect(repository.find(ORDER_ID)).toMatchObject({ status: OrderStatus.CANCELED });
+    expect(payments.refunds).toHaveLength(1);
+    expect(audit.entries).toHaveLength(1);
+  });
+
   it('a falha no e-mail vai para o log e não desfaz o cancelamento', async () => {
     const { service, repository, mail, logger } = cancellationServiceWith();
     vi.spyOn(mail, 'send').mockRejectedValue(new Error('SMTP fora do ar'));
