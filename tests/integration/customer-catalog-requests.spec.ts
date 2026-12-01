@@ -258,7 +258,10 @@ describe('Solicitar álbum (CCD010)', () => {
   });
 
   it('CA1: grava o álbum pendente, que entra na fila de álbuns do admin e pode ser aprovado', async () => {
-    const res = await sendAlbum(albumData({ totalCards: 520, languageCode: 'pt-BR' }));
+    // O link e a capa em branco chegam como null, como a tela envia.
+    const res = await sendAlbum(
+      albumData({ totalCards: 520, languageCode: 'pt-BR', referenceUrl: null, coverUrl: null }),
+    );
 
     expect(res.status).toBe(201);
     const created = dataOf<MyRequest>(res);
