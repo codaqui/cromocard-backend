@@ -17,7 +17,7 @@ const shippingProviderByDriver: Record<typeof env.SHIPPING_DRIVER, () => Shippin
     new MelhorEnvioShippingProvider({
       baseUrl: env.MELHOR_ENVIO_BASE_URL,
       token: requiredEnv('MELHOR_ENVIO_TOKEN'),
-      webhookSecret: env.MELHOR_ENVIO_WEBHOOK_SECRET,
+      webhookSecret: requiredEnv('MELHOR_ENVIO_WEBHOOK_SECRET'),
     }),
 };
 
