@@ -14,7 +14,7 @@ import type {
   RequestAlbumRecord,
 } from './customer-catalog-requests.repository';
 import { CustomerCatalogRequestsService } from './customer-catalog-requests.service';
-import type { CardRequestData } from './customer-catalog-requests.validator';
+import type { AlbumRequestData, CardRequestData } from './customer-catalog-requests.validator';
 
 const id = (suffix: string) => `0199a000-0000-7000-8000-0000000000${suffix}`;
 
@@ -22,7 +22,7 @@ const FUTEBOL = { id: id('01'), name: 'Futebol' };
 const COPA_DO_MUNDO = { id: id('02'), name: 'Copa do Mundo' };
 const POKEMON = { id: id('03'), name: 'Pokémon' };
 const LENDARIA = { id: id('04'), name: 'Lendária' };
-const PORTUGUES = { id: id('05'), name: 'Português (Brasil)' };
+const PORTUGUES = { id: id('05'), name: 'Português (Brasil)', code: 'pt-BR' };
 const COPA_2026: RequestAlbumRecord = {
   id: id('10'),
   title: 'Copa do Mundo 2026',
@@ -43,7 +43,14 @@ const storedJson = (data: Prisma.InputJsonObject) =>
 
 class InMemoryRepository implements CustomerCatalogRequestsRepository {
   albums = [COPA_2026, SEM_FRANQUIA];
-  existing = new Set([FUTEBOL.id, COPA_DO_MUNDO.id, POKEMON.id, LENDARIA.id, PORTUGUES.id]);
+  existing = new Set([
+    FUTEBOL.id,
+    COPA_DO_MUNDO.id,
+    POKEMON.id,
+    LENDARIA.id,
+    PORTUGUES.id,
+    PORTUGUES.code,
+  ]);
   requests: (MyCatalogRequestRecord & { requesterId: string })[] = [];
 
   findActiveAlbums() {
@@ -54,9 +61,19 @@ class InMemoryRepository implements CustomerCatalogRequestsRepository {
     return Promise.resolve(this.albums.find((album) => album.id === albumId) ?? null);
   }
 
+  findPublishers() {
+    return Promise.resolve(['Konami', 'Panini']);
+  }
+
+  findLanguages() {
+    return Promise.resolve([PORTUGUES]);
+  }
+
   findMissingReferences(references: ReferencesToCheck) {
-    const fields = Object.keys(references) as (keyof ReferencesToCheck)[];
-    return Promise.resolve(fields.filter((field) => !this.existing.has(references[field])));
+    const fields = (Object.keys(references) as (keyof ReferencesToCheck)[]).filter(
+      (field) => references[field],
+    );
+    return Promise.resolve(fields.filter((field) => !this.existing.has(references[field] ?? '')));
   }
 
   create({ requesterId, type, data }: NewCatalogRequest) {
@@ -113,7 +130,6 @@ beforeEach(() => {
     repository,
     references: {
       listRarities: () => Promise.resolve([LENDARIA]),
-      listLanguages: () => Promise.resolve([PORTUGUES]),
     },
     defaultCategories: {
       listDefaultsUncounted: () =>
@@ -151,6 +167,10 @@ describe('CustomerCatalogRequestsService.options', () => {
     expect(options.categories).toEqual([FUTEBOL, POKEMON]);
     expect(options.rarities).toEqual([LENDARIA]);
     expect(options.languages).toEqual([PORTUGUES]);
+  });
+
+  it('CCD010 R10: traz as editoras já usadas, para sugerir no formulário do álbum', async () => {
+    expect((await service.options()).publishers).toEqual(['Konami', 'Panini']);
   });
 });
 
@@ -242,6 +262,62 @@ describe('CustomerCatalogRequestsService.create', () => {
         { field: 'data.categoryId', message: 'A franquia não está disponível no catálogo.' },
       ],
     });
+  });
+});
+
+describe('CustomerCatalogRequestsService.create (álbum, CCD010)', () => {
+  const album = (overrides: Partial<AlbumRequestData> = {}): AlbumRequestData => ({
+    title: 'Panini Brasileirão 2026',
+    publisher: 'Panini',
+    year: 2026,
+    categoryId: FUTEBOL.id,
+    ...overrides,
+  });
+  const requestAlbum = (data: AlbumRequestData) =>
+    service.create(CUSTOMER_ID, { type: 'ALBUM', data });
+
+  it('CA1: grava o álbum pendente com o cliente, com a franquia, e devolve o título', async () => {
+    const created = await requestAlbum(
+      album({ totalCards: 520, languageCode: 'pt-BR', coverUrl: 'https://cdn/capa.png' }),
+    );
+
+    expect(repository.requests[0]).toMatchObject({ requesterId: CUSTOMER_ID, type: 'ALBUM' });
+    expect(storedData()).toEqual({
+      title: 'Panini Brasileirão 2026',
+      publisher: 'Panini',
+      year: 2026,
+      categoryId: FUTEBOL.id,
+      totalCards: 520,
+      languageCode: 'pt-BR',
+      coverUrl: 'https://cdn/capa.png',
+    });
+    expect(created).toMatchObject({
+      type: 'ALBUM',
+      status: 'PENDING',
+      name: 'Panini Brasileirão 2026',
+      number: null,
+      imageUrl: 'https://cdn/capa.png',
+      category: 'Futebol',
+    });
+  });
+
+  it('CA2: sem os opcionais, o álbum é gravado só com o que o cliente informou', async () => {
+    await requestAlbum(album());
+
+    expect(Object.keys(storedData())).toEqual(['title', 'publisher', 'year', 'categoryId']);
+  });
+
+  it('R5: franquia ou idioma que não existem respondem 422 e nada é gravado', async () => {
+    const attempt = requestAlbum(album({ categoryId: id('96'), languageCode: 'xx' }));
+
+    await expect(attempt).rejects.toMatchObject({
+      code: 'INVALID_REFERENCE',
+      details: [
+        { field: 'data.categoryId', message: 'A franquia não está disponível no catálogo.' },
+        { field: 'data.languageCode', message: 'O idioma não está disponível no catálogo.' },
+      ],
+    });
+    expect(repository.requests).toHaveLength(0);
   });
 });
 

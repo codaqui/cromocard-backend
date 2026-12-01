@@ -9,9 +9,12 @@ import type {
   CheckedReference,
   CustomerCatalogRequestsRepository,
   MyCatalogRequestRecord,
+  ReferencesToCheck,
   RequestAlbumRecord,
+  RequestLanguage,
 } from './customer-catalog-requests.repository';
 import type {
+  AlbumRequestData,
   CardRequestData,
   CreateCatalogRequestInput,
   ListMyCatalogRequestsQuery,
@@ -25,7 +28,6 @@ export interface CatalogReference {
 
 export interface RequestReferencesReader {
   listRarities(): Promise<CatalogReference[]>;
-  listLanguages(): Promise<CatalogReference[]>;
 }
 
 export interface DefaultCategoriesReader {
@@ -51,17 +53,22 @@ export interface RequestAlbumOption {
   franchise: CategoryRoot | null;
 }
 
-export interface CardRequestOptions {
+/** As opções dos formulários de carta (CCD023) e de álbum (CCD010). */
+export interface RequestOptions {
   albums: RequestAlbumOption[];
   categories: CatalogReference[];
   rarities: CatalogReference[];
-  languages: CatalogReference[];
+  languages: RequestLanguage[];
+  publishers: string[];
 }
+
+type RequestData = CreateCatalogRequestInput['data'];
 
 const REFERENCE_MESSAGES: Record<CheckedReference, string> = {
   categoryId: 'A franquia não está disponível no catálogo.',
   rarityId: 'A raridade não está disponível no catálogo.',
   languageId: 'O idioma não está disponível no catálogo.',
+  languageCode: 'O idioma não está disponível no catálogo.',
 };
 
 const albumUnavailable = () =>
@@ -75,18 +82,19 @@ const categoryIdsOf = (albums: RequestAlbumRecord[]) =>
 const toReference = ({ id, name }: CatalogReference): CatalogReference => ({ id, name });
 
 /** Tira as chaves sem valor, para o `data` guardar só o que o cliente informou. */
-const withoutUndefined = (data: CardRequestData): Prisma.InputJsonObject =>
+const withoutUndefined = (data: RequestData): Prisma.InputJsonObject =>
   Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined));
 
 export class CustomerCatalogRequestsService {
   constructor(private readonly deps: CustomerCatalogRequestsDeps) {}
 
-  async options(): Promise<CardRequestOptions> {
-    const [albums, categories, rarities, languages] = await Promise.all([
+  async options(): Promise<RequestOptions> {
+    const [albums, categories, rarities, languages, publishers] = await Promise.all([
       this.deps.repository.findActiveAlbums(),
       this.deps.defaultCategories.listDefaultsUncounted(),
       this.deps.references.listRarities(),
-      this.deps.references.listLanguages(),
+      this.deps.repository.findLanguages(),
+      this.deps.repository.findPublishers(),
     ]);
     const roots = await this.deps.categoryRoots.rootsOf(categoryIdsOf(albums));
     const franchiseOf = (categoryId: string | null) =>
@@ -101,19 +109,17 @@ export class CustomerCatalogRequestsService {
       categories: categories.map(toReference),
       rarities,
       languages,
+      publishers,
     };
   }
 
-  /** Grava a sugestão `PENDING` com o cliente como solicitante (R7), pronta para a fila da CCD064. */
-  async create(
-    requesterId: string,
-    { type, data }: CreateCatalogRequestInput,
-  ): Promise<MyCatalogRequest> {
-    const card = await this.checkedCard(data);
+  /** Grava a sugestão `PENDING` com o cliente como solicitante, pronta para a fila da CCD064. */
+  async create(requesterId: string, input: CreateCatalogRequestInput): Promise<MyCatalogRequest> {
+    const data = await this.checkedData(input);
     const record = await this.deps.repository.create({
       requesterId,
-      type,
-      data: withoutUndefined(card),
+      type: input.type,
+      data: withoutUndefined(data),
     });
     return toMyRequest(record, await this.namesOf([record]));
   }
@@ -126,20 +132,36 @@ export class CustomerCatalogRequestsService {
     return { items: await this.withNames(items), meta: buildPaginationMeta(query, total) };
   }
 
+  private checkedData(input: CreateCatalogRequestInput): Promise<RequestData> {
+    return input.type === 'CARD' ? this.checkedCard(input.data) : this.checkedAlbum(input.data);
+  }
+
   /** A carta com álbum tem a franquia do álbum (ADR-064, item 2), a mesma que a aprovação exige. */
   private async checkedCard(data: CardRequestData): Promise<CardRequestData> {
     const album = data.albumId ? await this.activeAlbum(data.albumId) : null;
     const categoryId = album?.categoryId ?? data.categoryId;
     if (!categoryId) throw new FranchiseRequiredError();
 
-    const references = { categoryId, rarityId: data.rarityId, languageId: data.languageId };
-    const missing = await this.deps.repository.findMissingReferences(references);
-    if (missing.length > 0) {
-      throw new InvalidReferenceError(
-        missing.map((field) => ({ field: `data.${field}`, message: REFERENCE_MESSAGES[field] })),
-      );
-    }
+    await this.ensureReferences({
+      categoryId,
+      rarityId: data.rarityId,
+      languageId: data.languageId,
+    });
     return { ...data, categoryId };
+  }
+
+  /** O álbum precisa de uma franquia cadastrada; o idioma, quando vier, também (CCD010, R5). */
+  private async checkedAlbum(data: AlbumRequestData): Promise<AlbumRequestData> {
+    await this.ensureReferences({ categoryId: data.categoryId, languageCode: data.languageCode });
+    return data;
+  }
+
+  private async ensureReferences(references: ReferencesToCheck): Promise<void> {
+    const missing = await this.deps.repository.findMissingReferences(references);
+    if (missing.length === 0) return;
+    throw new InvalidReferenceError(
+      missing.map((field) => ({ field: `data.${field}`, message: REFERENCE_MESSAGES[field] })),
+    );
   }
 
   private async activeAlbum(id: string): Promise<RequestAlbumRecord> {

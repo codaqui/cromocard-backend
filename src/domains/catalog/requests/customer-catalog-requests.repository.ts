@@ -23,8 +23,15 @@ export type MyCatalogRequestRecord = Prisma.CatalogRequestGetPayload<{
   select: typeof myRequestSelect;
 }>;
 
-export type CheckedReference = 'categoryId' | 'rarityId' | 'languageId';
-export type ReferencesToCheck = Record<CheckedReference, string>;
+export type CheckedReference = 'categoryId' | 'rarityId' | 'languageId' | 'languageCode';
+/** Só as referências informadas são conferidas: o álbum não tem raridade, e o idioma dele é opcional. */
+export type ReferencesToCheck = Partial<Record<CheckedReference, string | null>>;
+
+export interface RequestLanguage {
+  id: string;
+  name: string;
+  code: string;
+}
 
 export interface NewCatalogRequest {
   requesterId: string;
@@ -36,7 +43,10 @@ export interface CustomerCatalogRequestsRepository {
   /** Álbuns que o cliente pode escolher: ativos e não excluídos, por título. */
   findActiveAlbums(): Promise<RequestAlbumRecord[]>;
   findActiveAlbum(id: string): Promise<RequestAlbumRecord | null>;
-  /** Os campos cuja franquia, raridade ou idioma não existe (ou foi excluído). */
+  /** Editoras já usadas nos álbuns, para sugerir no formulário do álbum (CCD010, R10). */
+  findPublishers(): Promise<string[]>;
+  findLanguages(): Promise<RequestLanguage[]>;
+  /** Os campos informados cuja franquia, raridade ou idioma não existe (ou foi excluído). */
   findMissingReferences(references: ReferencesToCheck): Promise<CheckedReference[]>;
   create(request: NewCatalogRequest): Promise<MyCatalogRequestRecord>;
   findPageByRequester(
@@ -65,18 +75,42 @@ export class PrismaCustomerCatalogRequestsRepository implements CustomerCatalogR
     return this.prisma.album.findFirst({ where: { ...activeAlbumWhere, id }, select: albumSelect });
   }
 
-  async findMissingReferences({ categoryId, rarityId, languageId }: ReferencesToCheck) {
-    const [category, rarity, language] = await this.prisma.$transaction([
-      this.prisma.category.count({ where: { id: categoryId, ...notDeleted } }),
-      this.prisma.rarity.count({ where: { id: rarityId, ...notDeleted } }),
-      this.prisma.language.count({ where: { id: languageId, ...notDeleted } }),
-    ]);
-    const found: Record<CheckedReference, number> = {
-      categoryId: category,
-      rarityId: rarity,
-      languageId: language,
+  async findPublishers() {
+    const albums = await this.prisma.album.findMany({
+      where: { ...notDeleted, publisher: { not: null } },
+      select: { publisher: true },
+      distinct: ['publisher'],
+      orderBy: { publisher: 'asc' },
+    });
+    return albums.flatMap(({ publisher }) => (publisher ? [publisher] : []));
+  }
+
+  findLanguages() {
+    return this.prisma.language.findMany({
+      where: notDeleted,
+      select: { id: true, name: true, code: true },
+      orderBy: { name: 'asc' },
+    });
+  }
+
+  async findMissingReferences(references: ReferencesToCheck) {
+    const fields = (Object.keys(references) as CheckedReference[]).filter(
+      (field) => references[field],
+    );
+    const counts = await this.prisma.$transaction(
+      fields.map((field) => this.countOf(field, references[field] ?? '')),
+    );
+    return fields.filter((_, index) => counts[index] === 0);
+  }
+
+  private countOf(field: CheckedReference, value: string) {
+    const counts: Record<CheckedReference, () => Prisma.PrismaPromise<number>> = {
+      categoryId: () => this.prisma.category.count({ where: { id: value, ...notDeleted } }),
+      rarityId: () => this.prisma.rarity.count({ where: { id: value, ...notDeleted } }),
+      languageId: () => this.prisma.language.count({ where: { id: value, ...notDeleted } }),
+      languageCode: () => this.prisma.language.count({ where: { code: value, ...notDeleted } }),
     };
-    return (Object.keys(found) as CheckedReference[]).filter((field) => found[field] === 0);
+    return counts[field]();
   }
 
   create({ requesterId, type, data }: NewCatalogRequest) {
