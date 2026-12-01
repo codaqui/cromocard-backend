@@ -122,6 +122,7 @@ async function markCards(collectionId: string, marks: Mark[]) {
 }
 
 type PricePoint = [name: string, price: number, days: number, deleted?: boolean];
+type ListingPricePoint = [name: string, price: number, days: number];
 type ListingPoint = [name: string, price: number, status: ListingStatus, deleted?: boolean];
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
@@ -135,6 +136,17 @@ async function addPrices(points: PricePoint[]) {
       referenceDate: daysAgo(days),
       source: 'SALE' as const,
       deletedAt: deletedAtOf(deleted),
+    })),
+  });
+}
+
+async function addListingPrices(points: ListingPricePoint[]) {
+  await prisma.priceHistory.createMany({
+    data: points.map(([name, price, days]) => ({
+      cardId: cardIds[name]!,
+      price,
+      referenceDate: daysAgo(days),
+      source: 'LISTING' as const,
     })),
   });
 }
@@ -180,6 +192,10 @@ beforeAll(async () => {
     ['Carta 08', 999, 10],
     ['Carta 02', 500, 10, true],
     ['Carta 02', 300, 70],
+  ]);
+  await addListingPrices([
+    ['Carta 01', 900, 3],
+    ['Carta 07', 700, 40],
   ]);
   await addListings(removedAlbumCollector.id, [
     ['Carta 09', 30, 'ACTIVE'],

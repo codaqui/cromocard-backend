@@ -19,6 +19,7 @@ export class PrismaCollectionPrices implements CollectionPrices {
       SELECT card_id::text AS "cardId", ROUND(AVG(price) * 100)::bigint AS cents
         FROM price_history
        WHERE deleted_at IS NULL
+         AND source = 'SALE'
          AND card_id = ANY(${cardIds}::uuid[])
          AND reference_date > ${from}::date
          AND reference_date <= ${to}::date
