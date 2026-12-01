@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { PrismaClient } from '@/generated/prisma/client';
 import type { StorageProvider } from '@/providers/storage/storage.provider';
 
-import { seedMarketplace, uploadListingPhotos } from './marketplace.seed';
+import { seedMarketplace, shippingServiceOf, uploadListingPhotos } from './marketplace.seed';
 import { SeedNamespace, seedId } from './seed-id';
 import { userIdOf } from './users.seed';
 
@@ -130,6 +130,41 @@ describe('seedMarketplace', () => {
     expect(byStatus('CANCELED').map(({ cancelReason }) => cancelReason)).toEqual(
       expect.arrayContaining(['pagamento não concluído', 'Vendedor não enviou a carta no prazo.']),
     );
+  });
+
+  it('CCD109: dá à Elisa vendas em todos os status, um pago atrasado, um da Jadlog e um de 40 dias', async () => {
+    const { prisma, tableOf } = memoryDatabase();
+
+    await seedMarketplace(prisma);
+
+    const sales = [...tableOf('order').values()].filter(
+      ({ sellerId }) => sellerId === userIdOf('elisa'),
+    );
+    const paid = sales.filter(({ status }) => status === 'PAID');
+    const hoursSincePayment = (order: Row) =>
+      (Date.now() - (order.paidAt as Date).getTime()) / 3_600_000;
+    expect(new Set(sales.map(({ status }) => status))).toEqual(
+      new Set(['AWAITING_PAYMENT', 'PAID', 'SHIPPED', 'DELIVERED', 'COMPLETED', 'CANCELED']),
+    );
+    expect(paid.some((order) => hoursSincePayment(order) > 48)).toBe(true);
+    expect(paid.find(({ shippingMethod }) => shippingMethod === 'Jadlog .Package')).toMatchObject({
+      shippingService: '3',
+      shippingLabelId: null,
+    });
+    expect(
+      sales
+        .filter(({ status }) => status === 'SHIPPED')
+        .map(({ shippingLabelId }) => shippingLabelId),
+    ).toContain('seed-label-elisa-enviado');
+    expect(
+      sales.some(({ createdAt }) => (createdAt as Date) < new Date(Date.now() - 40 * 86_400_000)),
+    ).toBe(true);
+  });
+
+  it('CCD109: o serviço do frete segue o nome exibido, e um nome desconhecido fica sem serviço', () => {
+    expect(shippingServiceOf('Correios SEDEX')).toBe('2');
+    expect(shippingServiceOf('Correios PAC')).toBe('1');
+    expect(shippingServiceOf('Azul Cargo Expresso')).toBeNull();
   });
 
   it('CCD077: só o pagamento reembolsado tem data de reembolso, e só o aprovado ou reembolsado tem data de pagamento', async () => {
