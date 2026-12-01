@@ -108,7 +108,13 @@ async function seedSevenCardSales() {
     ['Lugia', 'Ho-Oh', 'Raikou', 'Entei', 'Celebi', 'Latias', 'Latios'].map(createCard),
   );
   await sell({ card: lugia, units: 3, unitPrice: '1000.00', seller });
-  await sell({ card: lugia, units: 1, unitPrice: '1000.00', condition: conditions.nearMint, seller });
+  await sell({
+    card: lugia,
+    units: 1,
+    unitPrice: '1000.00',
+    condition: conditions.nearMint,
+    seller,
+  });
   await sell({ card: hoOh, units: 1, unitPrice: '600.00', seller });
   await Promise.all(
     others.map((card, index) =>
