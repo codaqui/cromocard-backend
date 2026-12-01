@@ -8,7 +8,14 @@ import type {
   CollectionCardMarkingRepository,
   MarkingScope,
 } from './collection-card-marking.repository';
-import { type CardHolding, holdingOf, markAs, withQuantity } from './collection-card-state';
+import {
+  type CardHolding,
+  decrement,
+  holdingOf,
+  markAs,
+  removeAll,
+  withQuantity,
+} from './collection-card-state';
 import type { UpdateCollectionCardBody } from './collection-card-marking.validator';
 import { albumProgress } from './collection-progress';
 
@@ -45,6 +52,14 @@ export class CollectionCardMarkingService {
 
   setQuantity(key: CardOwnerKey, quantity: number): Promise<CardMarkingResult> {
     return this.changeHolding(key, (current) => withQuantity(current, quantity));
+  }
+
+  decrement(key: CardOwnerKey): Promise<CardMarkingResult> {
+    return this.changeHolding(key, decrement);
+  }
+
+  remove(key: CardOwnerKey): Promise<CardMarkingResult> {
+    return this.changeHolding(key, removeAll);
   }
 
   /** Trava o álbum, aplica a regra à carta, grava e recalcula o progresso na mesma transação (R9). */

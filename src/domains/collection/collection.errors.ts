@@ -23,3 +23,9 @@ export class CardNotOwnedError extends BusinessRuleError {
     super('Marque a carta como possuída antes de mudar a quantidade', 'CARD_NOT_OWNED');
   }
 }
+
+export class QuantityAlreadyZeroError extends BusinessRuleError {
+  constructor() {
+    super('A carta já está com a quantidade zerada na sua coleção', 'QUANTITY_ALREADY_ZERO');
+  }
+}
