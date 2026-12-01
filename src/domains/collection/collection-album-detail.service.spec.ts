@@ -11,6 +11,7 @@ import type {
   CollectionAlbumRecord,
 } from './collection-album-detail.repository';
 import { CollectionAlbumDetailService } from './collection-album-detail.service';
+import type { CardPricesInCents, CollectionPrices } from './collection-prices';
 
 const NOW = new Date('2026-12-01T15:00:00Z');
 const ELISA = 'elisa';
@@ -38,23 +39,62 @@ const card = (overrides: Partial<AlbumCardRow>): AlbumCardRow => ({
   ...overrides,
 });
 
+interface Sale {
+  cardId: string;
+  cents: number;
+  on: Date;
+}
+
+/** Vendas da Copa: a do Mbappé é de antes da janela de 30 dias e não entra na média. */
+const SALES: Sale[] = [
+  { cardId: 'courtois', cents: 38000, on: new Date('2026-11-20T12:00:00Z') },
+  { cardId: 'messi', cents: 425000, on: new Date('2026-11-30T12:00:00Z') },
+  { cardId: 'messi', cents: 415000, on: new Date('2026-11-28T12:00:00Z') },
+  { cardId: 'mbappe', cents: 240000, on: new Date('2026-10-01T12:00:00Z') },
+];
+
+const COPA_OWNED = ['courtois', 'messi', 'mbappe'];
+
+/** Preços em memória que filtram de verdade pelas cartas e pela janela, como a média do banco. */
+function pricesFrom(sales: Sale[]) {
+  const calls: string[][] = [];
+  const prices: Pick<CollectionPrices, 'averagePrices'> = {
+    averagePrices: (cardIds, { from, to }) => {
+      calls.push(cardIds);
+      const inWindow = sales.filter(
+        (sale) => cardIds.includes(sale.cardId) && sale.on > from && sale.on <= to,
+      );
+      const averages: CardPricesInCents = new Map();
+      for (const cardId of new Set(inWindow.map((sale) => sale.cardId))) {
+        const cents = inWindow.filter((sale) => sale.cardId === cardId).map((sale) => sale.cents);
+        averages.set(cardId, Math.round(cents.reduce((a, b) => a + b, 0) / cents.length));
+      }
+      return Promise.resolve(averages);
+    },
+  };
+  return { prices, calls };
+}
+
 interface PageCall {
   scope: AlbumScope;
   status?: CollectionCardStatus;
   page: AlbumCardsPageQuery;
 }
 
-function serviceWith(rows: AlbumCardRow[], total = rows.length) {
+function serviceWith(rows: AlbumCardRow[], total = rows.length, ownedCardIds = COPA_OWNED) {
   const pageCalls: PageCall[] = [];
+  const { prices, calls: priceCalls } = pricesFrom(SALES);
   const albums: CollectionAlbumDetailRepository = {
     findAlbum: (userId, albumId) =>
       Promise.resolve(userId === ELISA && albumId === COPA.albumId ? COPA : null),
     countByStatus: (scope) =>
       Promise.resolve(
         scope.collectionId === COPA.collectionId
-          ? { all: 54, owned: 44, missing: 10, duplicateCards: 7 }
-          : { all: 0, owned: 0, missing: 0, duplicateCards: 0 },
+          ? { all: 54, owned: 44, missing: 10, duplicateCards: 4, extraCopies: 6 }
+          : { all: 0, owned: 0, missing: 0, duplicateCards: 0, extraCopies: 0 },
       ),
+    findOwnedCardIds: (scope) =>
+      Promise.resolve(scope.collectionId === COPA.collectionId ? ownedCardIds : []),
     findCollectionAlbums: (collectionId) =>
       Promise.resolve(
         collectionId === COPA.collectionId
@@ -69,7 +109,8 @@ function serviceWith(rows: AlbumCardRow[], total = rows.length) {
       return Promise.resolve({ rows, total });
     },
   };
-  return { service: new CollectionAlbumDetailService({ albums, now: () => NOW }), pageCalls };
+  const service = new CollectionAlbumDetailService({ albums, prices, now: () => NOW });
+  return { service, pageCalls, priceCalls };
 }
 
 describe('CollectionAlbumDetailService.getAlbum', () => {
@@ -85,12 +126,31 @@ describe('CollectionAlbumDetailService.getAlbum', () => {
       coverUrl: 'https://cdn/copa.png',
       totalCards: 54,
       category: { id: 'futebol', name: 'Futebol' },
-      counts: { all: 54, owned: 44, missing: 10, duplicateCards: 7 },
+      counts: { all: 54, owned: 44, missing: 10, duplicateCards: 4, extraCopies: 6 },
+      estimatedValue: '4580.00',
       collectionAlbums: [
         { albumId: 'copa', title: 'Copa do Mundo 2026' },
         { albumId: 'destinos', title: 'Destinos Brilhantes' },
       ],
     });
+  });
+
+  it('CCD019 R10: o valor estimado soma a média de venda de 30 dias das possuídas, sem a carta sem venda na janela', async () => {
+    const { service, priceCalls } = serviceWith([]);
+
+    const { estimatedValue } = await service.getAlbum(ELISA, 'copa');
+
+    expect(estimatedValue).toBe('4580.00');
+    expect(priceCalls).toEqual([COPA_OWNED]);
+  });
+
+  it('CCD019 R10: álbum sem carta possuída vale 0,00 sem consultar os preços', async () => {
+    const { service, priceCalls } = serviceWith([], 0, []);
+
+    const { estimatedValue } = await service.getAlbum(ELISA, 'copa');
+
+    expect(estimatedValue).toBe('0.00');
+    expect(priceCalls).toHaveLength(0);
   });
 
   it('CA9: álbum fora da coleção do cliente responde COLLECTION_ALBUM_NOT_FOUND', async () => {

@@ -22,7 +22,13 @@ interface MarkingBody {
     album: {
       albumId: string;
       progressPercentage: number;
-      counts: { all: number; owned: number; missing: number; duplicateCards: number };
+      counts: {
+        all: number;
+        owned: number;
+        missing: number;
+        duplicateCards: number;
+        extraCopies: number;
+      };
     };
   };
   error?: string;
@@ -153,7 +159,7 @@ describe('PATCH /collections/me/cards/:cardId', () => {
       album: {
         albumId: copaId,
         progressPercentage: 81.48,
-        counts: { all: 54, owned: 44, missing: 10, duplicateCards: 1 },
+        counts: { all: 54, owned: 44, missing: 10, duplicateCards: 1, extraCopies: 2 },
       },
     });
     expect(await rowsOf(collectorCollectionId, cardOf(9))).toMatchObject([
@@ -246,7 +252,13 @@ describe('PATCH /collections/me/cards/:cardId', () => {
 
     const { body } = await markCard(users.neighbor, cardOf(9), 'DUPLICATE');
 
-    expect(body.data.album.counts).toEqual({ all: 54, owned: 1, missing: 53, duplicateCards: 1 });
+    expect(body.data.album.counts).toEqual({
+      all: 54,
+      owned: 1,
+      missing: 53,
+      duplicateCards: 1,
+      extraCopies: 1,
+    });
     expect(await progressOf(neighborCollectionId)).toBe(1.85);
     expect(await rowsOf(collectorCollectionId, cardOf(9))).toEqual(collectorBefore);
   });
