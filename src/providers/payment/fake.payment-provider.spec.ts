@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  FAKE_REJECTED_REFUND_CHARGE,
   FAKE_REJECTED_TRANSFER_ACCOUNT,
   FAKE_WEBHOOK_SIGNATURE,
   FakePaymentProvider,
@@ -199,5 +200,43 @@ describe('FakePaymentProvider: transferência ao vendedor (CCD110)', () => {
       provider.createTransfer(transfer({ destinationAccountId: FAKE_REJECTED_TRANSFER_ACCOUNT })),
     ).rejects.toBeInstanceOf(PaymentProviderError);
     expect(provider.transfers).toEqual([]);
+  });
+});
+
+describe('FakePaymentProvider: reembolso ao comprador (CCD111)', () => {
+  const refund = (overrides = {}) => ({
+    orderId: 'pedido-1',
+    chargeId: 'ch_fake_1',
+    amountInCents: 178840,
+    ...overrides,
+  });
+
+  it('CA4: guarda o reembolso do pedido com a cobrança e o valor total', async () => {
+    const provider = new FakePaymentProvider();
+
+    const { refundId } = await provider.refund(refund());
+
+    expect(refundId).toMatch(/^re_fake_/);
+    expect(provider.refundOf('pedido-1')).toEqual({ ...refund(), id: refundId });
+  });
+
+  it('CA25: devolve o reembolso que já existe para o pedido, sem criar outro', async () => {
+    const provider = new FakePaymentProvider();
+
+    const first = await provider.refund(refund());
+    const again = await provider.refund(refund());
+    await provider.refund(refund({ orderId: 'pedido-2', chargeId: 'ch_fake_2' }));
+
+    expect(again.refundId).toBe(first.refundId);
+    expect(provider.refunds.map(({ orderId }) => orderId)).toEqual(['pedido-1', 'pedido-2']);
+  });
+
+  it('CA11: recusa o reembolso da cobrança de recusa, sem guardar nada', async () => {
+    const provider = new FakePaymentProvider();
+
+    await expect(
+      provider.refund(refund({ chargeId: FAKE_REJECTED_REFUND_CHARGE })),
+    ).rejects.toBeInstanceOf(PaymentProviderError);
+    expect(provider.refunds).toEqual([]);
   });
 });

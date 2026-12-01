@@ -16,6 +16,7 @@ import {
 } from './shipping.errors';
 import type {
   AgencyQuery,
+  LabelCancellation,
   LabelPurchaseInput,
   PurchasedLabel,
   ShippingAgency,
@@ -29,6 +30,9 @@ const CENTS_PER_REAL = 100;
 const COMPANY_ID = { Correios: 1, Jadlog: 2 } as const;
 const UNAUTHORIZED_STATUSES = [401, 403];
 const FALLBACK_REASON = 'Etiqueta recusada pelo Melhor Envio.';
+const CANCELED_STATUS = 'canceled';
+const INTEGRATION_CANCEL_REASON_ID = '2';
+const CANCEL_DESCRIPTION = 'Pedido cancelado e reembolsado pela CromoCard.';
 const TRACKING_ATTEMPTS = 5;
 const TRACKING_RETRY_MS = 1_000;
 const PAID_LABEL_STEPS = 3;
@@ -38,12 +42,15 @@ export const MELHOR_ENVIO_LABEL_MAX_MS =
   (TRACKING_ATTEMPTS - 1) * TRACKING_RETRY_MS;
 
 const cartSchema = z.object({ id: z.union([z.string(), z.number()]).transform(String) });
-const generateSchema = z.record(z.string(), z.unknown());
+const keyedRepliesSchema = z.record(z.string(), z.unknown());
 const generatedLabelSchema = z.object({ status: z.boolean(), message: z.string().optional() });
 const orderSchema = z.object({
   tracking: z.string().trim().min(1).nullish(),
   self_tracking: z.string().trim().min(1).nullish(),
 });
+const labelStatusSchema = z.object({ status: z.string().nullish() });
+const cancellableSchema = z.object({ cancellable: z.boolean() });
+const canceledSchema = z.object({ canceled: z.boolean() });
 type GeneratedOrder = z.infer<typeof orderSchema>;
 const printSchema = z.object({ url: z.url() });
 const rejectionSchema = z.object({
@@ -167,6 +174,35 @@ export class MelhorEnvioLabels {
     }));
   }
 
+  async cancel(labelId: string): Promise<LabelCancellation> {
+    if (await this.isCanceled(labelId)) return 'CANCELED';
+    if (!(await this.isCancellable(labelId))) return 'NOT_CANCELLABLE';
+    const cancel = this.request('/shipment/cancel', {
+      order: {
+        id: labelId,
+        reason_id: INTEGRATION_CANCEL_REASON_ID,
+        description: CANCEL_DESCRIPTION,
+      },
+    });
+    const reply = this.replyFor(canceledSchema, await this.client.sendOk(cancel), labelId);
+    if (reply?.canceled) return 'CANCELED';
+    throw melhorEnvioFailure('etiqueta não cancelada', cancel);
+  }
+
+  private async isCancellable(labelId: string): Promise<boolean> {
+    const check = this.request('/shipment/cancellable', { orders: [labelId] });
+    const reply = this.replyFor(cancellableSchema, await this.client.sendOk(check), labelId);
+    return reply?.cancellable === true;
+  }
+
+  private async isCanceled(labelId: string): Promise<boolean> {
+    const order = await this.client.sendOk({
+      path: `${API}/orders/${labelId}`,
+      failureMessage: LABEL_FAILURE_MESSAGE,
+    });
+    return this.parse(labelStatusSchema, order).status === CANCELED_STATUS;
+  }
+
   private async labelStep(path: string, body: unknown): Promise<unknown> {
     const reply = await this.client.send(this.request(path, body));
     if (!reply.ok) throw this.failureOf(reply, path);
@@ -184,7 +220,7 @@ export class MelhorEnvioLabels {
   }
 
   private ensureGenerated(id: string, body: unknown): void {
-    const generated = generatedLabelSchema.safeParse(this.parse(generateSchema, body)[id]);
+    const generated = generatedLabelSchema.safeParse(this.parse(keyedRepliesSchema, body)[id]);
     if (generated.data?.status) return;
     throw new ShippingLabelRejectedError(generated.data?.message ?? FALLBACK_REASON);
   }
@@ -212,6 +248,11 @@ export class MelhorEnvioLabels {
 
   private request(path: string, body: unknown): MelhorEnvioRequest {
     return { path: `${API}${path}`, method: 'POST', body, failureMessage: LABEL_FAILURE_MESSAGE };
+  }
+
+  private replyFor<T>(schema: z.ZodType<T>, body: unknown, labelId: string): T | undefined {
+    const reply = this.parse(keyedRepliesSchema, body)[labelId];
+    return reply === undefined ? undefined : this.parse(schema, reply);
   }
 
   private parse<T>(schema: z.ZodType<T>, body: unknown): T {

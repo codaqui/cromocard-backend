@@ -40,6 +40,18 @@ export interface PaymentReleaseDeps {
   now: () => Date;
 }
 
+export interface ReleasedPayment {
+  orderId: string;
+  transferId: string;
+  platformFee: string;
+  netAmount: string;
+}
+
+export interface ReleaseOptions {
+  /** Roda dentro da transação travada, depois de gravar o COMPLETED; uma falha desfaz a gravação. */
+  onReleased?: (tx: Transaction, released: ReleasedPayment) => Promise<void>;
+}
+
 export type ReleaseResult = 'released' | 'failed' | 'skipped';
 
 export type ReleaseSummary = Record<ReleaseResult, number>;
@@ -89,8 +101,8 @@ function asProviderFailure(error: unknown): PaymentProviderError {
 export class PaymentReleaseService {
   constructor(private readonly deps: PaymentReleaseDeps) {}
 
-  async release(orderId: string): Promise<void> {
-    const outcome = await this.releaseInTransaction(orderId, releasableOrThrow);
+  async release(orderId: string, options: ReleaseOptions = {}): Promise<void> {
+    const outcome = await this.releaseInTransaction(orderId, releasableOrThrow, options);
     this.logOutcome(orderId, outcome);
     if (outcome.result === 'failed') throw outcome.error;
   }
@@ -114,29 +126,40 @@ export class PaymentReleaseService {
     return outcome.result;
   }
 
-  private releaseInTransaction(orderId: string, accepts: Eligibility): Promise<ReleaseOutcome> {
+  private releaseInTransaction(
+    orderId: string,
+    accepts: Eligibility,
+    options: ReleaseOptions = {},
+  ): Promise<ReleaseOutcome> {
     return this.deps.transaction(
       async (tx) => {
         const order = await this.deps.repository.lockForRelease(tx, orderId);
         const eligible = accepts(order);
-        return eligible ? this.transfer(tx, eligible) : SKIPPED;
+        return eligible ? this.transfer(tx, eligible, options) : SKIPPED;
       },
       { timeout: RELEASE_TRANSACTION_TIMEOUT_MS },
     );
   }
 
-  private async transfer(tx: Transaction, order: ReleaseOrderRecord): Promise<ReleaseOutcome> {
+  private async transfer(
+    tx: Transaction,
+    order: ReleaseOrderRecord,
+    { onReleased }: ReleaseOptions,
+  ): Promise<ReleaseOutcome> {
     const target = transferTargetOf(order);
     if (target instanceof AppError) return this.fail(tx, order.id, target);
     const amounts = amountsOf(order);
     const transfer = await this.requestTransfer(order.id, target, amounts);
     if (transfer instanceof PaymentProviderError) return this.fail(tx, order.id, transfer);
+    const { transferId } = transfer;
+    const { platformFee, netAmount } = amounts;
     await this.deps.repository.markReleased(tx, {
       orderId: order.id,
-      transferId: transfer.transferId,
-      platformFee: amounts.platformFee,
+      transferId,
+      platformFee,
       releasedAt: this.deps.now(),
     });
+    await onReleased?.(tx, { orderId: order.id, transferId, platformFee, netAmount });
     afterCommit(tx, () => void this.notifySeller(order, amounts));
     return RELEASED;
   }
