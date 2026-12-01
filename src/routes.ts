@@ -44,6 +44,7 @@ import {
   paymentsWebhookModule,
 } from '@/domains/marketplace/payments/payments.module';
 import { createUsersModule } from '@/domains/users/users.module';
+import { publicAlbumsModule } from '@/domains/catalog/public-albums/public-albums.module';
 import { searchModule } from '@/domains/search/search.module';
 import type { DomainModule } from '@/shared/types/domain-module';
 import { auditLogsModule } from '@/domains/admin/audit-logs/audit-logs.module';
@@ -61,6 +62,7 @@ const sharedModules: DomainModule[] = [
   publicCategoriesModule,
   publicListingsModule,
   searchModule,
+  publicAlbumsModule,
   listingDetailModule,
   addressesModule,
   checkoutModule,
