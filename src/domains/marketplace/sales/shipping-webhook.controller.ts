@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import { escapeHtml } from '@/providers/mail/templates/escape-html';
 import { InvalidShippingSignatureError } from '@/providers/shipping/shipping.errors';
 
-import type { ShippingPostingService } from './shipping-posting.service';
+import type { ShippingEventsService } from './shipping-events.service';
 
 const SIGNATURE_HEADER = 'x-me-signature';
 
@@ -18,10 +18,10 @@ export function fakeLabelPage(labelId: string): string {
 }
 
 export class ShippingWebhookController {
-  constructor(private readonly postings: Pick<ShippingPostingService, 'receive'>) {}
+  constructor(private readonly events: Pick<ShippingEventsService, 'receive'>) {}
 
   receive = async (req: Request, res: Response): Promise<void> => {
-    await this.postings.receive(rawBodyOf(req), req.get(SIGNATURE_HEADER));
+    await this.events.receive(rawBodyOf(req), req.get(SIGNATURE_HEADER));
     res.status(200).json({ received: true });
   };
 

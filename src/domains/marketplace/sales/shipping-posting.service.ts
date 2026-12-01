@@ -1,4 +1,4 @@
-import type { ShippingLabelProvider } from '@/providers/shipping/shipping.provider';
+import type { ShipmentPosted } from '@/providers/shipping/shipping.provider';
 import { trackingUrlOf } from '@/providers/shipping/tracking-url';
 
 import type { ShippingLabelsRepository } from './shipping-labels.repository';
@@ -9,32 +9,22 @@ export interface PostingLogger {
 
 export interface ShippingPostingDeps {
   repository: Pick<ShippingLabelsRepository, 'applyPosting'>;
-  provider: Pick<ShippingLabelProvider, 'parsePosting'>;
   logger: PostingLogger;
 }
 
-export interface PostingNotice {
-  labelId: string;
-  postedAt: Date;
-  trackingCode: string | null;
-}
+export type PostingNotice = Pick<ShipmentPosted, 'labelId' | 'at' | 'trackingCode'>;
 
 export class ShippingPostingService {
   constructor(private readonly deps: ShippingPostingDeps) {}
 
-  async receive(rawBody: Buffer, signature: string | undefined): Promise<void> {
-    const posting = this.deps.provider.parsePosting(rawBody, signature);
-    if (posting) await this.apply(posting);
-  }
-
-  apply = async ({ labelId, postedAt, trackingCode }: PostingNotice): Promise<void> => {
+  async apply({ labelId, at, trackingCode }: PostingNotice): Promise<void> {
     const trackingUrl = trackingCode ? trackingUrlOf(trackingCode) : null;
     const applied = await this.deps.repository.applyPosting({
       labelId,
-      postedAt,
+      postedAt: at,
       trackingCode,
       trackingUrl,
     });
     this.deps.logger.info({ labelId, applied }, 'Postagem da etiqueta recebida');
-  };
+  }
 }

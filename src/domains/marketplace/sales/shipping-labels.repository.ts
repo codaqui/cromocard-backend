@@ -46,6 +46,25 @@ export interface PostedShipment {
   trackingUrl: string | null;
 }
 
+export const deliveredOrderSelect = {
+  id: true,
+  code: true,
+  status: true,
+  deliveredAt: true,
+  stripeTransferId: true,
+  problemReportedAt: true,
+  releaseFailedAt: true,
+  listing: { select: { card: { select: { name: true } } } },
+  buyer: { select: { name: true, email: true } },
+} satisfies Prisma.OrderSelect;
+
+export type DeliveredOrderRecord = Prisma.OrderGetPayload<{ select: typeof deliveredOrderSelect }>;
+
+export interface DeliveredShipment {
+  labelId: string;
+  deliveredAt: Date;
+}
+
 export interface ShippingLabelsRepository {
   lockForLabel(
     tx: Transaction,
@@ -56,6 +75,7 @@ export interface ShippingLabelsRepository {
   recordLabel(tx: Transaction, orderId: string, labelId: string | null): Promise<void>;
   findOwned(orderId: string, sellerId: string): Promise<LabelOrderRecord | null>;
   applyPosting(posting: PostedShipment): Promise<boolean>;
+  markDelivered(tx: Transaction, delivery: DeliveredShipment): Promise<DeliveredOrderRecord | null>;
 }
 
 export class PrismaShippingLabelsRepository implements ShippingLabelsRepository {
@@ -100,6 +120,21 @@ export class PrismaShippingLabelsRepository implements ShippingLabelsRepository 
       data: { shippedAt: postedAt, ...tracking },
     });
     return count > 0;
+  }
+
+  async markDelivered(
+    tx: Transaction,
+    { labelId, deliveredAt }: DeliveredShipment,
+  ): Promise<DeliveredOrderRecord | null> {
+    const { count } = await tx.order.updateMany({
+      where: { shippingLabelId: labelId, status: 'SHIPPED', ...notDeleted },
+      data: { status: 'DELIVERED', deliveredAt },
+    });
+    if (count === 0) return null;
+    return tx.order.findFirst({
+      where: { shippingLabelId: labelId, status: 'DELIVERED', ...notDeleted },
+      select: deliveredOrderSelect,
+    });
   }
 
   private ownedBy(client: Transaction | PrismaClient, orderId: string, sellerId: string) {

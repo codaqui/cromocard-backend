@@ -39,6 +39,8 @@ x-marketplace: &marketplace
   MELHOR_ENVIO_TOKEN: ${MELHOR_ENVIO_TOKEN:-}
   MELHOR_ENVIO_WEBHOOK_SECRET: ${MELHOR_ENVIO_WEBHOOK_SECRET:-}
   MELHOR_ENVIO_BASE_URL: ${MELHOR_ENVIO_BASE_URL:-https://sandbox.melhorenvio.com.br}
+  # Dias entre a entrega e a liberação automática do pagamento (CCD110): 0 em homologação.
+  PAYMENT_RELEASE_DAYS: ${PAYMENT_RELEASE_DAYS:-7}
 
 services:
   postgres:

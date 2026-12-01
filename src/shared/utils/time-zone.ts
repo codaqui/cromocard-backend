@@ -36,6 +36,16 @@ export function startOfDayIn(instant: Date, timeZone: string): Date {
   return new Date(midnightAsUtc - offsetInMs(new Date(midnightAsUtc), timeZone));
 }
 
+const OFFSETLESS_DATE_TIME = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?::(\d{2}))?$/;
+
+export function offsetlessDateTimeAsUtc(value: string): Date | null {
+  const match = OFFSETLESS_DATE_TIME.exec(value.trim());
+  if (!match) return null;
+  const [, date, time, seconds = '00'] = match;
+  const asUtc = Date.parse(`${date}T${time}:${seconds}Z`);
+  return Number.isNaN(asUtc) ? null : new Date(asUtc);
+}
+
 export function startOfMonthIn(instant: Date, timeZone: string): Date {
   const { year, month } = zonedParts(instant, timeZone);
   return startOfDayIn(new Date(Date.UTC(year, month - 1, 1, 12)), timeZone);

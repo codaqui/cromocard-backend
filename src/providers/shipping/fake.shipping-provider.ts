@@ -4,12 +4,12 @@ import {
   ShippingLabelRejectedError,
   ShippingProviderError,
 } from './shipping.errors';
-import { postingFromSignedBody } from './shipping-webhook';
+import { shipmentEventFromSignedBody } from './shipping-webhook';
 import type {
   AgencyQuery,
   LabelPurchaseInput,
   PurchasedLabel,
-  ShipmentPosting,
+  ShipmentEvent,
   ShippingAgency,
   ShippingOption,
   ShippingProvider,
@@ -104,8 +104,8 @@ export class FakeShippingProvider implements ShippingProvider {
     ]);
   }
 
-  parsePosting(rawBody: Buffer, signature: string | undefined): ShipmentPosting | null {
-    return postingFromSignedBody(
+  parseShipmentEvent(rawBody: Buffer, signature: string | undefined): ShipmentEvent | null {
+    return shipmentEventFromSignedBody(
       rawBody,
       signature,
       this.config.webhookSecret ?? FAKE_WEBHOOK_SECRET,
