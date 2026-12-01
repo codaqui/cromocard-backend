@@ -11,7 +11,10 @@ const RUN = crypto.randomUUID().slice(0, 8);
 const fixtures = new MarketplaceFixtures(`top-${RUN}`);
 const app = createApp();
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
-const users = {} as Record<'seller' | 'other' | 'empty' | 'customer' | 'admin' | 'buyer', TestUser>;
+const users = {} as Record<
+  'seller' | 'other' | 'empty' | 'customer' | 'admin' | 'buyer' | 'wide',
+  TestUser
+>;
 const conditions = { mint: '', nearMint: '' };
 const cardIds: string[] = [];
 let buyerAddress = '';
@@ -99,6 +102,22 @@ async function seedSales() {
   await sell({ card: messi, units: 90, unitPrice: '700.00', seller: users.other });
 }
 
+async function seedSevenCardSales() {
+  const seller = users.wide;
+  const [lugia = '', hoOh = '', ...others] = await Promise.all(
+    ['Lugia', 'Ho-Oh', 'Raikou', 'Entei', 'Celebi', 'Latias', 'Latios'].map(createCard),
+  );
+  await sell({ card: lugia, units: 3, unitPrice: '1000.00', seller });
+  await sell({ card: lugia, units: 1, unitPrice: '1000.00', condition: conditions.nearMint, seller });
+  await sell({ card: hoOh, units: 1, unitPrice: '600.00', seller });
+  await Promise.all(
+    others.map((card, index) =>
+      sell({ card, units: 1, unitPrice: `${500 - index * 100}.00`, seller }),
+    ),
+  );
+  await prisma.card.update({ where: { id: hoOh }, data: { deletedAt: new Date() } });
+}
+
 beforeAll(async () => {
   await fixtures.setup();
   users.seller = await fixtures.createUser('vendedor', 'SELLER');
@@ -107,11 +126,13 @@ beforeAll(async () => {
   users.customer = await fixtures.createUser('cliente');
   users.admin = await fixtures.createUser('admin', 'ADMIN');
   users.buyer = await fixtures.createUser('comprador');
+  users.wide = await fixtures.createUser('sete-cartas', 'SELLER');
   buyerAddress = await fixtures.createAddress(users.buyer);
   const byName = (name: string) => prisma.cardCondition.findUniqueOrThrow({ where: { name } });
   conditions.mint = (await byName('Mint')).id;
   conditions.nearMint = (await byName('Near Mint')).id;
   await seedSales();
+  await seedSevenCardSales();
 });
 
 afterAll(async () => {
@@ -160,6 +181,24 @@ describe('GET /api/v1/me/top-cards', () => {
       meta: { limit: 5, sort: 'revenue', hasSalesEver: true },
     });
     expect((await topCardsOf({}, users.empty)).meta.hasSalesEver).toBe(false);
+  });
+
+  it('CA10: mostra só as 5 primeiras, e o selo fica com a condição de mais unidades', async () => {
+    const body = await topCardsOf({}, users.wide);
+
+    expect(namesOf(body)).toEqual(['Lugia', 'Ho-Oh', 'Raikou', 'Entei', 'Celebi']);
+    expect(body.data[0]).toMatchObject({ unitsSold: 4, condition: { name: 'Mint' } });
+  });
+
+  it('a carta removida do catálogo depois da venda continua no ranking, porque a venda aconteceu', async () => {
+    const body = await topCardsOf({ sort: 'revenue' }, users.wide);
+
+    expect(body.data[1]).toMatchObject({
+      position: 2,
+      unitsSold: 1,
+      revenue: '600.00',
+      card: { name: `Ho-Oh ${RUN}` },
+    });
   });
 
   it('CA5: sem login responde 401; cliente e administrador, 403', async () => {
