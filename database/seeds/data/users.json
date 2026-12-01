@@ -55,7 +55,8 @@
     "createdDaysAgo": 35,
     "profile": {
       "bio": "Vendo cartas raras com envio rápido e embalagem com sleeve e toploader.",
-      "city": "Rio de Janeiro"
+      "city": "Rio de Janeiro",
+      "withAvatar": true
     },
     "stripeAccountId": "acct_seed_elisa",
     "stripeAccountStatus": "READY"
