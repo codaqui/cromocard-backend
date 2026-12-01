@@ -4,6 +4,7 @@ import type {
   CollectionAlbumRow,
   CollectionAlbumsRepository,
 } from './collection-albums.repository';
+import { CollectionAlbumNotFoundError } from './collection.errors';
 import type { AlbumMarks, CollectionRepository } from './collection.repository';
 import { formatCents } from './collection.service';
 import type { AlbumsSort } from './collection.validator';
@@ -90,5 +91,12 @@ export class CollectionAlbumsService {
       .map((row) => ({ item: itemOf(row, facts), addedAt: row.createdAt }))
       .sort(sorters[sort])
       .map(({ item }) => item);
+  }
+
+  async removeAlbum(userId: string, albumId: string): Promise<void> {
+    const { collections, albums, now } = this.deps;
+    const { id } = await collections.findOrCreateByUserId(userId);
+    const removed = await albums.removeAlbum({ collectionId: id, albumId, removedAt: now() });
+    if (!removed) throw new CollectionAlbumNotFoundError();
   }
 }

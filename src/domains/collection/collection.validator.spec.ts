@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  collectionAlbumParamsSchema,
   listCollectionAlbumsQuerySchema,
   listCollectionCardsQuerySchema,
 } from './collection.validator';
@@ -64,5 +65,19 @@ describe('listCollectionAlbumsQuerySchema', () => {
     expect(result.error?.issues[0]?.message).toBe(
       'Ordene por mais recentes, maior progresso ou nome.',
     );
+  });
+});
+
+describe('collectionAlbumParamsSchema (CCD011)', () => {
+  it('R1: aceita o id do álbum em uuid', () => {
+    const albumId = '0190a000-0000-7002-8418-03954948a887';
+
+    expect(collectionAlbumParamsSchema.parse({ albumId })).toEqual({ albumId });
+  });
+
+  it('R1: recusa o id que não é uuid', () => {
+    const result = collectionAlbumParamsSchema.safeParse({ albumId: 'copa' });
+
+    expect(result.error?.issues[0]?.message).toBe('Informe um álbum válido.');
   });
 });
