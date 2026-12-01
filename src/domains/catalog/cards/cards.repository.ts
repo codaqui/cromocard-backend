@@ -3,6 +3,7 @@ import { visibleCardWhere } from '@/domains/catalog/card-options/visible-card';
 import type { Prisma, PrismaClient } from '@/generated/prisma/client';
 import { AlbumStatus, PriceSource } from '@/generated/prisma/enums';
 import { notDeleted } from '@/shared/utils/soft-delete';
+import { containsInsensitive } from '@/shared/utils/text-search';
 
 const named = { select: { id: true, name: true } } as const;
 
@@ -52,12 +53,7 @@ const searchableWhere = (q: string): Prisma.CardWhereInput => ({
   AND: [
     ...activeCardWhere.AND,
     { OR: [{ albumId: null }, { album: { status: AlbumStatus.ACTIVE } }] },
-    {
-      OR: [
-        { name: { contains: q, mode: 'insensitive' } },
-        { number: { contains: q, mode: 'insensitive' } },
-      ],
-    },
+    { OR: [{ name: containsInsensitive(q) }, { number: containsInsensitive(q) }] },
   ],
 });
 

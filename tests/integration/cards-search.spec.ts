@@ -143,6 +143,12 @@ describe('GET /api/v1/cards/search', () => {
     expect(found.slice(0, 3)).toEqual([`Z ${BATCH} 00`, `Z ${BATCH} 01`, `A ${BATCH} 00`]);
   });
 
+  it('CA4: % e _ no termo valem como texto, não como curinga', async () => {
+    for (const q of [`%${TERM.slice(1)}`, `_${TERM.slice(1)}`]) {
+      expect(names(await search({ q }))).toEqual([]);
+    }
+  });
+
   it('CA4: sem correspondência devolve a lista vazia', async () => {
     const res = await search({ q: `inexistente ${RUN_ID}` });
 
