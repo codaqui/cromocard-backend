@@ -1,21 +1,74 @@
+import {
+  visibleCardSql,
+  visibleCardWhere,
+} from '@/domains/catalog/card-options/card-options.module';
 import type { Prisma, PrismaClient } from '@/generated/prisma/client';
-import { CardStatus, ListingStatus, UserStatus } from '@/generated/prisma/enums';
+import { ListingStatus, UserStatus } from '@/generated/prisma/enums';
 import { toSkipTake } from '@/shared/utils/pagination';
 import { notDeleted } from '@/shared/utils/soft-delete';
+import { containsInsensitive } from '@/shared/utils/text-search';
 
-import type { ListPublicListingsQuery } from './public-listings.validator';
+import type { ListPublicListingsQuery, PublicListingsSort } from './public-listings.validator';
 
 const LISTING_ORDER = {
   '-createdAt': [{ createdAt: 'desc' }, { id: 'desc' }],
-} satisfies Record<ListPublicListingsQuery['sort'], Prisma.ListingOrderByWithRelationInput[]>;
+  price: [{ price: 'asc' }, { id: 'asc' }],
+  '-price': [{ price: 'desc' }, { id: 'desc' }],
+} satisfies Record<PublicListingsSort, Prisma.ListingOrderByWithRelationInput[]>;
 
-const publicListingWhere: Prisma.ListingWhereInput = {
+export const publicListingWhere: Prisma.ListingWhereInput = {
   ...notDeleted,
   status: ListingStatus.ACTIVE,
   availableQuantity: { gt: 0 },
   seller: { is: { ...notDeleted, status: UserStatus.ACTIVE } },
-  card: { is: { ...notDeleted, status: CardStatus.ACTIVE } },
+  card: { is: visibleCardWhere },
 };
+
+export type PublicListingsFilter = Omit<ListPublicListingsQuery, 'categoryId'> & {
+  categoryIds?: string[];
+};
+
+function categoryWhere(categoryIds?: string[]): Prisma.ListingWhereInput {
+  if (!categoryIds) return {};
+  return {
+    card: {
+      is: {
+        OR: [
+          { categoryId: { in: categoryIds } },
+          { categoryId: null, album: { is: { categoryId: { in: categoryIds } } } },
+        ],
+      },
+    },
+  };
+}
+
+function searchWhere(term?: string): Prisma.ListingWhereInput {
+  if (!term) return {};
+  return {
+    card: {
+      is: {
+        OR: [
+          { name: containsInsensitive(term) },
+          { album: { is: { title: containsInsensitive(term) } } },
+        ],
+      },
+    },
+  };
+}
+
+function filteredWhere(filter: PublicListingsFilter): Prisma.ListingWhereInput {
+  const { conditionId, sellerId, minPrice, maxPrice } = filter;
+  return {
+    AND: [
+      publicListingWhere,
+      categoryWhere(filter.categoryIds),
+      searchWhere(filter.q),
+      conditionId ? { conditionId } : {},
+      sellerId ? { sellerId } : {},
+      { price: { gte: minPrice, lte: maxPrice } },
+    ],
+  };
+}
 
 const publicListingSelect = {
   id: true,
@@ -57,22 +110,23 @@ export interface MostWantedRecord {
 }
 
 export interface PublicListingsRepository {
-  findRecent(query: ListPublicListingsQuery): Promise<PublicListingPage>;
+  findPage(filter: PublicListingsFilter): Promise<PublicListingPage>;
   findMostWanted(since: Date, limit: number): Promise<MostWantedRecord[]>;
 }
 
 export class PrismaPublicListingsRepository implements PublicListingsRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async findRecent(query: ListPublicListingsQuery): Promise<PublicListingPage> {
+  async findPage(filter: PublicListingsFilter): Promise<PublicListingPage> {
+    const where = filteredWhere(filter);
     const [items, total] = await this.prisma.$transaction([
       this.prisma.listing.findMany({
-        where: publicListingWhere,
+        where,
         select: publicListingSelect,
-        orderBy: LISTING_ORDER[query.sort],
-        ...toSkipTake(query),
+        orderBy: LISTING_ORDER[filter.sort],
+        ...toSkipTake(filter),
       }),
-      this.prisma.listing.count({ where: publicListingWhere }),
+      this.prisma.listing.count({ where }),
     ]);
     return { items, total };
   }
@@ -91,7 +145,7 @@ export class PrismaPublicListingsRepository implements PublicListingsRepository 
       FROM sales s
       JOIN cards c ON c.id = s.card_id
       LEFT JOIN albums a ON a.id = c.album_id AND a.deleted_at IS NULL
-      WHERE c.deleted_at IS NULL AND c.status = 'ACTIVE'
+      WHERE ${visibleCardSql('c')}
       ORDER BY s.sales_count DESC, c.name ASC
       LIMIT ${limit}`;
   }

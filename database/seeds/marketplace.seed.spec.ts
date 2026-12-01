@@ -199,4 +199,87 @@ describe('seedMarketplace', () => {
     const soldOut = tableOf('listing').get(seedId(SeedNamespace.listings, 'fabio-messi'));
     expect(soldOut).toMatchObject({ status: 'ACTIVE', availableQuantity: 0 });
   });
+
+  it('CCD078 CA1: tem 20 anúncios ativos com estoque, além do pausado e do encerrado', async () => {
+    const { prisma, tableOf } = memoryDatabase();
+
+    await seedMarketplace(prisma);
+
+    const listings = [...tableOf('listing').values()];
+    const available = listings.filter(
+      ({ status, availableQuantity }) => status === 'ACTIVE' && Number(availableQuantity) > 0,
+    );
+    expect(available).toHaveLength(20);
+    expect(listings.map(({ status }) => status)).toEqual(
+      expect.arrayContaining(['PAUSED', 'CLOSED']),
+    );
+  });
+
+  it('CCD093: as vendas recentes da Elisa ordenam diferente por faturamento e por unidades', async () => {
+    const { prisma, tableOf } = memoryDatabase();
+
+    await seedMarketplace(prisma);
+
+    const listings = tableOf('listing');
+    const recent = [...tableOf('order').values()].filter(
+      ({ sellerId, status, paidAt }) =>
+        sellerId === userIdOf('elisa') &&
+        ['PAID', 'SHIPPED', 'DELIVERED', 'COMPLETED'].includes(status as string) &&
+        Date.now() - (paidAt as Date).getTime() < 20 * 24 * 60 * 60 * 1000,
+    );
+    const totals = new Map<string, { units: number; revenue: number }>();
+    for (const { listingId, quantity, itemsAmount } of recent) {
+      const card = listings.get(listingId as string)?.cardId as string;
+      const total = totals.get(card) ?? { units: 0, revenue: 0 };
+      totals.set(card, {
+        units: total.units + (quantity as number),
+        revenue: total.revenue + Number(itemsAmount),
+      });
+    }
+    const orderBy = (key: 'units' | 'revenue') =>
+      [...totals.entries()].sort(([, a], [, b]) => b[key] - a[key]).map(([card]) => card);
+
+    expect(totals.size).toBeGreaterThanOrEqual(3);
+    expect(orderBy('units')).not.toEqual(orderBy('revenue'));
+  });
+
+  it('CCD085: dá à Elisa anúncio ativo, pausado, esgotado e um ativo com pedido aguardando pagamento (R12, R17)', async () => {
+    const { prisma, tableOf } = memoryDatabase();
+
+    await seedMarketplace(prisma);
+
+    const elisaListings = [...tableOf('listing').values()].filter(
+      ({ sellerId }) => sellerId === userIdOf('elisa'),
+    );
+    const stateOf = ({ status, availableQuantity }: Row) =>
+      status === 'ACTIVE' && availableQuantity === 0 ? 'SOLD_OUT' : status;
+    expect(new Set(elisaListings.map(stateOf))).toEqual(new Set(['ACTIVE', 'PAUSED', 'SOLD_OUT']));
+    const pending = [...tableOf('order').values()].find(
+      ({ status, listingId }) =>
+        status === 'AWAITING_PAYMENT' &&
+        elisaListings.some(
+          ({ id, status: listingStatus }) => id === listingId && listingStatus === 'ACTIVE',
+        ),
+    );
+    expect(pending).toBeDefined();
+  });
+
+  it('CCD092: a Elisa tem um pedido liberado e pedidos pagos ainda a liberar', async () => {
+    const { prisma, tableOf } = memoryDatabase();
+
+    await seedMarketplace(prisma);
+
+    const orders = [...tableOf('order').values()].filter(
+      ({ sellerId }) => sellerId === userIdOf('elisa'),
+    );
+    expect(orders.some(({ status, releasedAt }) => status === 'COMPLETED' && releasedAt)).toBe(
+      true,
+    );
+    expect(
+      orders.some(
+        ({ status, releasedAt }) =>
+          ['PAID', 'SHIPPED', 'DELIVERED'].includes(status as string) && !releasedAt,
+      ),
+    ).toBe(true);
+  });
 });

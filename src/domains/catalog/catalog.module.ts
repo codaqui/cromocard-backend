@@ -1,4 +1,5 @@
 import { auditLogService } from '@/domains/admin/audit-logs/audit-logs.module';
+import { defaultBacksReader } from '@/domains/admin/settings/settings-store.module';
 import { collectionService } from '@/domains/collection/collection.module';
 import { prisma } from '@/lib/prisma';
 import { runInTransaction } from '@/lib/transaction';
@@ -34,6 +35,8 @@ const catalogService = new CatalogService({
   auditLog: auditLogService,
   summary: new PrismaCatalogSummaryRepository(prisma),
   cardUsage: collectionService,
+  defaultBacks: defaultBacksReader,
+  runInTransaction,
 });
 
 const bulkDeleteService = new CardsBulkDeleteService({
