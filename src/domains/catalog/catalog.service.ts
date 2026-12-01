@@ -108,11 +108,6 @@ async function ensureReference(
   if (id && !(await exists(id))) throw notFound();
 }
 
-function ensureSameCategoryAsAlbum({ album, categoryId }: CardCategory): void {
-  if (!categoryId || !album?.categoryId) return;
-  if (album.categoryId !== categoryId) throw new CardCategoryMismatchError();
-}
-
 function keepOrReplace<T>(replacement: T | undefined, current: T): T {
   return replacement === undefined ? current : replacement;
 }
@@ -190,7 +185,7 @@ export class CatalogService {
 
   async createCard(adminId: string, input: CreateCardInput): Promise<Card> {
     const album = await this.ensureCardReferences(input);
-    ensureSameCategoryAsAlbum({ album, categoryId: input.categoryId });
+    await this.ensureWithinAlbumCategory({ album, categoryId: input.categoryId });
     await this.ensureCodeAvailable(input.code);
     const toSave = input.status === CardStatus.ACTIVE ? await this.withDefaultBack(input) : input;
     const card = await this.saveNewCard(toSave).catch(rejectDuplicateCard(input.number));
@@ -329,7 +324,7 @@ export class CatalogService {
   private async ensureUpdatable(current: Card, input: UpdateCardInput): Promise<void> {
     const albumId = keepOrReplace(input.albumId, current.albumId);
     const newAlbum = await this.ensureCardReferences(input);
-    ensureSameCategoryAsAlbum({
+    await this.ensureWithinAlbumCategory({
       album: input.albumId === undefined ? await this.albumOrNull(albumId) : newAlbum,
       categoryId: keepOrReplace(input.categoryId, current.categoryId),
     });
@@ -441,6 +436,12 @@ export class CatalogService {
       async (id) => (await categories.findById(id)) !== null,
       () => new CategoryNotFoundError(),
     );
+  }
+
+  private async ensureWithinAlbumCategory({ album, categoryId }: CardCategory): Promise<void> {
+    if (!categoryId || !album?.categoryId) return;
+    const ancestors = await this.ancestorsFrom(categoryId);
+    if (!ancestors.includes(album.categoryId)) throw new CardCategoryMismatchError();
   }
 
   private async ensureNotOwnAncestor(id: string, parentId: string | null | undefined) {
