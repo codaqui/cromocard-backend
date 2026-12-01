@@ -3,6 +3,8 @@ import type { DomainModule } from '@/shared/types/domain-module';
 
 import { PrismaCollectionCardsRepository } from './collection-cards.repository';
 import { PrismaCollectionPrices } from './collection-prices.repository';
+import { PrismaCollectionPrivacyRepository } from './collection-privacy.repository';
+import { CollectionPrivacyService } from './collection-privacy.service';
 import { CollectionController } from './collection.controller';
 import { PrismaCollectionRepository } from './collection.repository';
 import { createCollectionRoutes } from './collection.routes';
@@ -16,10 +18,16 @@ const collectionService = new CollectionService({
   now: () => new Date(),
 });
 
-export { collectionService };
+const collectionPrivacyService = new CollectionPrivacyService(
+  new PrismaCollectionPrivacyRepository(prisma),
+);
+
+export { collectionPrivacyService, collectionService };
 
 export const collectionModule: DomainModule = {
   basePath: '/collections',
-  router: createCollectionRoutes(new CollectionController(collectionService)),
+  router: createCollectionRoutes(
+    new CollectionController(collectionService, collectionPrivacyService),
+  ),
   registerDocs: registerCollectionDocs,
 };
