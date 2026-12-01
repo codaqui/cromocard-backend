@@ -3,15 +3,19 @@ import { Router } from 'express';
 import { authenticate } from '@/shared/middlewares/authenticate';
 import { authorize } from '@/shared/middlewares/authorize';
 
+import type { AccountDeletionController } from './account-deletion.controller';
 import type { UsersController } from './users.controller';
 
-export function createUsersRoutes(controller: UsersController): Router {
+export function createUsersRoutes(
+  controller: UsersController,
+  accountDeletion: AccountDeletionController,
+): Router {
   const router = Router();
 
   router.use(authenticate);
   router.get('/me', controller.getMe);
   router.patch('/me', controller.updateMe);
-  router.delete('/me', controller.deleteMe);
+  router.delete('/me', authorize('CUSTOMER', 'SELLER'), accountDeletion.deleteMe);
 
   router.use(authorize('ADMIN'));
   router.get('/', controller.list);

@@ -123,9 +123,8 @@ export class UsersService {
     return this.usersRepository.recordLogin(id, ipAddress);
   }
 
-  async remove(id: string): Promise<void> {
-    await this.findById(id);
-    await this.usersRepository.softDelete(id);
+  restore(id: string): Promise<void> {
+    return this.usersRepository.restore(id);
   }
 
   countMembers(): Promise<number> {

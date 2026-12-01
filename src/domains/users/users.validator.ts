@@ -87,6 +87,14 @@ export const userIdParamSchema = z.object({
   id: z.uuid(),
 });
 
+/** Na conta com senha vale a senha atual; na conta sem senha (Google), "EXCLUIR" (CCD052, L2). */
+export const DELETE_CONFIRMATION_WORD = 'EXCLUIR';
+
+export const deleteMeSchema = z.object({
+  password: z.string().min(1).max(128).optional(),
+  confirmation: z.string().trim().max(20).optional(),
+});
+
 export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 export type CreateUserInput = z.infer<typeof createUserSchema>;
@@ -95,3 +103,4 @@ export type ReasonInput = z.infer<typeof reasonSchema>;
 export type WarnUserInput = z.infer<typeof warnUserSchema>;
 export type SuspendUserInput = z.infer<typeof suspendUserSchema>;
 export type BlockUserInput = z.infer<typeof blockUserSchema>;
+export type DeleteMeInput = z.infer<typeof deleteMeSchema>;

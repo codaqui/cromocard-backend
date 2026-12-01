@@ -4,6 +4,7 @@ import {
   adminUpdateUserSchema,
   blockUserSchema,
   createUserSchema,
+  deleteMeSchema,
   listUsersQuerySchema,
   reasonSchema,
   suspendUserSchema,
@@ -52,8 +53,19 @@ const usersPaths: RouteConfig[] = [
     path: '/users/me',
     tags,
     security,
-    summary: 'Exclui a conta do usuário logado (soft delete)',
-    responses: { 204: { description: 'Conta excluída' } },
+    summary:
+      'Exclui a conta do usuário logado (soft delete com reativação, CCD052): confirma com a senha atual ou, na conta sem senha, com EXCLUIR; encerra os anúncios e revoga as sessões',
+    request: { body: { content: { 'application/json': { schema: deleteMeSchema } } } },
+    responses: {
+      204: { description: 'Conta excluída' },
+      400: { description: 'CONFIRMATION_REQUIRED: sem a senha atual ou sem EXCLUIR' },
+      401: { description: 'Sem login' },
+      403: { description: 'Administrador não exclui a própria conta' },
+      422: {
+        description:
+          'CURRENT_PASSWORD_INCORRECT, ORDERS_IN_PROGRESS (pedido pago, enviado ou entregue) ou SOLE_GROUP_ADMIN',
+      },
+    },
   },
   {
     method: 'post',

@@ -40,12 +40,6 @@ export class UsersController {
     ok(res, await this.usersService.update(id, updateUserSchema.parse(req.body)));
   };
 
-  deleteMe = async (req: Request, res: Response): Promise<void> => {
-    const { id } = getAuthenticatedUser(req);
-    await this.usersService.remove(id);
-    noContent(res);
-  };
-
   getById = async (req: Request, res: Response): Promise<void> => {
     const { id } = userIdParamSchema.parse(req.params);
     ok(res, await this.adminUsersService.getDetail(id));

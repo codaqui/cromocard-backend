@@ -5,6 +5,9 @@ import { prisma } from '@/lib/prisma';
 import { runInTransaction } from '@/lib/transaction';
 import type { DomainModule } from '@/shared/types/domain-module';
 
+import { AccountDeletionController } from './account-deletion.controller';
+import { AccountDeletionService, type AccountSessions } from './account-deletion.service';
+import { PrismaAccountDeletionRepository } from './account-deletion.repository';
 import type { AdminAuthService } from './admin-users.service';
 import { AdminUsersService } from './admin-users.service';
 import type { SanctionAuthService } from './user-sanctions.service';
@@ -31,6 +34,16 @@ export function createSanctionsService(authService: SanctionAuthService): UserSa
   });
 }
 
+function createAccountDeletionController(sessions: AccountSessions): AccountDeletionController {
+  const service = new AccountDeletionService({
+    repository: new PrismaAccountDeletionRepository(prisma),
+    sessions,
+    auditLogService,
+    runInTransaction,
+  });
+  return new AccountDeletionController(service);
+}
+
 /**
  * O domínio `auth` depende de `usersService`; a gestão pelo admin depende de `auth` (convite e revogação de
  * sessões). Para a dependência entre os módulos ficar numa direção só, quem monta as rotas (`routes.ts`)
@@ -48,7 +61,7 @@ export function createUsersModule(adminAuthService: AdminAuthService): DomainMod
 
   return {
     basePath: '/users',
-    router: createUsersRoutes(usersController),
+    router: createUsersRoutes(usersController, createAccountDeletionController(adminAuthService)),
     registerDocs: registerUsersDocs,
   };
 }
