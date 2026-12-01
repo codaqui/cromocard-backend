@@ -1,4 +1,4 @@
-import { BusinessRuleError, NotFoundError } from '@/shared/errors/http-errors';
+import { BusinessRuleError, ConflictError, NotFoundError } from '@/shared/errors/http-errors';
 
 export class CollectionAlbumNotFoundError extends NotFoundError {
   constructor() {
@@ -9,6 +9,12 @@ export class CollectionAlbumNotFoundError extends NotFoundError {
 export class CollectionCardNotFoundError extends NotFoundError {
   constructor() {
     super('Carta não encontrada nos álbuns da sua coleção', 'COLLECTION_CARD_NOT_FOUND');
+  }
+}
+
+export class CardAlreadyInCollectionError extends ConflictError {
+  constructor() {
+    super('A carta já está na sua coleção', 'CARD_ALREADY_IN_COLLECTION');
   }
 }
 

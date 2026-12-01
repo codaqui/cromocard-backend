@@ -1,7 +1,7 @@
-import { activeCardWhere } from '@/domains/catalog/card-options/active-card';
+import { findableCardWhere } from '@/domains/catalog/card-options/active-card';
 import { visibleCardWhere } from '@/domains/catalog/card-options/visible-card';
 import type { Prisma, PrismaClient } from '@/generated/prisma/client';
-import { AlbumStatus, PriceSource } from '@/generated/prisma/enums';
+import { PriceSource } from '@/generated/prisma/enums';
 import { notDeleted } from '@/shared/utils/soft-delete';
 import { containsInsensitive } from '@/shared/utils/text-search';
 
@@ -49,10 +49,9 @@ export interface CardsRepository {
 const publicWhere = (id: string): Prisma.CardWhereInput => ({ id, ...visibleCardWhere });
 
 const searchableWhere = (q: string): Prisma.CardWhereInput => ({
-  ...activeCardWhere,
+  ...findableCardWhere,
   AND: [
-    ...activeCardWhere.AND,
-    { OR: [{ albumId: null }, { album: { status: AlbumStatus.ACTIVE } }] },
+    ...findableCardWhere.AND,
     { OR: [{ name: containsInsensitive(q) }, { number: containsInsensitive(q) }] },
   ],
 });
