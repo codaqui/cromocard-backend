@@ -10,6 +10,7 @@ export function createSellerListingsRoutes(controller: SellerListingsController)
 
   router.use(authenticate, authorize('SELLER'));
   router.get('/eligibility', controller.getEligibility);
+  router.get('/', controller.list);
   router.post('/', controller.create);
 
   return router;

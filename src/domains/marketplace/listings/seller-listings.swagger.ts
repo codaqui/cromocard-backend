@@ -2,7 +2,7 @@ import type { OpenAPIRegistry, RouteConfig } from '@asteasolutions/zod-to-openap
 
 import { z } from '@/lib/zod';
 
-import { createListingSchema } from './seller-listings.validator';
+import { createListingSchema, listSellerListingsQuerySchema } from './seller-listings.validator';
 
 const tags = ['Marketplace - Anúncios do vendedor'];
 const security = [{ bearerAuth: [] }];
@@ -35,7 +35,53 @@ const listingResponse = z.object({
   }),
 });
 
+const count = z.number().int();
+
+const sellerListingsPageResponse = z.object({
+  data: z.array(
+    z.object({
+      id: z.uuid(),
+      status: z.enum(['ACTIVE', 'PAUSED']),
+      soldOut: z.boolean(),
+      price: money,
+      availableQuantity: count,
+      createdAt: z.iso.datetime(),
+      card: z.object({
+        id: z.uuid(),
+        name: z.string(),
+        frontImageUrl: z.string().nullable(),
+        album: z.object({ title: z.string() }).nullable(),
+      }),
+      condition: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+    }),
+  ),
+  meta: z.object({
+    page: count,
+    pageSize: count,
+    total: count,
+    totalPages: count,
+    counts: z.object({ active: count, paused: count, soldOut: count, activeThisWeek: count }),
+  }),
+});
+
 const sellerListingsPaths: RouteConfig[] = [
+  {
+    method: 'get',
+    path: '/me/listings',
+    tags,
+    security,
+    summary:
+      'Lista os anúncios do vendedor por aba (ativos, pausados, esgotados ou todos), com busca, ordenação e totais (CCD076)',
+    request: { query: listSellerListingsQuerySchema },
+    responses: {
+      200: {
+        description: 'Página de anúncios e os totais de cada aba',
+        content: { 'application/json': { schema: sellerListingsPageResponse } },
+      },
+      400: { description: 'VALIDATION_ERROR: aba, ordenação, busca ou paginação inválidas' },
+      ...accessErrors,
+    },
+  },
   {
     method: 'get',
     path: '/me/listings/eligibility',

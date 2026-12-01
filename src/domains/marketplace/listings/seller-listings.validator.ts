@@ -1,4 +1,5 @@
 import { z } from '@/lib/zod';
+import { paginationQuerySchema } from '@/shared/utils/pagination';
 
 export const INVALID_PRICE_MESSAGE = 'Por favor, insira um valor válido maior que zero';
 export const MIN_AVAILABLE_QUANTITY = 1;
@@ -31,3 +32,22 @@ export const createListingSchema = z.object({
 });
 
 export type CreateListingInput = z.infer<typeof createListingSchema>;
+
+export const SELLER_LISTING_TABS = ['ACTIVE', 'PAUSED', 'SOLD_OUT'] as const;
+export const SELLER_LISTING_SORTS = ['-createdAt', 'price', '-price'] as const;
+export const MAX_LISTING_SEARCH_LENGTH = 100;
+
+export const listSellerListingsQuerySchema = paginationQuerySchema.extend({
+  status: z.enum(SELLER_LISTING_TABS).optional(),
+  q: z
+    .string()
+    .trim()
+    .max(MAX_LISTING_SEARCH_LENGTH)
+    .transform((q) => q || undefined)
+    .optional(),
+  sort: z.enum(SELLER_LISTING_SORTS).default('-createdAt'),
+});
+
+export type ListSellerListingsQuery = z.infer<typeof listSellerListingsQuerySchema>;
+export type SellerListingTab = (typeof SELLER_LISTING_TABS)[number];
+export type SellerListingSort = (typeof SELLER_LISTING_SORTS)[number];

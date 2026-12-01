@@ -138,6 +138,8 @@ describe('documentação do catálogo', () => {
       '/admin/catalog/categories/{id}',
       '/admin/catalog/summary',
       '/admin/catalog/cards/bulk-delete',
+      '/admin/catalog/cards/{id}/publish',
+      '/admin/catalog/cards/duplicates',
       '/admin/catalog/cards/import',
       '/admin/catalog/cards/import/template',
       '/admin/catalog/rarities',

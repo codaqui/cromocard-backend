@@ -1,5 +1,9 @@
+import {
+  visibleCardSql,
+  visibleCardWhere,
+} from '@/domains/catalog/card-options/card-options.module';
 import type { Prisma, PrismaClient } from '@/generated/prisma/client';
-import { CardStatus, ListingStatus, UserStatus } from '@/generated/prisma/enums';
+import { ListingStatus, UserStatus } from '@/generated/prisma/enums';
 import { toSkipTake } from '@/shared/utils/pagination';
 import { notDeleted } from '@/shared/utils/soft-delete';
 
@@ -16,7 +20,7 @@ const publicListingWhere: Prisma.ListingWhereInput = {
   status: ListingStatus.ACTIVE,
   availableQuantity: { gt: 0 },
   seller: { is: { ...notDeleted, status: UserStatus.ACTIVE } },
-  card: { is: { ...notDeleted, status: CardStatus.ACTIVE } },
+  card: { is: visibleCardWhere },
 };
 
 export type PublicListingsFilter = Omit<ListPublicListingsQuery, 'categoryId'> & {
@@ -136,7 +140,7 @@ export class PrismaPublicListingsRepository implements PublicListingsRepository 
       FROM sales s
       JOIN cards c ON c.id = s.card_id
       LEFT JOIN albums a ON a.id = c.album_id AND a.deleted_at IS NULL
-      WHERE c.deleted_at IS NULL AND c.status = 'ACTIVE'
+      WHERE ${visibleCardSql('c')}
       ORDER BY s.sales_count DESC, c.name ASC
       LIMIT ${limit}`;
   }
