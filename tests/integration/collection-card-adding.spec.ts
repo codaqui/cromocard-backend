@@ -309,3 +309,19 @@ describe('GET /collections/me/cards/:cardId', () => {
     expect([anonymous.status, admin.status]).toEqual([401, 403]);
   });
 });
+
+describe('GET /cards/search com a coleção de quem busca', () => {
+  const inCollectionOf = async (key: number) => {
+    const response = await request(app)
+      .get('/api/v1/cards/search')
+      .query({ q: `${MARKER} Carta ${String(key)}` })
+      .set('Authorization', bearer(users.collector));
+    const [found] = (response.body as { data: { id: string; inCollection: unknown }[] }).data;
+    return [found?.id, found?.inCollection];
+  };
+
+  it('CA3: a carta possuída vem com inCollection; a faltante, com null', async () => {
+    expect(await inCollectionOf(43)).toEqual([cardOf(43), { status: 'OWNED', quantity: 1 }]);
+    expect(await inCollectionOf(53)).toEqual([cardOf(53), null]);
+  });
+});

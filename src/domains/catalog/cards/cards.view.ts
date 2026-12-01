@@ -1,5 +1,6 @@
 import type { CardListingsSummary } from '@/domains/marketplace/listings/listings.contract';
 import type { Prisma } from '@/generated/prisma/client';
+import type { CollectionCardStatus } from '@/generated/prisma/enums';
 
 import type { CardSearchRecord, PublicCardRecord } from './cards.repository';
 
@@ -57,6 +58,11 @@ export function toCardProfile(
   };
 }
 
+export interface CardInCollection {
+  status: CollectionCardStatus;
+  quantity: number;
+}
+
 export interface CardSearchResult {
   id: string;
   name: string;
@@ -64,6 +70,7 @@ export interface CardSearchResult {
   variant: string | null;
   frontImageUrl: string | null;
   album: { id: string; title: string } | null;
+  inCollection: CardInCollection | null;
 }
 
 function firstVariantOf(variants: string | null): string | null {
@@ -71,7 +78,10 @@ function firstVariantOf(variants: string | null): string | null {
   return first?.trim() || null;
 }
 
-export function toCardSearchResult(card: CardSearchRecord): CardSearchResult {
+export function toCardSearchResult(
+  card: CardSearchRecord,
+  inCollection: CardInCollection | null,
+): CardSearchResult {
   return {
     id: card.id,
     name: card.name,
@@ -79,5 +89,6 @@ export function toCardSearchResult(card: CardSearchRecord): CardSearchResult {
     variant: firstVariantOf(card.variants),
     frontImageUrl: card.frontImageUrl,
     album: card.album,
+    inCollection,
   };
 }
