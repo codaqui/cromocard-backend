@@ -13,6 +13,7 @@ export interface CategoryRootRecord {
 
 export interface CategoryRootsRepository {
   findRoots(categoryIds: string[]): Promise<CategoryRootRecord[]>;
+  findSubtree(rootId: string): Promise<string[]>;
 }
 
 export class PrismaCategoryRootsRepository implements CategoryRootsRepository {
@@ -32,5 +33,19 @@ export class PrismaCategoryRootsRepository implements CategoryRootsRepository {
       SELECT category_id AS "categoryId", id AS "rootId", name AS "rootName"
       FROM chain
       WHERE parent_category_id IS NULL AND deleted_at IS NULL`;
+  }
+
+  async findSubtree(rootId: string): Promise<string[]> {
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
+      WITH RECURSIVE tree AS (
+        SELECT id FROM categories WHERE id = ${rootId}::uuid AND deleted_at IS NULL
+        UNION
+        SELECT child.id
+        FROM categories child
+        JOIN tree ON child.parent_category_id = tree.id
+        WHERE child.deleted_at IS NULL
+      )
+      SELECT id FROM tree`;
+    return rows.map(({ id }) => id);
   }
 }
