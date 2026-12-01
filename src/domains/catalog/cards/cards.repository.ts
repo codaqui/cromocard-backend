@@ -100,7 +100,6 @@ export class PrismaCardsRepository implements CardsRepository {
   }
 
   private findMatches(where: Prisma.CardWhereInput, take: number): Promise<CardSearchRecord[]> {
-    if (take <= 0) return Promise.resolve([]);
     return this.prisma.card.findMany({
       where,
       select: searchResultSelect,
