@@ -316,6 +316,35 @@ describe('SellerListingActionsService — reactivate', () => {
     expect(state.listing?.status).toBe('PAUSED');
   });
 
+  it('R14: confere a conta antes de travar o anúncio, sem prender outra conexão', async () => {
+    const calls: string[] = [];
+    const { repository } = fakeRepository({
+      listing: listingWith({ status: 'PAUSED' }),
+      orders: [],
+      ready: true,
+      conditionActive: true,
+    });
+    const service = new SellerListingActionsService({
+      repository,
+      conditions: { lockActiveCondition: () => Promise.resolve(true) },
+      sellerAccounts: { isReady: () => (calls.push('isReady'), Promise.resolve(true)) },
+      isOwnListingPhoto: () => true,
+      runInTransaction: (work) => (calls.push('transaction'), work(TX)),
+    });
+
+    await service.reactivate(KEY);
+
+    expect(calls).toEqual(['isReady', 'transaction']);
+  });
+
+  it('R1: conta fora de READY e anúncio de outro vendedor ainda responde LISTING_NOT_FOUND', async () => {
+    const { service } = setup({ ready: false });
+
+    await expect(service.reactivate({ ...KEY, sellerId: OTHER_SELLER_ID })).rejects.toMatchObject({
+      code: 'LISTING_NOT_FOUND',
+    });
+  });
+
   it('CA10: reativar anúncio ativo responde INVALID_LISTING_STATUS', async () => {
     const { service } = setup();
 
