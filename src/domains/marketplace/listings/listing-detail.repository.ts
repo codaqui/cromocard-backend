@@ -1,5 +1,6 @@
+import { visibleCardWhere } from '@/domains/catalog/card-options/card-options.module';
 import type { Prisma, PrismaClient } from '@/generated/prisma/client';
-import { CardStatus, UserStatus } from '@/generated/prisma/enums';
+import { UserStatus } from '@/generated/prisma/enums';
 import { notDeleted } from '@/shared/utils/soft-delete';
 
 import { primaryAddressSelect } from './seller-location';
@@ -37,7 +38,7 @@ export const visibleListingWhere = (id: string): Prisma.ListingWhereInput => ({
   id,
   ...notDeleted,
   seller: { is: { ...notDeleted, status: UserStatus.ACTIVE } },
-  card: { is: { ...notDeleted, status: CardStatus.ACTIVE } },
+  card: { is: visibleCardWhere },
 });
 
 export class PrismaListingDetailRepository implements ListingDetailRepository {

@@ -1,5 +1,5 @@
 import { CsvInvalidError, rejectDuplicateNumber } from './catalog.errors';
-import type { CatalogAuditLog } from './catalog.ports';
+import type { CardCountsCache, CatalogAuditLog } from './catalog.ports';
 import { type CardImportRow, parseCardImport } from './catalog-import.parser';
 import type { CatalogImportRepository } from './catalog-import.repository';
 import {
@@ -35,6 +35,7 @@ export class CatalogImportService {
   constructor(
     private readonly repository: CatalogImportRepository,
     private readonly auditLog: CatalogAuditLog,
+    private readonly cardCountsCache: CardCountsCache,
   ) {}
 
   async importCards(adminId: string, content: Buffer): Promise<CardImportResult> {
@@ -45,6 +46,7 @@ export class CatalogImportService {
 
     const cards = resolved.map(({ card }) => card);
     await this.repository.saveCards(cards).catch(rejectDuplicateNumber);
+    this.cardCountsCache.clear();
     await this.auditLog.record({
       adminId,
       action: 'CARDS_IMPORTED',

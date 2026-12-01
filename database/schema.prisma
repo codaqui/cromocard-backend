@@ -266,6 +266,7 @@ model Card {
   backImageUrl  String?    @map("back_image_url") @db.VarChar(255)
   code          String?    @db.VarChar(30)
   variants      String?    @db.VarChar(120)
+  releaseYear   Int?       @map("release_year") @db.SmallInt
   status        CardStatus @default(ACTIVE)
   createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)

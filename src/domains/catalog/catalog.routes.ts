@@ -21,6 +21,8 @@ export function createCatalogRoutes(controller: CatalogController): Router {
 
   router.get('/cards', controller.listCards);
   router.post('/cards', controller.createCard);
+  router.get('/cards/duplicates', controller.findCardDuplicates);
+  router.post('/cards/:id/publish', controller.publishCard);
   router.patch('/cards/:id', controller.updateCard);
   router.delete('/cards/:id', controller.deleteCard);
   router.post('/cards/bulk-delete', controller.bulkDeleteCards);
