@@ -22,6 +22,8 @@ export interface SearchReaders {
 
 export type SearchTab = 'users' | 'groups' | 'albums';
 
+export type SearchTabResult = UserSearchResult | GroupSearchResult | AlbumSearchResult;
+
 export interface SearchSummary {
   listings: PublicListing[];
   users: UserSearchResult[];
@@ -58,8 +60,9 @@ export class SearchService {
     };
   }
 
-  searchTab(tab: SearchTab, query: SearchPageQuery) {
-    return this.readers[tab].search(query);
+  searchTab(tab: SearchTab, query: SearchPageQuery): Promise<Paginated<SearchTabResult>> {
+    const reader: PublicSearchReader<SearchTabResult> = this.readers[tab];
+    return reader.search(query);
   }
 
   searchCards(query: SearchCatalogQuery): Promise<Paginated<CatalogCard>> {
