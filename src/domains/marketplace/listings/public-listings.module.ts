@@ -9,6 +9,8 @@ import { createPublicListingsRoutes } from './public-listings.routes';
 import { PublicListingsService } from './public-listings.service';
 import { registerPublicListingsDocs } from './public-listings.swagger';
 
+export { publicListingWhere } from './public-listing-visibility';
+
 export const publicListingsModule: DomainModule = {
   basePath: '/listings',
   router: createPublicListingsRoutes(
