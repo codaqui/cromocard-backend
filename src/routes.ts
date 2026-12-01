@@ -30,6 +30,7 @@ import { reportsModule } from '@/domains/admin/reports/reports.module';
 import { publicSettingsModule, settingsModule } from '@/domains/admin/settings/settings.module';
 import { communityAdminModule } from '@/domains/community/community.module';
 import { sellerListingsModule } from '@/domains/marketplace/listings/seller-listings.module';
+import { sellerMetricsModule } from '@/domains/marketplace/seller-metrics/seller-metrics.module';
 import { uploadsModule } from '@/domains/uploads/uploads.module';
 import { favoritesModule } from '@/domains/notifications/favorites/favorites.module';
 import {
@@ -60,6 +61,7 @@ const sharedModules: DomainModule[] = [
   addressesModule,
   checkoutModule,
   ordersModule,
+  sellerMetricsModule,
   catalogRequestsModule,
   catalogRequestVotesModule,
   collectionModule,
