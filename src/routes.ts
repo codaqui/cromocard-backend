@@ -16,6 +16,7 @@ import { listingDetailModule } from '@/domains/marketplace/listings/listing-deta
 import { publicListingsModule } from '@/domains/marketplace/listings/public-listings.module';
 import { publicSellersModule } from '@/domains/marketplace/listings/public-sellers.module';
 import { addressesModule } from '@/domains/users/addresses/addresses.module';
+import { sellerProfileModule } from '@/domains/users/seller-profile.module';
 import { checkoutModule, ordersModule } from '@/domains/marketplace/orders/orders.module';
 import { catalogModule } from '@/domains/catalog/catalog.module';
 import { publicCategoriesModule } from '@/domains/catalog/public-categories.module';
@@ -71,6 +72,7 @@ const sharedModules: DomainModule[] = [
   languagesModule,
   listingDetailModule,
   addressesModule,
+  sellerProfileModule,
   checkoutModule,
   ordersModule,
   sellerMetricsModule,
