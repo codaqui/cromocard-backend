@@ -95,6 +95,7 @@ describe('GET /api/v1/card-conditions', () => {
 
     const names = (res.body as { data: { name: string }[] }).data.map(({ name }) => name);
     expect(res.status).toBe(200);
-    expect(names).toEqual(['Mint', 'Near Mint', 'Ótimo', 'Bom', 'Regular']);
+    // As fixtures de outros arquivos criam condições com sortOrder 99, que vêm depois das cinco do seed.
+    expect(names.slice(0, 5)).toEqual(['Mint', 'Near Mint', 'Ótimo', 'Bom', 'Regular']);
   });
 });
