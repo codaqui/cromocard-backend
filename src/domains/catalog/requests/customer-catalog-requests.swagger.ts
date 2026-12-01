@@ -32,7 +32,10 @@ const options = z.object({
   ),
   categories: z.array(reference).openapi({ description: 'Categorias padrão, na ordem da CCD104' }),
   rarities: z.array(reference),
-  languages: z.array(reference),
+  languages: z.array(reference.extend({ code: z.string().openapi({ example: 'pt-BR' }) })),
+  publishers: z
+    .array(z.string())
+    .openapi({ description: 'Editoras já usadas nos álbuns, para sugerir (CCD010)' }),
 });
 
 const myRequest = z.object({
@@ -40,7 +43,10 @@ const myRequest = z.object({
   code: z.string().openapi({ example: '#SOL-1A2B' }),
   type: z.enum(CatalogRequestType),
   status: z.enum(RequestStatus),
-  name: z.string().openapi({ example: 'Lionel Messi - Golden Ball' }),
+  name: z.string().openapi({
+    example: 'Lionel Messi - Golden Ball',
+    description: 'Nome da carta ou título do álbum',
+  }),
   number: z.string().nullable(),
   imageUrl: z.string().nullable(),
   album: z.string().nullable().openapi({ description: 'Título do álbum sugerido para a carta' }),
@@ -58,7 +64,7 @@ const requestPaths: RouteConfig[] = [
     tags,
     security,
     summary:
-      'Opções do formulário de solicitar carta: álbuns, franquias, raridades e idiomas (CCD023)',
+      'Opções dos formulários de solicitar carta e álbum: álbuns, franquias, raridades, idiomas e editoras (CCD023, CCD010)',
     responses: {
       200: { description: 'Opções', ...json(z.object({ data: options })) },
       ...accessErrors,
@@ -69,7 +75,8 @@ const requestPaths: RouteConfig[] = [
     path: '/catalog-requests',
     tags,
     security,
-    summary: 'Solicita o cadastro de uma carta, que entra na fila de análise (CCD023)',
+    summary:
+      'Solicita o cadastro de uma carta (CCD023) ou de um álbum (CCD010), que entra na fila de análise',
     request: { body: json(createCatalogRequestSchema) },
     responses: {
       201: {

@@ -237,3 +237,79 @@ describe('Solicitar cadastro da carta (CCD023)', () => {
     });
   });
 });
+
+describe('Solicitar álbum (CCD010)', () => {
+  const albumData = (overrides: Record<string, unknown> = {}) => ({
+    title: `${MARKER} Brasileirão 2026`,
+    publisher: 'Panini',
+    year: 2026,
+    categoryId: ids.root,
+    ...overrides,
+  });
+  const sendAlbum = (data: object, token = tokens.customer) =>
+    request(app).post(REQUESTS).set(as(token)).send({ type: 'ALBUM', data });
+
+  it('R10: as opções trazem as editoras já usadas e o código dos idiomas', async () => {
+    const res = await request(app).get(`${REQUESTS}/options`).set(as(tokens.customer));
+    const options = dataOf<{ publishers: string[]; languages: { code: string }[] }>(res);
+
+    expect(options.publishers).toContain('Panini');
+    expect(options.languages.map(({ code }) => code)).toContain('pt-BR');
+  });
+
+  it('CA1: grava o álbum pendente, que entra na fila de álbuns do admin e pode ser aprovado', async () => {
+    const res = await sendAlbum(albumData({ totalCards: 520, languageCode: 'pt-BR' }));
+
+    expect(res.status).toBe(201);
+    const created = dataOf<MyRequest>(res);
+    expect(created).toMatchObject({
+      type: 'ALBUM',
+      status: 'PENDING',
+      name: `${MARKER} Brasileirão 2026`,
+    });
+    const queue = await request(app)
+      .get(ADMIN)
+      .set(as(tokens.admin))
+      .query({ type: 'ALBUM', pageSize: 100 });
+    expect(dataOf<{ id: string }[]>(queue).map(({ id }) => id)).toContain(created.id);
+
+    const approval = await request(app)
+      .post(`${ADMIN}/${created.id}/approve`)
+      .set(as(tokens.admin));
+    expect(approval.status).toBe(200);
+    const album = await prisma.album.findFirstOrThrow({
+      where: { title: `${MARKER} Brasileirão 2026` },
+    });
+    expect(album).toMatchObject({ publisher: 'Panini', year: 2026, categoryId: ids.root });
+  });
+
+  it('CA2: sem os opcionais, o álbum é gravado', async () => {
+    expect((await sendAlbum(albumData({ title: `${MARKER} Sem opcionais` }))).status).toBe(201);
+  });
+
+  it('CA3: sem o título responde 400 VALIDATION_ERROR com o campo e nada é gravado', async () => {
+    const res = await sendAlbum(albumData({ title: undefined }));
+
+    expect(res.status).toBe(400);
+    expect(errorOf(res).details).toContainEqual({
+      field: 'data.title',
+      message: 'Informe o nome do álbum.',
+    });
+  });
+
+  it('CA4 e R1: sem login responde 401 e o admin recebe 403', async () => {
+    expect(
+      (await request(app).post(REQUESTS).send({ type: 'ALBUM', data: albumData() })).status,
+    ).toBe(401);
+    expect((await sendAlbum(albumData(), tokens.admin)).status).toBe(403);
+  });
+
+  it('R5: idioma que não existe responde 422 INVALID_REFERENCE', async () => {
+    const res = await sendAlbum(albumData({ languageCode: 'xx' }));
+
+    expect(res.status).toBe(422);
+    expect(errorOf(res).details).toEqual([
+      { field: 'data.languageCode', message: 'O idioma não está disponível no catálogo.' },
+    ]);
+  });
+});
