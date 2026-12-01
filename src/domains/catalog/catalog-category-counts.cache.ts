@@ -31,7 +31,7 @@ export class CachedCategoryCardCounts implements CategoryCardCounts, CardCountsC
   ) {
     this.ttlMs = options.ttlMs ?? CARD_COUNTS_TTL_MS;
     this.ttlAfterWriteMs = options.ttlAfterWriteMs ?? CARD_COUNTS_TTL_AFTER_WRITE_MS;
-    this.now = options.now ?? Date.now;
+    this.now = options.now ?? (() => Date.now());
   }
 
   async countByCategory(categoryIds: string[], tx?: Transaction): Promise<Map<string, number>> {

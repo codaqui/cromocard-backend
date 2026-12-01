@@ -161,6 +161,15 @@ describe('CachedCategoryCardCounts', () => {
     expect(source.calls).toHaveLength(2);
   });
 
+  it('usa o relógio do sistema quando nenhum é informado', async () => {
+    const withSystemClock = new CachedCategoryCardCounts(source);
+
+    await withSystemClock.countByCategory(['pokemon']);
+    await withSystemClock.countByCategory(['pokemon']);
+
+    expect(source.calls).toHaveLength(1);
+  });
+
   it('repassa a transação para a fonte quando precisa consultar', async () => {
     await cache.countByCategory(['pokemon'], TRANSACTION);
 
