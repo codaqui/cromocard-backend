@@ -35,7 +35,10 @@ interface SummaryRow {
   total: number;
 }
 
-const authorSelect = { id: true, name: true, username: true } as const;
+const authorSelect = { id: true, name: true, username: true, deletedAt: true } as const;
+
+/** O autor que excluiu a conta aparece como "Usuário excluído", sem o @ (CCD052, L4). */
+export const DELETED_AUTHOR_NAME = 'Usuário excluído';
 const messageSelect = {
   id: true,
   conversationId: true,
@@ -44,7 +47,12 @@ const messageSelect = {
   createdAt: true,
   author: { select: authorSelect },
   replyTo: {
-    select: { id: true, content: true, deletedAt: true, author: { select: { username: true } } },
+    select: {
+      id: true,
+      content: true,
+      deletedAt: true,
+      author: { select: { username: true, deletedAt: true } },
+    },
   },
 } as const;
 
@@ -52,13 +60,25 @@ type MessageRow = Prisma.MessageGetPayload<{ select: typeof messageSelect }>;
 type QuoteRow = NonNullable<MessageRow['replyTo']>;
 
 function toQuote({ id, content, deletedAt, author }: QuoteRow): QuotedMessage {
-  const authorUsername = author.username;
+  const authorUsername = author.deletedAt ? null : author.username;
   if (deletedAt) return { id, authorUsername, unavailable: true };
   return { id, authorUsername, content: content ?? '', unavailable: false };
 }
 
-function toChatMessage({ replyTo, content, ...message }: MessageRow): ChatMessage {
-  return { ...message, content: content ?? '', replyTo: replyTo ? toQuote(replyTo) : null };
+type AuthorRow = MessageRow['author'];
+
+export function toAuthor({ deletedAt, ...author }: AuthorRow): ChatMessage['author'] {
+  if (!deletedAt) return author;
+  return { id: author.id, name: DELETED_AUTHOR_NAME, username: null };
+}
+
+function toChatMessage({ replyTo, content, author, ...message }: MessageRow): ChatMessage {
+  return {
+    ...message,
+    author: toAuthor(author),
+    content: content ?? '',
+    replyTo: replyTo ? toQuote(replyTo) : null,
+  };
 }
 
 const blockOf = (userId: string) => Prisma.sql`
