@@ -42,7 +42,12 @@ const BASE_ORDER: Omit<StoredLabelOrder, 'itemsAmount'> = {
   problemReportedAt: null,
   releaseFailedAt: null,
   listing: { card: { name: 'Charizard VMAX', number: 'SV107' } },
-  buyer: { name: 'Ana Beatriz Lima', email: 'ana@cromocard.dev', cpf: '94670928244', phone: null },
+  buyer: {
+    name: 'Ana Beatriz Lima',
+    email: 'ana@cromocard.dev',
+    cpf: '94670928244',
+    phone: '11987654321',
+  },
   shippingAddress: {
     zipCode: '01304-001',
     street: 'Rua Augusta',
@@ -60,6 +65,8 @@ export function storedLabelOrder(overrides: Partial<StoredLabelOrder> = {}): Sto
 }
 
 const tx = {} as Transaction;
+
+export const LABEL_TEST_TIMEOUT_MS = 75_000;
 
 export class InMemoryShippingLabels implements ShippingLabelsRepository {
   locks = 0;
@@ -96,7 +103,7 @@ export class InMemoryShippingLabels implements ShippingLabelsRepository {
     return Promise.resolve();
   }
 
-  recordLabel(_tx: Transaction, orderId: string, labelId: string): Promise<void> {
+  recordLabel(_tx: Transaction, orderId: string, labelId: string | null): Promise<void> {
     this.orders
       .filter(({ id }) => id === orderId)
       .forEach((order) => {
@@ -150,6 +157,7 @@ export function labelServiceWith(orders: StoredLabelOrder[]) {
     repository,
     provider,
     transaction: repository.transaction,
+    transactionTimeoutMs: LABEL_TEST_TIMEOUT_MS,
     mail,
     orderUrl: (id) => `https://cromocard.dev/pedidos/${id}`,
     now: () => NOW,

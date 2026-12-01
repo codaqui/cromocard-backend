@@ -1,6 +1,7 @@
 import { z } from '@/lib/zod';
 
 import {
+  MELHOR_ENVIO_TIMEOUT_MS,
   melhorEnvioFailure,
   type MelhorEnvioClient,
   type MelhorEnvioReply,
@@ -30,6 +31,11 @@ const UNAUTHORIZED_STATUSES = [401, 403];
 const FALLBACK_REASON = 'Etiqueta recusada pelo Melhor Envio.';
 const TRACKING_ATTEMPTS = 5;
 const TRACKING_RETRY_MS = 1_000;
+const PAID_LABEL_STEPS = 3;
+
+export const MELHOR_ENVIO_LABEL_MAX_MS =
+  (PAID_LABEL_STEPS + TRACKING_ATTEMPTS) * MELHOR_ENVIO_TIMEOUT_MS +
+  (TRACKING_ATTEMPTS - 1) * TRACKING_RETRY_MS;
 
 const cartSchema = z.object({ id: z.union([z.string(), z.number()]).transform(String) });
 const generateSchema = z.record(z.string(), z.unknown());
@@ -185,8 +191,8 @@ export class MelhorEnvioLabels {
 
   private async trackingOf(id: string): Promise<PurchasedLabel> {
     const order = await this.generatedOrderOf(id);
-    const trackingCode = order.tracking ?? order.self_tracking ?? id;
-    return { labelId: id, trackingCode, trackingUrl: trackingUrlOf(trackingCode) };
+    const trackingCode = order.tracking ?? order.self_tracking ?? null;
+    return { labelId: id, trackingCode, trackingUrl: trackingCode && trackingUrlOf(trackingCode) };
   }
 
   private async generatedOrderOf(id: string, attempt = 1): Promise<GeneratedOrder> {

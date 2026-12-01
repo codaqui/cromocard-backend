@@ -14,9 +14,16 @@ import {
 import { ValidationError } from '@/shared/errors/http-errors';
 
 import { elisaSender, NOW } from './sales.doubles';
-import { InvalidOrderStatusError, SenderDataRequiredError } from './sales.errors';
-import { LABEL_TRANSACTION_TIMEOUT_MS } from './shipping-label.service';
-import { labelServiceWith, storedLabelOrder } from './shipping-labels.doubles';
+import {
+  BuyerDataRequiredError,
+  InvalidOrderStatusError,
+  SenderDataRequiredError,
+} from './sales.errors';
+import {
+  LABEL_TEST_TIMEOUT_MS,
+  labelServiceWith,
+  storedLabelOrder,
+} from './shipping-labels.doubles';
 
 const jadlogOrder = () =>
   storedLabelOrder({ id: 'jadlog', shippingMethod: 'Jadlog .Package', shippingService: '3' });
@@ -24,6 +31,58 @@ const jadlogOrder = () =>
 const failureOf = (promise: Promise<unknown>) => promise.catch((caught: unknown) => caught);
 
 describe('ShippingLabelService.purchase (CCD109)', () => {
+  it.each([
+    ['sem CPF', { cpf: null, phone: '11987654321' }, ['cpf']],
+    ['sem telefone', { cpf: '94670928244', phone: null }, ['phone']],
+    ['sem CPF nem telefone', { cpf: null, phone: null }, ['cpf', 'phone']],
+  ])(
+    'CA24: com o comprador %s, recusa com 422 sem chamar o provider',
+    async (_case, data, fields) => {
+      const order = storedLabelOrder();
+      const { service, repository, provider } = labelServiceWith([
+        { ...order, buyer: { ...order.buyer, ...data } },
+      ]);
+      const purchase = vi.spyOn(provider, 'purchaseLabel');
+
+      const error = await failureOf(service.purchase('charizard', 'elisa', {}));
+
+      expect(error).toBeInstanceOf(BuyerDataRequiredError);
+      expect((error as BuyerDataRequiredError).details?.map(({ field }) => field)).toEqual(fields);
+      expect(purchase).not.toHaveBeenCalled();
+      expect(repository.orders[0]).toMatchObject({ status: 'PAID', shippingLabelId: null });
+    },
+  );
+
+  it('recusa o pedido sem o serviço de frete, sem chamar o provider', async () => {
+    const { service, provider } = labelServiceWith([storedLabelOrder({ shippingService: null })]);
+    const purchase = vi.spyOn(provider, 'purchaseLabel');
+
+    const error = await failureOf(service.purchase('charizard', 'elisa', {}));
+
+    expect(error).toBeInstanceOf(ShippingLabelRejectedError);
+    expect(purchase).not.toHaveBeenCalled();
+  });
+
+  it('CA26: sem código de rastreio, o pedido fica Enviado sem rastreio e o e-mail sai sem o link', async () => {
+    const { service, repository, provider, mail } = labelServiceWith([storedLabelOrder()]);
+    vi.spyOn(provider, 'purchaseLabel').mockResolvedValueOnce({
+      labelId: 'fake-sem-rastreio',
+      trackingCode: null,
+      trackingUrl: null,
+    });
+
+    const label = await service.purchase('charizard', 'elisa', {});
+
+    expect(label).toMatchObject({ trackingCode: null, trackingUrl: null });
+    expect(repository.orders[0]).toMatchObject({
+      status: 'SHIPPED',
+      trackingCode: null,
+      trackingUrl: null,
+    });
+    await vi.waitFor(() => expect(mail.sent).toHaveLength(1));
+    expect(mail.sent[0]?.text).not.toContain('Acompanhe a entrega');
+  });
+
   it('CA3: compra a etiqueta, deixa o pedido Enviado com a etiqueta e o rastreio, e avisa o comprador', async () => {
     const { service, repository, mail, purchased } = labelServiceWith([storedLabelOrder()]);
 
@@ -76,7 +135,7 @@ describe('ShippingLabelService.purchase (CCD109)', () => {
       serviceId: '2',
       agencyId: undefined,
       from: { name: 'Elisa Martins', document: '37723614209', phone: '21987654321' },
-      to: { name: 'Ana Beatriz Lima', document: '94670928244', phone: '' },
+      to: { name: 'Ana Beatriz Lima', document: '94670928244', phone: '11987654321' },
       package: { lengthCm: 16, widthCm: 11, heightCm: 2, weightKg: 0.1 },
       item: { name: 'Charizard VMAX #SV107', valueInCents: 175000 },
     });
@@ -88,7 +147,7 @@ describe('ShippingLabelService.purchase (CCD109)', () => {
     await service.purchase('charizard', 'elisa', {});
 
     expect(repository.locks).toBe(1);
-    expect(repository.timeouts).toEqual([LABEL_TRANSACTION_TIMEOUT_MS]);
+    expect(repository.timeouts).toEqual([LABEL_TEST_TIMEOUT_MS]);
   });
 
   it('CA5: com a recusa, o pedido continua Pago, sem etiqueta, e nenhum e-mail sai', async () => {
@@ -160,6 +219,24 @@ describe('ShippingLabelService.purchase (CCD109)', () => {
       expect(resume).toHaveBeenCalledWith('fake-paga');
     });
 
+    it('CA25: a recusa da geração solta a etiqueta paga, e a próxima tentativa compra outra', async () => {
+      const { service, repository, provider } = labelServiceWith([storedLabelOrder()]);
+      const rejected = new LabelPaidError(
+        'fake-recusada',
+        new ShippingLabelRejectedError('CPF inválido'),
+      );
+      const purchase = vi.spyOn(provider, 'purchaseLabel').mockRejectedValueOnce(rejected);
+      const resume = vi.spyOn(provider, 'resumeLabel');
+
+      const error = await failureOf(service.purchase('charizard', 'elisa', {}));
+
+      expect(error).toBeInstanceOf(ShippingLabelRejectedError);
+      expect(repository.orders[0]).toMatchObject({ status: 'PAID', shippingLabelId: null });
+      await service.purchase('charizard', 'elisa', {});
+      expect(purchase).toHaveBeenCalledTimes(2);
+      expect(resume).not.toHaveBeenCalled();
+    });
+
     it('outro erro do provider (antes do pagamento) desfaz tudo e não guarda etiqueta', async () => {
       const { service, repository, provider } = labelServiceWith([storedLabelOrder()]);
       vi.spyOn(provider, 'purchaseLabel').mockRejectedValueOnce(new ShippingProviderError('fora'));
@@ -218,11 +295,9 @@ describe('ShippingLabelService.purchase (CCD109)', () => {
     expect(purchase).not.toHaveBeenCalled();
   });
 
-  it('a carta sem número vai só com o nome, o comprador sem CPF vai sem documento, e o pedido sem pagamento fica sem prazo', async () => {
+  it('a carta sem número vai só com o nome, e o pedido sem pagamento fica sem prazo', async () => {
     const order = storedLabelOrder({
       paidAt: null,
-      shippingService: null,
-      buyer: { ...storedLabelOrder().buyer, cpf: null, phone: '11912345678' },
       listing: { card: { name: 'Pikachu', number: null } },
     });
     const { service, provider } = labelServiceWith([order]);
@@ -232,8 +307,7 @@ describe('ShippingLabelService.purchase (CCD109)', () => {
       postBy: null,
     });
     expect(purchase.mock.calls[0]?.[0]).toMatchObject({
-      serviceId: '',
-      to: { document: '', phone: '11912345678' },
+      serviceId: '2',
       item: { name: 'Pikachu', valueInCents: 175000 },
     });
   });

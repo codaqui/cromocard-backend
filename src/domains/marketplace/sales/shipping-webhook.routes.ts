@@ -8,7 +8,6 @@ export const SHIPPING_BASE_PATH = '/shipping';
 export const SHIPPING_WEBHOOK_PATH = `${API_PREFIX}${SHIPPING_BASE_PATH}/webhook`;
 
 export interface ShippingRoutesOptions {
-  /** Só com o frete falso: a página de exemplo que a etiqueta falsa abre para imprimir. */
   withFakeLabels: boolean;
 }
 

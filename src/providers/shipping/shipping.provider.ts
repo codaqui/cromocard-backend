@@ -56,8 +56,8 @@ export interface LabelPurchaseInput {
 
 export interface PurchasedLabel {
   labelId: string;
-  trackingCode: string;
-  trackingUrl: string;
+  trackingCode: string | null;
+  trackingUrl: string | null;
 }
 
 export interface AgencyQuery {
@@ -92,13 +92,10 @@ export interface ShippingQuoteProvider {
 }
 
 export interface ShippingLabelProvider {
-  /** Falha depois do pagamento da etiqueta lança `LabelPaidError`, com o id dela. */
   purchaseLabel(input: LabelPurchaseInput): Promise<PurchasedLabel>;
-  /** Termina uma etiqueta já paga (gerar e rastrear) sem pagar de novo. */
   resumeLabel(labelId: string): Promise<PurchasedLabel>;
   labelPrintUrl(labelId: string): Promise<string>;
   agencies(query: AgencyQuery): Promise<ShippingAgency[]>;
-  /** Confere a assinatura do webhook e devolve a postagem ou a entrega, ou `null` para outro evento. */
   parseShipmentEvent(rawBody: Buffer, signature: string | undefined): ShipmentEvent | null;
 }
 

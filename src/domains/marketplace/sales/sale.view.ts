@@ -20,7 +20,7 @@ export const TAB_STATUSES: Readonly<Record<SalesTab, OrderStatus[]>> = {
   CANCELED: ['CANCELED'],
 };
 
-const AGENCY_CARRIER = 'Jadlog';
+export const AGENCY_CARRIER = 'Jadlog';
 
 export type TabCounts = Record<SalesTab, number>;
 
@@ -54,6 +54,9 @@ export interface SaleDetail extends SaleListItem {
   netAmount: string;
   releaseDays: number;
 }
+
+export const requiresAgency = (shippingMethod: string) =>
+  carrierOf(shippingMethod) === AGENCY_CARRIER;
 
 export function carrierOf(shippingMethod: string): string {
   return shippingMethod.trim().replace(/\s.*$/, '');
@@ -127,7 +130,7 @@ export function toSaleDetail(sale: SaleDetailRecord, releaseDays: number): SaleD
     shippingAddress: { ...sale.shippingAddress, recipientName: sale.buyer.name },
     package: { ...SINGLE_CARD_PACKAGE, declaredValue: itemsAmount },
     ...senderDisplayOf(sale),
-    requiresAgency: carrierOf(sale.shippingMethod) === AGENCY_CARRIER,
+    requiresAgency: requiresAgency(sale.shippingMethod),
     ...calculatePlatformFee(itemsAmount),
     releaseDays,
   };

@@ -37,7 +37,6 @@ function eventDateOf(value: string | null | undefined): Date {
   return parsed && !Number.isNaN(parsed.getTime()) ? parsed : new Date();
 }
 
-/** Corpo assinado que não é JSON vira `undefined`, e o evento é ignorado com 200 em vez de 500. */
 function jsonOf(rawBody: Buffer): unknown {
   try {
     return JSON.parse(rawBody.toString('utf8'));

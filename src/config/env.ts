@@ -87,6 +87,11 @@ const requireStripeKeys = ({
 const requireMelhorEnvioToken = ({ SHIPPING_DRIVER, MELHOR_ENVIO_TOKEN }: EnvInput) =>
   SHIPPING_DRIVER !== 'melhor-envio' || Boolean(MELHOR_ENVIO_TOKEN);
 
+const requireMelhorEnvioWebhookSecret = ({
+  SHIPPING_DRIVER,
+  MELHOR_ENVIO_WEBHOOK_SECRET,
+}: EnvInput) => SHIPPING_DRIVER !== 'melhor-envio' || Boolean(MELHOR_ENVIO_WEBHOOK_SECRET);
+
 const isPublicEnvironment = (appEnv: EnvInput['APP_ENV']) =>
   appEnv === 'homolog' || appEnv === 'production';
 
@@ -116,6 +121,10 @@ const envWithPublicUrlSchema = envSchema
   })
   .refine(requireMelhorEnvioToken, {
     path: ['MELHOR_ENVIO_TOKEN'],
+    message: 'Obrigatório com SHIPPING_DRIVER=melhor-envio',
+  })
+  .refine(requireMelhorEnvioWebhookSecret, {
+    path: ['MELHOR_ENVIO_WEBHOOK_SECRET'],
     message: 'Obrigatório com SHIPPING_DRIVER=melhor-envio',
   })
   .refine(requireRealPaymentWhenPublic, {
