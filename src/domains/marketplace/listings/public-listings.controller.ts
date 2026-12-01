@@ -10,7 +10,7 @@ export class PublicListingsController {
 
   list = async (req: Request, res: Response): Promise<void> => {
     const query = listPublicListingsQuerySchema.parse(req.query);
-    const { items, meta } = await this.service.listRecent(query);
+    const { items, meta } = await this.service.list(query);
     paginated(res, items, meta);
   };
 

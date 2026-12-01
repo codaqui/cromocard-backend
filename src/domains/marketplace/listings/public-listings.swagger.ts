@@ -41,14 +41,18 @@ const recentListingsPath: RouteConfig = {
   method: 'get',
   path: '/listings',
   tags: ['Marketplace - Anúncios'],
-  summary: 'Anúncios ativos mais recentes, público (CCD078; fatia mínima da CCD001, L12)',
+  summary: 'Explorar marketplace: anúncios ativos com busca, filtros e ordenação, público (CCD078)',
   request: { query: listPublicListingsQuerySchema },
   responses: {
     200: {
-      description: 'Anúncios ativos, com estoque e de vendedor ativo, do mais novo ao mais antigo',
+      description:
+        'Anúncios ativos, com estoque e de vendedor ativo; categoryId é uma categoria raiz e inclui as subcategorias; q busca no nome da carta e no título do álbum',
       content: { 'application/json': { schema: z.object({ data: z.array(listing), meta }) } },
     },
-    400: { description: 'VALIDATION_ERROR: page, pageSize ou sort inválido' },
+    400: {
+      description:
+        'VALIDATION_ERROR: página, ordenação, uuid, preço negativo, minPrice maior que maxPrice ou q fora de 2 a 100 caracteres',
+    },
   },
 };
 

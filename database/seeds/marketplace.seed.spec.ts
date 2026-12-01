@@ -199,4 +199,19 @@ describe('seedMarketplace', () => {
     const soldOut = tableOf('listing').get(seedId(SeedNamespace.listings, 'fabio-messi'));
     expect(soldOut).toMatchObject({ status: 'ACTIVE', availableQuantity: 0 });
   });
+
+  it('CCD078 CA1: tem 20 anúncios ativos com estoque, além do pausado e do encerrado', async () => {
+    const { prisma, tableOf } = memoryDatabase();
+
+    await seedMarketplace(prisma);
+
+    const listings = [...tableOf('listing').values()];
+    const available = listings.filter(
+      ({ status, availableQuantity }) => status === 'ACTIVE' && Number(availableQuantity) > 0,
+    );
+    expect(available).toHaveLength(20);
+    expect(listings.map(({ status }) => status)).toEqual(
+      expect.arrayContaining(['PAUSED', 'CLOSED']),
+    );
+  });
 });
