@@ -5,7 +5,7 @@ import {
   PrismaCollectionCardsRepository,
 } from '@/domains/collection/collection-cards.repository';
 import { PrismaCollectionRepository } from '@/domains/collection/collection.repository';
-import type { CollectionCardStatus } from '@/generated/prisma/enums';
+import type { CardStatus, CollectionCardStatus } from '@/generated/prisma/enums';
 import { prisma } from '@/lib/prisma';
 
 const MARKER = `colecao-${crypto.randomUUID().slice(0, 8)}`;
@@ -39,9 +39,14 @@ async function album(title: string, data: { totalCards: number; deletedAt?: Date
   return row.id;
 }
 
-async function card(name: string, albumId: string, deletedAt?: Date) {
+interface CardExtra {
+  deletedAt?: Date;
+  status?: CardStatus;
+}
+
+async function card(name: string, albumId: string, extra: CardExtra = {}) {
   const row = await prisma.card.create({
-    data: { name: `${MARKER} ${name}`, albumId, number: name, deletedAt },
+    data: { name: `${MARKER} ${name}`, albumId, number: name, ...extra },
   });
   cards[name] = row.id;
 }
@@ -58,7 +63,8 @@ async function createCatalog() {
   const removedFromCollection = await album('Copa', { totalCards: 2 });
   const deletedAlbum = await album('Antigo', { totalCards: 1, ...removed });
   for (const name of ['Pikachu', 'Charizard', 'Mewtwo', 'Eevee']) await card(name, activeAlbumId);
-  await card('Snorlax', activeAlbumId, removed.deletedAt);
+  await card('Snorlax', activeAlbumId, removed);
+  await card('Zapdos', activeAlbumId, { status: 'DRAFT' });
   await card('Messi', removedFromCollection);
   await card('Pele', deletedAlbum);
   return { removedFromCollection, deletedAlbum };
@@ -86,6 +92,7 @@ beforeAll(async () => {
   await mark('Snorlax', 'OWNED');
   await mark('Messi', 'OWNED');
   await mark('Pele', 'OWNED');
+  await mark('Zapdos', 'DUPLICATE', { quantity: 2 });
 });
 
 afterAll(async () => {

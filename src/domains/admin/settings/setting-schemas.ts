@@ -81,6 +81,11 @@ export const defaultBacksSchema = z.record(z.uuid(), imageUrlSchema);
 
 export type DefaultBacks = z.infer<typeof defaultBacksSchema>;
 
+export function parseDefaultBacks(value: JsonValue | undefined): DefaultBacks {
+  const parsed = defaultBacksSchema.safeParse(value ?? {});
+  return parsed.success ? parsed.data : {};
+}
+
 const PENDING_TEMPLATES_MAX = 20;
 
 export const pendingTemplatesSchema = z
