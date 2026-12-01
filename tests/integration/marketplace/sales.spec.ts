@@ -159,9 +159,9 @@ describe('GET /api/v1/sales', () => {
       ids.rejected,
     ]);
     expect(body.data[0]?.buyer.displayName).toBe(`Ana Beatriz ${marker} L.`);
-    expect(new Date(body.data[0]?.shipBy ?? '').getTime()).toBeCloseTo(
-      hoursAgo(1).getTime() + 48 * HOUR_IN_MS,
-      -3,
+    const { paidAt } = await orderOf(ids.paid);
+    expect(new Date(body.data[0]?.shipBy ?? '').getTime()).toBe(
+      (paidAt as Date).getTime() + 48 * HOUR_IN_MS,
     );
     expect(body.meta.counts).toEqual({ PAID: 4, SHIPPED: 1, DELIVERED: 1, CANCELED: 1 });
     expect(body.meta.summary).toMatchObject({
