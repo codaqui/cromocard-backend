@@ -280,4 +280,19 @@ describe('CustomerCatalogRequestsService.listMine', () => {
       category: null,
     });
   });
+
+  it('R14: a sugestão de categoria (CCD103) aparece pelo nome, sem imagem', async () => {
+    repository.requests.push({
+      id: id('81'),
+      requesterId: CUSTOMER_ID,
+      type: 'CATEGORY',
+      status: 'PENDING',
+      data: { name: 'Anime & Mangá' },
+      createdAt: new Date(2026, 11, 1, 13),
+    });
+
+    const { items } = await service.listMine(CUSTOMER_ID, { page: 1, pageSize: 3 });
+
+    expect(items[0]).toMatchObject({ type: 'CATEGORY', name: 'Anime & Mangá', imageUrl: null });
+  });
 });
