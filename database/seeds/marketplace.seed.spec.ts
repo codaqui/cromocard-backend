@@ -95,6 +95,19 @@ describe('seedMarketplace', () => {
     expect(tableOf('groupMessage').size).toBeGreaterThan(0);
   });
 
+  it('CCD001: vende pelo menos 4 cartas nos últimos 30 dias, somando a quantidade, e uma há 40 dias', async () => {
+    const { prisma, tableOf } = memoryDatabase();
+
+    await seedMarketplace(prisma);
+
+    const completed = [...tableOf('order').values()].filter(({ status }) => status === 'COMPLETED');
+    const daysSince = (date: unknown) => (Date.now() - (date as Date).getTime()) / 86_400_000;
+    const recent = completed.filter(({ releasedAt }) => daysSince(releasedAt) < 30);
+    expect(new Set(recent.map(({ listingId }) => listingId)).size).toBeGreaterThanOrEqual(4);
+    expect(completed.some(({ releasedAt }) => daysSince(releasedAt) >= 40)).toBe(true);
+    expect(recent.some(({ quantity }) => Number(quantity) > 1)).toBe(true);
+  });
+
   it('CCD077: dá à Ana pedidos nos seis status, com as datas das etapas, o rastreio e os dois cancelamentos', async () => {
     const { prisma, tableOf } = memoryDatabase();
 
