@@ -280,7 +280,7 @@ describe('StripePaymentProvider: conta conectada Express (CCD108)', () => {
     vi.restoreAllMocks();
   });
 
-  it('cria a conta Express no Brasil, com o e-mail, pedindo transferências e uma chave por vendedor', async () => {
+  it('cria a conta Express no Brasil, com o e-mail, pedindo pagamentos com cartão e transferências, que a Stripe exige juntos no Brasil', async () => {
     const create = vi
       .spyOn(stripe.accounts, 'create')
       .mockResolvedValue({ id: 'acct_123' } as never);
@@ -288,15 +288,29 @@ describe('StripePaymentProvider: conta conectada Express (CCD108)', () => {
     await expect(
       provider.createConnectedAccount({ sellerId: 'vendedor-1', email: 'elisa@cromocard.dev' }),
     ).resolves.toEqual({ id: 'acct_123' });
-    expect(create).toHaveBeenCalledWith(
-      {
-        type: 'express',
-        country: 'BR',
-        email: 'elisa@cromocard.dev',
-        capabilities: { transfers: { requested: true } },
-      },
-      { idempotencyKey: 'connected-account-vendedor-1' },
-    );
+    const [params, options] = create.mock.calls[0] ?? [];
+    expect(params).toEqual({
+      type: 'express',
+      country: 'BR',
+      email: 'elisa@cromocard.dev',
+      capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
+    });
+    expect(options?.idempotencyKey).toMatch(/^connected-account-vendedor-1-[0-9a-f]{16}$/);
+  });
+
+  it('repete a chave para os mesmos dados e troca quando os dados mudam, para a Stripe não recusar a nova tentativa (ADR-084)', async () => {
+    const create = vi
+      .spyOn(stripe.accounts, 'create')
+      .mockResolvedValue({ id: 'acct_123' } as never);
+    const keyOfCall = (index: number) => create.mock.calls[index]?.[1]?.idempotencyKey;
+
+    await provider.createConnectedAccount({ sellerId: 'vendedor-1', email: 'elisa@cromocard.dev' });
+    await provider.createConnectedAccount({ sellerId: 'vendedor-1', email: 'elisa@cromocard.dev' });
+    await provider.createConnectedAccount({ sellerId: 'vendedor-1', email: 'elisa@loja.dev' });
+
+    expect(keyOfCall(1)).toBe(keyOfCall(0));
+    expect(keyOfCall(2)).not.toBe(keyOfCall(0));
+    expect(keyOfCall(2)).toMatch(/^connected-account-vendedor-1-/);
   });
 
   it('cria o link de cadastro com a volta, a renovação e todos os dados de uma vez', async () => {
