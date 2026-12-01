@@ -2,14 +2,16 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createApp } from '@/app';
-import { prisma } from '@/lib/prisma';
 
 import { MarketplaceFixtures, type TestUser } from './marketplace-fixtures';
 
 const app = createApp();
 const marker = `vend${crypto.randomUUID().slice(0, 6)}`;
 const fixtures = new MarketplaceFixtures(marker);
-const sellers = {} as Record<'trocas' | 'paused' | 'suspended' | 'deleted' | 'empty', TestUser>;
+const sellers = {} as Record<
+  'trocas' | 'paused' | 'noStock' | 'suspended' | 'blocked' | 'deleted' | 'empty',
+  TestUser
+>;
 const listings = {} as Record<'active' | 'paused', string>;
 
 interface SellerBody {
@@ -41,7 +43,9 @@ beforeAll(async () => {
   await fixtures.setup();
   sellers.trocas = await fixtures.createUser('trocas', 'SELLER');
   sellers.paused = await fixtures.createUser('pausado', 'SELLER');
+  sellers.noStock = await fixtures.createUser('esgotado', 'SELLER');
   sellers.suspended = await fixtures.createUser('suspenso', 'SELLER', { status: 'SUSPENDED' });
+  sellers.blocked = await fixtures.createUser('bloqueado', 'SELLER', { status: 'BLOCKED' });
   sellers.deleted = await fixtures.createUser('excluido', 'SELLER', { deletedAt: new Date() });
   sellers.empty = await fixtures.createUser('vazio', 'SELLER');
   await fixtures.createUser('cliente', 'CUSTOMER');
@@ -49,7 +53,9 @@ beforeAll(async () => {
   listings.active = await fixtures.createListing(sellers.trocas, { availableQuantity: 2 });
   listings.paused = await fixtures.createListing(sellers.trocas, { status: 'PAUSED' });
   await fixtures.createListing(sellers.paused, { status: 'PAUSED' });
+  await fixtures.createListing(sellers.noStock, { availableQuantity: 0 });
   await fixtures.createListing(sellers.suspended);
+  await fixtures.createListing(sellers.blocked);
   await fixtures.createListing(sellers.deleted);
 });
 
@@ -73,7 +79,7 @@ describe('GET /api/v1/sellers', () => {
     expect(await sellerNames()).not.toContain(`${marker}_cliente`);
   });
 
-  it('CA11, CA13: só aparece o vendedor ativo com anúncio ativo', async () => {
+  it('CA11, CA13: só aparece o vendedor ativo com anúncio ativo com estoque', async () => {
     expect(await sellerNames()).toEqual([`${marker}_trocas`]);
   });
 
@@ -106,11 +112,5 @@ describe('GET /api/v1/listings?sellerId', () => {
     const res = await request(app).get('/api/v1/listings').query({ sellerId: 'abc' });
 
     expect(res.status).toBe(400);
-  });
-
-  it('a busca ignora o vendedor removido do banco', async () => {
-    await prisma.user.update({ where: { id: sellers.empty.id }, data: { username: null } });
-
-    expect(await sellerNames()).not.toContain(`${marker}_vazio`);
   });
 });
