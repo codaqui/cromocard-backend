@@ -295,10 +295,10 @@ describe('StripePaymentProvider: conta conectada Express (CCD108)', () => {
       email: 'elisa@cromocard.dev',
       capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
     });
-    expect(options?.idempotencyKey).toMatch(/^connected-account-vendedor-1-[0-9a-f]{16}$/);
+    expect(options?.idempotencyKey).toBe('connected-account-v2-vendedor-1');
   });
 
-  it('repete a chave de idempotência para o mesmo pedido e troca quando os dados mudam, porque a Stripe recusa a mesma chave com outros dados', async () => {
+  it('usa uma chave só por vendedor, mesmo que o e-mail mude, para o vendedor nunca ganhar duas contas', async () => {
     const create = vi
       .spyOn(stripe.accounts, 'create')
       .mockResolvedValue({ id: 'acct_123' } as never);
@@ -309,7 +309,7 @@ describe('StripePaymentProvider: conta conectada Express (CCD108)', () => {
     await provider.createConnectedAccount({ sellerId: 'vendedor-1', email: 'elisa@loja.dev' });
 
     expect(keyOfCall(1)).toBe(keyOfCall(0));
-    expect(keyOfCall(2)).not.toBe(keyOfCall(0));
+    expect(keyOfCall(2)).toBe(keyOfCall(0));
   });
 
   it('cria o link de cadastro com a volta, a renovação e todos os dados de uma vez', async () => {
