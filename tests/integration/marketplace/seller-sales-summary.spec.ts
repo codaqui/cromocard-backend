@@ -31,7 +31,7 @@ interface Sale {
 async function sell({
   amount,
   status,
-  hoursAgo = 1,
+  hoursAgo = 0,
   released = false,
   seller = users.seller,
 }: Sale) {
