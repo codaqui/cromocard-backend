@@ -373,6 +373,21 @@
       "trackingCode": "AA100200303BR"
     },
     {
+      "key": "enviado-messi-elisa",
+      "listing": "elisa-messi",
+      "buyer": "carla",
+      "address": "carla-casa",
+      "quantity": 2,
+      "shipping": "20.00",
+      "status": "SHIPPED",
+      "method": "PIX",
+      "payment": "APPROVED",
+      "paidHoursAgo": 48,
+      "changedHoursAgo": 24,
+      "shippedHoursAgo": 24,
+      "trackingCode": "AA100200310BR"
+    },
+    {
       "key": "aguardando-pikachu",
       "listing": "elisa-pikachu",
       "buyer": "bruno",

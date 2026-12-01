@@ -214,4 +214,32 @@ describe('seedMarketplace', () => {
       expect.arrayContaining(['PAUSED', 'CLOSED']),
     );
   });
+
+  it('CCD093: as vendas recentes da Elisa ordenam diferente por faturamento e por unidades', async () => {
+    const { prisma, tableOf } = memoryDatabase();
+
+    await seedMarketplace(prisma);
+
+    const listings = tableOf('listing');
+    const recent = [...tableOf('order').values()].filter(
+      ({ sellerId, status, paidAt }) =>
+        sellerId === userIdOf('elisa') &&
+        ['PAID', 'SHIPPED', 'DELIVERED', 'COMPLETED'].includes(status as string) &&
+        Date.now() - (paidAt as Date).getTime() < 20 * 24 * 60 * 60 * 1000,
+    );
+    const totals = new Map<string, { units: number; revenue: number }>();
+    for (const { listingId, quantity, itemsAmount } of recent) {
+      const card = listings.get(listingId as string)?.cardId as string;
+      const total = totals.get(card) ?? { units: 0, revenue: 0 };
+      totals.set(card, {
+        units: total.units + (quantity as number),
+        revenue: total.revenue + Number(itemsAmount),
+      });
+    }
+    const orderBy = (key: 'units' | 'revenue') =>
+      [...totals.entries()].sort(([, a], [, b]) => b[key] - a[key]).map(([card]) => card);
+
+    expect(totals.size).toBeGreaterThanOrEqual(3);
+    expect(orderBy('units')).not.toEqual(orderBy('revenue'));
+  });
 });
