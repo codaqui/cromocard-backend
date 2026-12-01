@@ -34,6 +34,12 @@ describe('postingFromSignedBody (CCD109, R21)', () => {
     vi.useRealTimers();
   });
 
+  it('ignora o corpo assinado que não é JSON, em vez de lançar erro', () => {
+    const body = Buffer.from('order.posted');
+
+    expect(postingFromSignedBody(body, signShippingWebhook(body, SECRET), SECRET)).toBeNull();
+  });
+
   it('ignora outro evento ou um corpo fora do formato', () => {
     const delivered = bodyOf({ event: 'order.delivered', data: { id: 'ord-123' } });
     const strange = bodyOf({ hello: 'world' });
