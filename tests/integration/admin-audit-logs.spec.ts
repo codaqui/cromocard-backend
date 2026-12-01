@@ -75,6 +75,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await prisma.auditLog.deleteMany({ where: { entityType: ENTITY_TYPE } });
+  await prisma.auditLog.deleteMany({ where: { adminId, action: 'AUDIT_LOGS_EXPORTED' } });
   await prisma.user.deleteMany({ where: { id: { in: [adminId, otherAdminId] } } });
 });
 
@@ -160,5 +161,73 @@ describe('Log de auditoria (repository real)', () => {
 
     const recent = await getAsAdmin('/api/v1/admin/audit-logs', { entityType: ENTITY_TYPE });
     expect((recent.body as ListResponse).meta.last30Days).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('CCD102 — exportar, resumo e busca por IP (PostgreSQL real)', () => {
+  it('CA1: exporta em CSV os registros filtrados e devolve o total no X-Total-Count', async () => {
+    const res = await getAsAdmin('/api/v1/admin/audit-logs/export', {
+      entityType: ENTITY_TYPE,
+      action: 'USER_UPDATED',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain('text/csv');
+    expect(res.headers['content-disposition']).toContain('attachment');
+    expect(res.headers['x-total-count']).toBe('2');
+
+    const exported = await prisma.auditLog.findFirst({
+      where: { adminId, action: 'AUDIT_LOGS_EXPORTED' },
+    });
+    expect(exported?.details).toMatchObject({ total: 2 });
+  });
+
+  it('CA2: filtros sem registros respondem 404 NO_RECORDS', async () => {
+    const res = await getAsAdmin('/api/v1/admin/audit-logs/export', {
+      entityType: ENTITY_TYPE,
+      action: 'GROUP_DELETED',
+    });
+
+    expect(res.status).toBe(404);
+    expect((res.body as { error: string }).error).toBe('NO_RECORDS');
+  });
+
+  it('CA3: o resumo traz o total, a variação e a média diária', async () => {
+    const res = await getAsAdmin('/api/v1/admin/audit-logs/summary');
+
+    expect(res.status).toBe(200);
+    expect((res.body as { data: unknown }).data).toEqual({
+      total30d: expect.any(Number) as number,
+      variation: expect.toBeOneOf([expect.any(Number), null]) as number | null,
+      dailyAverage: expect.any(Number) as number,
+    });
+  });
+
+  it('CA5: grava o IP de quem fez a ação e encontra pela busca por IP', async () => {
+    await getAsAdmin('/api/v1/admin/audit-logs/export', { entityType: ENTITY_TYPE });
+    const exported = await prisma.auditLog.findFirst({
+      where: { adminId, action: 'AUDIT_LOGS_EXPORTED' },
+      orderBy: { createdAt: 'desc' },
+    });
+    const ip = exported?.ipAddress ?? '';
+
+    const res = await getAsAdmin('/api/v1/admin/audit-logs', { ip, adminId });
+    const ids = (res.body as { data: { id: string; ipAddress: string | null }[] }).data;
+
+    expect(ip).not.toBe('');
+    expect(res.status).toBe(200);
+    expect(ids.map((item) => item.id)).toContain(exported?.id);
+    expect(ids.every((item) => item.ipAddress === ip)).toBe(true);
+  });
+
+  it('CA6: CUSTOMER recebe 403 no export e no resumo', async () => {
+    const customerToken = signAccessToken({ id: crypto.randomUUID(), role: 'CUSTOMER' });
+
+    for (const path of ['/export', '/summary']) {
+      const res = await request(createApp())
+        .get(`/api/v1/admin/audit-logs${path}`)
+        .set('Authorization', `Bearer ${customerToken}`);
+      expect(res.status).toBe(403);
+    }
   });
 });

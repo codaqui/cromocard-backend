@@ -12,6 +12,7 @@ import {
 import { createRoutes } from '@/routes';
 import { errorHandler, notFoundHandler } from '@/shared/errors/error-handler';
 import { createHealthRoutes, type PingDatabase } from '@/shared/health/health.routes';
+import { requestContext } from '@/shared/middlewares/request-context';
 
 export interface AppDeps {
   /** Verifica a conexão com o banco. Os testes passam um falso; os servidores passam o real. */
@@ -25,8 +26,9 @@ export function createApp(deps: AppDeps = {}): Express {
 
   app.disable('x-powered-by');
   app.set('trust proxy', env.TRUST_PROXY);
+  app.use(requestContext);
   app.use(helmet());
-  app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }));
+  app.use(cors({ origin: env.CORS_ORIGIN, credentials: true, exposedHeaders: ['X-Total-Count'] }));
   app.use(PAYMENTS_WEBHOOK_PATH, rawJsonBody);
   app.use(express.json());
   app.use(httpLogger);

@@ -2,8 +2,17 @@ import type { Prisma, PrismaClient } from '@/generated/prisma/client';
 import type { Transaction } from '@/lib/transaction';
 import { toSkipTake } from '@/shared/utils/pagination';
 
-import { parseAuditLogFromDate, parseAuditLogToDate } from './audit-logs.validator';
-import type { AuditAction, AuditLogDetails, ListAuditLogsQuery } from './audit-logs.validator';
+import {
+  AUDIT_LOG_PRESETS,
+  parseAuditLogFromDate,
+  parseAuditLogToDate,
+} from './audit-logs.validator';
+import type {
+  AuditAction,
+  AuditLogDetails,
+  AuditLogFilters,
+  ListAuditLogsQuery,
+} from './audit-logs.validator';
 
 const auditLogEntrySelect = {
   id: true,
@@ -18,6 +27,7 @@ const auditLogEntrySelect = {
   entityType: true,
   entityId: true,
   details: true,
+  ipAddress: true,
   createdAt: true,
 } satisfies Prisma.AuditLogSelect;
 
@@ -29,6 +39,7 @@ export interface NewAuditLog {
   entityType: string;
   entityId?: string;
   details?: AuditLogDetails;
+  ipAddress?: string;
 }
 
 export interface AuditLogListResult {
@@ -36,11 +47,47 @@ export interface AuditLogListResult {
   total: number;
 }
 
+export interface AuditLogPeriod {
+  from: Date;
+  to: Date;
+}
+
 export interface AuditLogRepository {
   create(auditLog: NewAuditLog, tx?: Transaction): Promise<AuditLogEntry>;
   findMany(filters: ListAuditLogsQuery): Promise<AuditLogListResult>;
+  count(filters: AuditLogFilters): Promise<number>;
+  findAll(filters: AuditLogFilters): Promise<AuditLogEntry[]>;
   countSince(since: Date): Promise<number>;
+  countBetween(period: AuditLogPeriod): Promise<number>;
   findById(id: string): Promise<AuditLogEntry | null>;
+}
+
+const ORDER_BY = [
+  { createdAt: 'desc' },
+  { id: 'desc' },
+] satisfies Prisma.AuditLogOrderByWithRelationInput[];
+
+function buildActionClause(filters: AuditLogFilters): Prisma.AuditLogWhereInput[] {
+  const clauses: Prisma.AuditLogWhereInput[] = [];
+  if (filters.action) clauses.push({ action: filters.action });
+  if (filters.preset) clauses.push({ action: { in: [...AUDIT_LOG_PRESETS[filters.preset]] } });
+  return clauses;
+}
+
+function buildWhereClause(filters: AuditLogFilters): Prisma.AuditLogWhereInput {
+  return {
+    AND: buildActionClause(filters),
+    ...(filters.adminId && { adminId: filters.adminId }),
+    ...(filters.entityType && { entityType: filters.entityType }),
+    ...(filters.entityId && { entityId: filters.entityId }),
+    ...(filters.ip && { ipAddress: filters.ip }),
+    ...((filters.from || filters.to) && {
+      createdAt: {
+        ...(filters.from && { gte: parseAuditLogFromDate(filters.from) }),
+        ...(filters.to && { lte: parseAuditLogToDate(filters.to) }),
+      },
+    }),
+  };
 }
 
 export class PrismaAuditLogRepository implements AuditLogRepository {
@@ -50,30 +97,15 @@ export class PrismaAuditLogRepository implements AuditLogRepository {
     return (tx ?? this.prisma).auditLog.create({ data: auditLog, select: auditLogEntrySelect });
   }
 
-  private buildWhereClause(filters: ListAuditLogsQuery): Prisma.AuditLogWhereInput {
-    return {
-      ...(filters.adminId && { adminId: filters.adminId }),
-      ...(filters.action && { action: filters.action }),
-      ...(filters.entityType && { entityType: filters.entityType }),
-      ...(filters.entityId && { entityId: filters.entityId }),
-      ...((filters.from || filters.to) && {
-        createdAt: {
-          ...(filters.from && { gte: parseAuditLogFromDate(filters.from) }),
-          ...(filters.to && { lte: parseAuditLogToDate(filters.to) }),
-        },
-      }),
-    };
-  }
-
   async findMany(filters: ListAuditLogsQuery): Promise<AuditLogListResult> {
-    const where = this.buildWhereClause(filters);
+    const where = buildWhereClause(filters);
     const { skip, take } = toSkipTake(filters);
 
     const [items, total] = await this.prisma.$transaction([
       this.prisma.auditLog.findMany({
         where,
         select: auditLogEntrySelect,
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        orderBy: ORDER_BY,
         skip,
         take,
       }),
@@ -83,9 +115,27 @@ export class PrismaAuditLogRepository implements AuditLogRepository {
     return { items, total };
   }
 
+  count(filters: AuditLogFilters): Promise<number> {
+    return this.prisma.auditLog.count({ where: buildWhereClause(filters) });
+  }
+
+  findAll(filters: AuditLogFilters): Promise<AuditLogEntry[]> {
+    return this.prisma.auditLog.findMany({
+      where: buildWhereClause(filters),
+      select: auditLogEntrySelect,
+      orderBy: ORDER_BY,
+    });
+  }
+
   countSince(since: Date): Promise<number> {
     return this.prisma.auditLog.count({
       where: { createdAt: { gte: since } },
+    });
+  }
+
+  countBetween({ from, to }: AuditLogPeriod): Promise<number> {
+    return this.prisma.auditLog.count({
+      where: { createdAt: { gte: from, lt: to } },
     });
   }
 

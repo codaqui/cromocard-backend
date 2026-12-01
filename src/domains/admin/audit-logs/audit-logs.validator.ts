@@ -44,6 +44,7 @@ export const AUDIT_ACTIONS = [
   'SELLER_VERIFICATION_APPROVED',
   'SELLER_VERIFICATION_REJECTED',
   'SELLER_VERIFICATION_PENDING_NOTICE_SENT',
+  'AUDIT_LOGS_EXPORTED',
 ] as const;
 
 export const ACTIONS_REQUIRING_REASON: readonly AuditAction[] = [
@@ -75,14 +76,24 @@ export const recordAuditLogSchema = z
     message: 'Esta ação exige motivo',
   });
 
-export const listAuditLogsQuerySchema = paginationQuerySchema.extend({
+export const AUDIT_LOG_PRESETS = {
+  BANS: ['USER_SUSPENDED', 'USER_BLOCKED'],
+  GROUP_REMOVALS: ['GROUP_DELETED'],
+  ROLE_CHANGES: ['USER_ROLE_UPDATED'],
+} as const satisfies Record<string, readonly AuditAction[]>;
+
+export const auditLogFiltersSchema = z.object({
   adminId: z.uuid().optional(),
   action: z.enum(AUDIT_ACTIONS).optional(),
+  preset: z.enum(['BANS', 'GROUP_REMOVALS', 'ROLE_CHANGES']).optional(),
   entityType: z.string().trim().min(1).max(60).optional(),
   entityId: z.uuid().optional(),
+  ip: z.string().trim().min(1).max(45).optional(),
   from: z.iso.datetime({ offset: true }).or(z.iso.date()).optional(),
   to: z.iso.datetime({ offset: true }).or(z.iso.date()).optional(),
 });
+
+export const listAuditLogsQuerySchema = paginationQuerySchema.extend(auditLogFiltersSchema.shape);
 
 export const auditLogIdParamSchema = z.object({
   id: z.uuid(),
@@ -107,3 +118,4 @@ export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 export type RecordAuditLogInput = z.input<typeof recordAuditLogSchema>;
 export type AuditLogDetails = NonNullable<z.infer<typeof recordAuditLogSchema>['details']>;
 export type ListAuditLogsQuery = z.infer<typeof listAuditLogsQuerySchema>;
+export type AuditLogFilters = z.infer<typeof auditLogFiltersSchema>;
