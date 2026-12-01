@@ -8,16 +8,23 @@ import type {
   ConnectedAccount,
   CreateCheckoutSessionInput,
   CreateConnectedAccountInput,
+  CreatedTransfer,
+  CreateTransferInput,
   OnboardingLinkInput,
   PaymentEvent,
   PaymentProvider,
 } from './payment.provider';
 
 export const FAKE_WEBHOOK_SIGNATURE = 'fake-signature';
+export const FAKE_REJECTED_TRANSFER_ACCOUNT = 'acct_fake_rejected';
 
 export interface FakeCheckoutSession extends CreateCheckoutSessionInput {
   id: string;
   status: 'open' | 'expired' | 'complete';
+}
+
+export interface FakeTransfer extends CreateTransferInput {
+  id: string;
 }
 
 export interface FakeWebhook {
@@ -51,6 +58,7 @@ export class FakePaymentProvider implements PaymentProvider {
   private readonly sessions = new Map<string, FakeCheckoutSession>();
   readonly accounts = new Map<string, ConnectedAccount>();
   private readonly accountBySeller = new Map<string, string>();
+  readonly transfers: FakeTransfer[] = [];
 
   sessionById(sessionId: string): FakeCheckoutSession | undefined {
     return this.sessions.get(sessionId);
@@ -128,6 +136,24 @@ export class FakePaymentProvider implements PaymentProvider {
     };
     this.accounts.set(accountId, account);
     return account;
+  }
+
+  createTransfer(input: CreateTransferInput): Promise<CreatedTransfer> {
+    if (input.destinationAccountId === FAKE_REJECTED_TRANSFER_ACCOUNT) {
+      return Promise.reject(new PaymentProviderError());
+    }
+    const transfer = this.transferOf(input.orderId) ?? this.recordTransfer(input);
+    return Promise.resolve({ transferId: transfer.id });
+  }
+
+  transferOf(orderId: string): FakeTransfer | undefined {
+    return this.transfers.find((transfer) => transfer.orderId === orderId);
+  }
+
+  private recordTransfer(input: CreateTransferInput): FakeTransfer {
+    const transfer = { ...input, id: `tr_fake_${randomUUID()}` };
+    this.transfers.push(transfer);
+    return transfer;
   }
 
   accountUpdatedWebhook(

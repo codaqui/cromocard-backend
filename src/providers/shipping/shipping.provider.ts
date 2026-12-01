@@ -72,11 +72,28 @@ export interface ShippingAgency {
   address: string;
 }
 
-export interface ShipmentPosting {
+export interface ShipmentPosted {
+  type: 'posted';
   labelId: string;
-  postedAt: Date;
+  at: Date;
   trackingCode: string | null;
 }
+
+export interface ShipmentDelivered {
+  type: 'delivered';
+  labelId: string;
+  at: Date;
+}
+
+export interface ShipmentIgnored {
+  type: 'ignored';
+  event: string;
+  labelId: string;
+}
+
+export type ShipmentUpdate = ShipmentPosted | ShipmentDelivered;
+
+export type ShipmentEvent = ShipmentUpdate | ShipmentIgnored;
 
 export interface ShippingQuoteProvider {
   quote(input: ShippingQuoteInput): Promise<ShippingOption[]>;
@@ -87,7 +104,7 @@ export interface ShippingLabelProvider {
   resumeLabel(labelId: string): Promise<PurchasedLabel>;
   labelPrintUrl(labelId: string): Promise<string>;
   agencies(query: AgencyQuery): Promise<ShippingAgency[]>;
-  parsePosting(rawBody: Buffer, signature: string | undefined): ShipmentPosting | null;
+  parseShipmentEvent(rawBody: Buffer, signature: string | undefined): ShipmentEvent | null;
 }
 
 export type ShippingProvider = ShippingQuoteProvider & ShippingLabelProvider;

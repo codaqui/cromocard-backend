@@ -4,6 +4,7 @@ import {
   BRASILIA_TIME_ZONE,
   monthIn,
   monthsWithin,
+  offsetlessDateTimeAsUtc,
   startOfDayIn,
   startOfMonthIn,
 } from './time-zone';
@@ -45,6 +46,20 @@ describe('time-zone', () => {
 
     expect(monthsWithin(range, BRASILIA_TIME_ZONE)).toEqual(['2026-11', '2026-12', '2027-01']);
   });
+
+  it('CA1: lê a data sem fuso como UTC, o fuso em que a API do Melhor Envio responde', () => {
+    expect(offsetlessDateTimeAsUtc('2026-11-30 18:05:07')).toEqual(
+      new Date('2026-11-30T18:05:07Z'),
+    );
+    expect(offsetlessDateTimeAsUtc('2026-11-20T23:15')).toEqual(new Date('2026-11-20T23:15:00Z'));
+  });
+
+  it.each(['2026-11-20T14:30:00Z', '20/11/2026 14:30', '2026-13-01 10:00:00', ''])(
+    'devolve null para %j, que não é data e hora sem fuso',
+    (value) => {
+      expect(offsetlessDateTimeAsUtc(value)).toBeNull();
+    },
+  );
 
   it('para em 120 meses num intervalo maior que dez anos', () => {
     const range = { from: new Date('2000-01-15T12:00:00Z'), to: new Date('2026-11-15T12:00:00Z') };
