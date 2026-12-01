@@ -82,7 +82,9 @@ export class PrismaCustomerCatalogRequestsRepository implements CustomerCatalogR
       distinct: ['publisher'],
       orderBy: { publisher: 'asc' },
     });
-    return albums.flatMap(({ publisher }) => (publisher ? [publisher] : []));
+    return albums
+      .map(({ publisher }) => publisher)
+      .filter((publisher): publisher is string => publisher !== null);
   }
 
   findLanguages() {
@@ -94,13 +96,13 @@ export class PrismaCustomerCatalogRequestsRepository implements CustomerCatalogR
   }
 
   async findMissingReferences(references: ReferencesToCheck) {
-    const fields = (Object.keys(references) as CheckedReference[]).filter(
-      (field) => references[field],
-    );
+    const informed = (
+      Object.entries(references) as [CheckedReference, string | null | undefined][]
+    ).filter((entry): entry is [CheckedReference, string] => Boolean(entry[1]));
     const counts = await this.prisma.$transaction(
-      fields.map((field) => this.countOf(field, references[field] ?? '')),
+      informed.map(([field, value]) => this.countOf(field, value)),
     );
-    return fields.filter((_, index) => counts[index] === 0);
+    return informed.filter((_, index) => counts[index] === 0).map(([field]) => field);
   }
 
   private countOf(field: CheckedReference, value: string) {
