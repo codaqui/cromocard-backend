@@ -54,6 +54,13 @@ describe('FakeShippingProvider', () => {
     );
   });
 
+  it('CCD109: retoma uma etiqueta já paga com o mesmo código de rastreio, sem comprar outra', async () => {
+    const provider = new FakeShippingProvider();
+    const bought = await provider.purchaseLabel(labelInput());
+
+    await expect(provider.resumeLabel(bought.labelId)).resolves.toEqual(bought);
+  });
+
   it.each([
     [
       'o CEP de teste',

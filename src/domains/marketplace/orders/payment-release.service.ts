@@ -22,8 +22,6 @@ import {
 } from './orders.errors';
 import type { PaymentReleaseRepository, ReleaseOrderRecord } from './payment-release.repository';
 
-export { isReleasePending } from './order-release';
-
 export const RELEASE_TRANSACTION_TIMEOUT_MS = STRIPE_TIMEOUT_MS * 3;
 
 export interface ReleaseLogger {
@@ -60,7 +58,8 @@ export type ReleaseSummary = Record<ReleaseResult, number>;
 
 type ReleaseOutcome = { result: 'released' | 'skipped' } | { result: 'failed'; error: unknown };
 
-type Eligibility = (order: ReleaseOrderRecord | null) => order is ReleaseOrderRecord;
+/** Devolve o pedido a liberar, ou `null` para pular. A liberação manual lança em vez de pular. */
+type Eligibility = (order: ReleaseOrderRecord | null) => ReleaseOrderRecord | null;
 
 interface ReleaseAmounts {
   itemsAmount: string;
@@ -74,12 +73,12 @@ const RELEASED: ReleaseOutcome = { result: 'released' };
 const SKIPPED: ReleaseOutcome = { result: 'skipped' };
 const failed = (error: unknown): ReleaseOutcome => ({ result: 'failed', error });
 
-function assertReleasable(order: ReleaseOrderRecord | null): order is ReleaseOrderRecord {
+function releasableOrThrow(order: ReleaseOrderRecord | null): ReleaseOrderRecord {
   if (!order) throw new OrderNotFoundError();
   if (order.status !== OrderStatus.DELIVERED || order.stripeTransferId) {
     throw new InvalidOrderStatusError();
   }
-  return true;
+  return order;
 }
 
 function transferTargetOf({ seller, payment }: ReleaseOrderRecord): TransferTarget | AppError {
@@ -104,7 +103,7 @@ export class PaymentReleaseService {
   constructor(private readonly deps: PaymentReleaseDeps) {}
 
   async release(orderId: string, options: ReleaseOptions = {}): Promise<void> {
-    const outcome = await this.releaseInTransaction(orderId, assertReleasable, options);
+    const outcome = await this.releaseInTransaction(orderId, releasableOrThrow, options);
     this.logOutcome(orderId, outcome);
     if (outcome.result === 'failed') throw outcome.error;
   }
@@ -121,8 +120,8 @@ export class PaymentReleaseService {
   }
 
   private async releaseIfDue(orderId: string, now: Date): Promise<ReleaseResult> {
-    const isDue: Eligibility = (order): order is ReleaseOrderRecord =>
-      order !== null && isReleaseDue(order, now, this.deps.releaseDays);
+    const isDue: Eligibility = (order) =>
+      order && isReleaseDue(order, now, this.deps.releaseDays) ? order : null;
     const outcome = await this.releaseInTransaction(orderId, isDue).catch(failed);
     this.logOutcome(orderId, outcome);
     return outcome.result;
@@ -136,7 +135,8 @@ export class PaymentReleaseService {
     return this.deps.transaction(
       async (tx) => {
         const order = await this.deps.repository.lockForRelease(tx, orderId);
-        return accepts(order) ? this.transfer(tx, order, options) : SKIPPED;
+        const eligible = accepts(order);
+        return eligible ? this.transfer(tx, eligible, options) : SKIPPED;
       },
       { timeout: RELEASE_TRANSACTION_TIMEOUT_MS },
     );
@@ -182,11 +182,12 @@ export class PaymentReleaseService {
   }
 
   private logOutcome(orderId: string, outcome: ReleaseOutcome): void {
-    const reason = outcome.result === 'failed' ? { err: outcome.error } : {};
-    this.deps.logger.info(
-      { orderId, outcome: outcome.result, ...reason },
-      'Liberação do pagamento ao vendedor',
-    );
+    const message = 'Liberação do pagamento ao vendedor';
+    if (outcome.result === 'failed') {
+      this.deps.logger.error({ orderId, outcome: outcome.result, err: outcome.error }, message);
+      return;
+    }
+    this.deps.logger.info({ orderId, outcome: outcome.result }, message);
   }
 
   private notifySeller(order: ReleaseOrderRecord, amounts: ReleaseAmounts): Promise<void> {

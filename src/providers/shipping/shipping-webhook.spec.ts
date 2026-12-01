@@ -73,6 +73,10 @@ describe('shipmentEventFromSignedBody: entrega (CCD110, R1)', () => {
     });
   });
 
+  it('ignora o corpo assinado que não é JSON, em vez de lançar erro', () => {
+    expect(read(Buffer.from('order.delivered'))).toBeNull();
+  });
+
   it('CA1: sem a data da entrega, usa a hora atual', () => {
     vi.useFakeTimers({ now: new Date('2026-11-22T20:00:00Z') });
 

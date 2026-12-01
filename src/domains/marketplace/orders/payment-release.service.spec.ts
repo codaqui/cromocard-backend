@@ -18,7 +18,8 @@ import {
   SELLER_ORDERS_URL,
   type StoredReleaseOrder,
 } from './payment-release.doubles';
-import { isReleasePending, RELEASE_TRANSACTION_TIMEOUT_MS } from './payment-release.service';
+import { isReleasePending } from './order-release';
+import { RELEASE_TRANSACTION_TIMEOUT_MS } from './payment-release.service';
 
 const DAY = 24 * 60 * 60 * 1000;
 const deliveredDaysAgo = (days: number) => new Date(NOW.getTime() - days * DAY);
@@ -101,7 +102,10 @@ describe('PaymentReleaseService.release', () => {
     });
     expect(isReleasePending(order as StoredReleaseOrder)).toBe(true);
     expect(mail.sent).toEqual([]);
-    expect(logger.entries.at(-1)?.details).toMatchObject({ orderId: 'messi', outcome: 'failed' });
+    expect(logger.entries.at(-1)).toMatchObject({
+      level: 'error',
+      details: { orderId: 'messi', outcome: 'failed' },
+    });
   });
 
   it.each([

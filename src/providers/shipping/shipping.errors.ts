@@ -22,6 +22,20 @@ export class ShippingLabelRejectedError extends AppError {
   }
 }
 
+/**
+ * A etiqueta já foi paga no Melhor Envio, mas um passo seguinte falhou. Quem compra precisa guardar o `labelId`
+ * e devolver `failure`, para o retry retomar a mesma etiqueta em vez de pagar outra.
+ */
+export class LabelPaidError extends Error {
+  constructor(
+    readonly labelId: string,
+    readonly failure: Error,
+  ) {
+    super(failure.message);
+    this.name = 'LabelPaidError';
+  }
+}
+
 export class InvalidShippingSignatureError extends AppError {
   constructor() {
     super({

@@ -7,6 +7,7 @@ import { signShippingWebhook } from './shipping-webhook';
 import {
   InvalidShippingSignatureError,
   LABEL_FAILURE_MESSAGE,
+  LabelPaidError,
   ShippingLabelRejectedError,
   ShippingProviderError,
 } from './shipping.errors';
@@ -191,6 +192,17 @@ describe('MelhorEnvioShippingProvider — etiqueta (CCD109)', () => {
       { '/api/v2/me/shipment/checkout': () => json({ error: 'Saldo insuficiente.' }, 422) },
       'Saldo insuficiente.',
     ],
+  ])('CA5: recusa com o motivo, sem etiqueta paga, quando %s', async (_case, overrides, reason) => {
+    const { provider } = providerWith(happyRoutes(overrides));
+
+    const error = await provider.purchaseLabel(labelInput()).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ShippingLabelRejectedError);
+    expect(error).not.toBeInstanceOf(LabelPaidError);
+    expect(error).toMatchObject({ details: [{ field: 'reason', message: reason }] });
+  });
+
+  it.each<[string, Record<string, Route>, string]>([
     [
       'a geração não sai',
       {
@@ -222,11 +234,50 @@ describe('MelhorEnvioShippingProvider — etiqueta (CCD109)', () => {
 
     const error = await provider.purchaseLabel(labelInput()).catch((caught: unknown) => caught);
 
-    expect(error).toBeInstanceOf(ShippingLabelRejectedError);
-    expect(error).toMatchObject({
+    expect(error).toBeInstanceOf(LabelPaidError);
+    expect(error).toMatchObject({ labelId: 'ord-123' });
+    const { failure } = error as LabelPaidError;
+    expect(failure).toBeInstanceOf(ShippingLabelRejectedError);
+    expect(failure).toMatchObject({
       statusCode: 422,
       details: [{ field: 'reason', message: reason }],
     });
+  });
+
+  it('com a etiqueta já paga, a falha da consulta do pedido leva o id dela para o retry', async () => {
+    const { provider } = providerWith(
+      happyRoutes({ '/api/v2/me/orders/ord-123': () => json({}, 503) }),
+    );
+
+    const error = await provider.purchaseLabel(labelInput()).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(LabelPaidError);
+    expect(error).toMatchObject({ labelId: 'ord-123' });
+    expect((error as LabelPaidError).failure).toBeInstanceOf(ShippingProviderError);
+  });
+
+  it('retoma a etiqueta paga só com gerar e rastrear, sem pôr no carrinho nem pagar de novo', async () => {
+    const { provider, fetch } = providerWith(happyRoutes());
+
+    await expect(provider.resumeLabel('ord-123')).resolves.toMatchObject({
+      labelId: 'ord-123',
+      trackingCode: 'AA123456789BR',
+    });
+    const paths = fetch.mock.calls.map(([url]) => urlOf(url).replace(BASE, ''));
+    expect(paths).not.toContain('/api/v2/me/cart');
+    expect(paths).not.toContain('/api/v2/me/shipment/checkout');
+    expect(paths).toContain('/api/v2/me/shipment/generate');
+  });
+
+  it('a retomada que falha de novo continua devolvendo o id da etiqueta paga', async () => {
+    const { provider } = providerWith(
+      happyRoutes({ '/api/v2/me/shipment/generate': () => json({ message: 'Erro' }, 500) }),
+    );
+
+    const error = await provider.resumeLabel('ord-123').catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({ labelId: 'ord-123' });
+    expect(error).toBeInstanceOf(LabelPaidError);
   });
 
   it.each<[string, Record<string, Route>]>([
@@ -237,7 +288,6 @@ describe('MelhorEnvioShippingProvider — etiqueta (CCD109)', () => {
     ],
     ['a rede falha', { '/api/v2/me/cart': () => Promise.reject(new TypeError('fetch failed')) }],
     ['o carrinho muda de formato', { '/api/v2/me/cart': () => json({ protocol: 'x' }) }],
-    ['a consulta do pedido falha', { '/api/v2/me/orders/ord-123': () => json({}, 503) }],
   ])(
     'lança SHIPPING_PROVIDER_ERROR com a mensagem da etiqueta quando %s',
     async (_case, overrides) => {
