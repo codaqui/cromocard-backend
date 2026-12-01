@@ -1,6 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-import { logger } from '@/config/logger';
 import { z } from '@/lib/zod';
 import { offsetlessDateTimeAsUtc } from '@/shared/utils/time-zone';
 
@@ -76,6 +75,5 @@ export function shipmentEventFromSignedBody(
   const { event, data } = parsed.data;
   const read = shipmentEventReaders.get(event);
   if (read) return read(data);
-  logger.info({ event, labelId: data.id }, 'Evento do Melhor Envio ignorado');
-  return null;
+  return { type: 'ignored', event, labelId: data.id };
 }

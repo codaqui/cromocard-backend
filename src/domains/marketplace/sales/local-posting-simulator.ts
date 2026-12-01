@@ -1,4 +1,4 @@
-import type { ShipmentEvent } from '@/providers/shipping/shipping.provider';
+import type { ShipmentUpdate } from '@/providers/shipping/shipping.provider';
 
 export interface LocalShipmentDelays {
   postingMs: number;
@@ -8,7 +8,7 @@ export interface LocalShipmentDelays {
 export const LOCAL_SHIPMENT_DELAYS: LocalShipmentDelays = { postingMs: 5000, deliveryMs: 5000 };
 
 export interface ShipmentEventApplier {
-  apply(event: ShipmentEvent): Promise<void>;
+  apply(event: ShipmentUpdate): Promise<void>;
 }
 
 export interface SimulationLogger {
@@ -22,7 +22,7 @@ export interface ShippingRuntime {
 
 function applyLater(
   events: ShipmentEventApplier,
-  eventOf: () => ShipmentEvent,
+  eventOf: () => ShipmentUpdate,
   delayMs: number,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -38,13 +38,13 @@ export function simulateLocalShipment(
   delays = LOCAL_SHIPMENT_DELAYS,
 ) {
   return (labelId: string): void => {
-    const posted = (): ShipmentEvent => ({
+    const posted = (): ShipmentUpdate => ({
       type: 'posted',
       labelId,
       at: new Date(),
       trackingCode: null,
     });
-    const delivered = (): ShipmentEvent => ({ type: 'delivered', labelId, at: new Date() });
+    const delivered = (): ShipmentUpdate => ({ type: 'delivered', labelId, at: new Date() });
     applyLater(events, posted, delays.postingMs)
       .then(() => applyLater(events, delivered, delays.deliveryMs))
       .catch((error: unknown) => {

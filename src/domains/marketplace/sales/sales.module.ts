@@ -29,6 +29,7 @@ const LABEL_DATABASE_MARGIN_MS = 5_000;
 
 const shippingEvents = new ShippingEventsService({
   provider: shippingProvider,
+  logger,
   postings: new ShippingPostingService({ repository: labelsRepository, logger }),
   deliveries: new ShippingDeliveryService({
     repository: labelsRepository,

@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { logger } from '@/config/logger';
 import {
   FAKE_WEBHOOK_SECRET,
   FakeShippingProvider,
@@ -18,12 +17,14 @@ import { ShippingEventsService } from './shipping-events.service';
 function eventsServiceWith() {
   const postings = { apply: vi.fn(() => Promise.resolve()) };
   const deliveries = { apply: vi.fn(() => Promise.resolve()) };
+  const log = { info: vi.fn() };
   const service = new ShippingEventsService({
     provider: new FakeShippingProvider(),
     postings,
     deliveries,
+    logger: log,
   });
-  return { service, postings, deliveries };
+  return { service, postings, deliveries, log };
 }
 
 const signed = (event: string, data: Record<string, unknown>) => {
@@ -74,16 +75,19 @@ describe('ShippingEventsService (CCD109, R21; CCD110, R1 e R22)', () => {
   });
 
   it.each(['order.undelivered', 'order.cancelled'])(
-    'CA23: ignora o %s sem mudar nada',
+    'CA23: ignora o %s sem mudar nada e registra no log o tipo e a etiqueta',
     async (event) => {
-      vi.spyOn(logger, 'info').mockReturnValue();
-      const { service, postings, deliveries } = eventsServiceWith();
+      const { service, postings, deliveries, log } = eventsServiceWith();
       const { body, signature } = signed(event, { id: 'fake-1' });
 
       await service.receive(body, signature);
 
       expect(postings.apply).not.toHaveBeenCalled();
       expect(deliveries.apply).not.toHaveBeenCalled();
+      expect(log.info).toHaveBeenCalledWith(
+        { event, labelId: 'fake-1' },
+        'Evento do Melhor Envio ignorado',
+      );
     },
   );
 

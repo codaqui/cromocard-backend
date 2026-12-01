@@ -85,7 +85,15 @@ export interface ShipmentDelivered {
   at: Date;
 }
 
-export type ShipmentEvent = ShipmentPosted | ShipmentDelivered;
+export interface ShipmentIgnored {
+  type: 'ignored';
+  event: string;
+  labelId: string;
+}
+
+export type ShipmentUpdate = ShipmentPosted | ShipmentDelivered;
+
+export type ShipmentEvent = ShipmentUpdate | ShipmentIgnored;
 
 export interface ShippingQuoteProvider {
   quote(input: ShippingQuoteInput): Promise<ShippingOption[]>;

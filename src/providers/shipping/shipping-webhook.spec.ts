@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { logger } from '@/config/logger';
-
 import { shipmentEventFromSignedBody, signShippingWebhook } from './shipping-webhook';
 import { InvalidShippingSignatureError } from './shipping.errors';
 
@@ -88,15 +86,13 @@ describe('shipmentEventFromSignedBody: entrega (CCD110, R1)', () => {
 
 describe('shipmentEventFromSignedBody: eventos ignorados (CCD110, R22)', () => {
   it.each(['order.undelivered', 'order.cancelled'])(
-    'CA23: ignora %s e registra no log o tipo e a etiqueta',
+    'CA23: devolve o %s como ignorado, com o tipo e a etiqueta',
     (event) => {
-      const info = vi.spyOn(logger, 'info').mockReturnValue();
-
-      expect(read(eventOf(event, { id: 'ord-123' }))).toBeNull();
-      expect(info).toHaveBeenCalledWith(
-        { event, labelId: 'ord-123' },
-        'Evento do Melhor Envio ignorado',
-      );
+      expect(read(eventOf(event, { id: 'ord-123' }))).toEqual({
+        type: 'ignored',
+        event,
+        labelId: 'ord-123',
+      });
     },
   );
 
