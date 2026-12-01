@@ -1,7 +1,7 @@
 import type { CardListingsSummary } from '@/domains/marketplace/listings/listings.contract';
 import type { Prisma } from '@/generated/prisma/client';
 
-import type { PublicCardRecord } from './cards.repository';
+import type { CardSearchRecord, PublicCardRecord } from './cards.repository';
 
 interface Named {
   id: string;
@@ -54,5 +54,30 @@ export function toCardProfile(
       language: card.language,
     },
     market: { averagePrice: averagePrice ? averagePrice.toFixed(2) : null, ...listings },
+  };
+}
+
+export interface CardSearchResult {
+  id: string;
+  name: string;
+  number: string | null;
+  variant: string | null;
+  frontImageUrl: string | null;
+  album: { id: string; title: string } | null;
+}
+
+function firstVariantOf(variants: string | null): string | null {
+  const [first] = (variants ?? '').split(',');
+  return first?.trim() || null;
+}
+
+export function toCardSearchResult(card: CardSearchRecord): CardSearchResult {
+  return {
+    id: card.id,
+    name: card.name,
+    number: card.number,
+    variant: firstVariantOf(card.variants),
+    frontImageUrl: card.frontImageUrl,
+    album: card.album,
   };
 }

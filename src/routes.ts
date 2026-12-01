@@ -14,6 +14,7 @@ import { authModule, authService } from '@/domains/auth/auth.module';
 import { cardsModule } from '@/domains/catalog/cards/cards.module';
 import { listingDetailModule } from '@/domains/marketplace/listings/listing-detail.module';
 import { publicListingsModule } from '@/domains/marketplace/listings/public-listings.module';
+import { publicSellersModule } from '@/domains/marketplace/listings/public-sellers.module';
 import { addressesModule } from '@/domains/users/addresses/addresses.module';
 import { checkoutModule, ordersModule } from '@/domains/marketplace/orders/orders.module';
 import { catalogModule } from '@/domains/catalog/catalog.module';
@@ -33,6 +34,7 @@ import { communityAdminModule } from '@/domains/community/community.module';
 import { sellerListingsModule } from '@/domains/marketplace/listings/seller-listings.module';
 import { salesModule, shippingWebhookModule } from '@/domains/marketplace/sales/sales.module';
 import { sellerMetricsModule } from '@/domains/marketplace/seller-metrics/seller-metrics.module';
+import { sellerSalesModule } from '@/domains/marketplace/seller-metrics/seller-sales.module';
 import { uploadsModule } from '@/domains/uploads/uploads.module';
 import { favoritesModule } from '@/domains/notifications/favorites/favorites.module';
 import {
@@ -63,6 +65,7 @@ const sharedModules: DomainModule[] = [
   cardConditionsModule,
   publicCategoriesModule,
   publicListingsModule,
+  publicSellersModule,
   searchModule,
   publicAlbumsModule,
   raritiesModule,
@@ -72,6 +75,7 @@ const sharedModules: DomainModule[] = [
   checkoutModule,
   ordersModule,
   sellerMetricsModule,
+  sellerSalesModule,
   catalogRequestsModule,
   catalogRequestVotesModule,
   collectionModule,
