@@ -45,6 +45,7 @@ import {
 } from '@/domains/marketplace/payments/payments.module';
 import { createUsersModule } from '@/domains/users/users.module';
 import { publicAlbumsModule } from '@/domains/catalog/public-albums/public-albums.module';
+import { languagesModule, raritiesModule } from '@/domains/catalog/public-references.module';
 import { searchModule } from '@/domains/search/search.module';
 import type { DomainModule } from '@/shared/types/domain-module';
 import { auditLogsModule } from '@/domains/admin/audit-logs/audit-logs.module';
@@ -63,6 +64,8 @@ const sharedModules: DomainModule[] = [
   publicListingsModule,
   searchModule,
   publicAlbumsModule,
+  raritiesModule,
+  languagesModule,
   listingDetailModule,
   addressesModule,
   checkoutModule,
