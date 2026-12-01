@@ -162,6 +162,7 @@ function averagePriceJoin({ from, to }: DateRange): Prisma.Sql {
                   FROM price_history ph
                  WHERE ph.card_id = c.id
                    AND ph.deleted_at IS NULL
+                   AND ph.source = 'SALE'
                    AND ph.reference_date > ${from}::date
                    AND ph.reference_date <= ${to}::date
                ) avg_price ON true`;
