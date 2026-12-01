@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@/generated/prisma/client';
-import { ReportStatus, ReportTargetType, UserStatus } from '@/generated/prisma/enums';
+import { ReportTargetType } from '@/generated/prisma/enums';
 import type { Transaction } from '@/lib/transaction';
+import { hasPendingReport, lockReportPair } from '@/shared/reports/pending-report';
 import { notDeleted } from '@/shared/utils/soft-delete';
 
 import type { ProfileReportReason } from './profile-reports.validator';
@@ -13,7 +14,7 @@ export interface NewProfileReport {
 }
 
 export interface ProfileReportsRepository {
-  isActiveProfile(userId: string): Promise<boolean>;
+  profileExists(userId: string): Promise<boolean>;
   lockReportPair(reporterId: string, targetUserId: string, tx: Transaction): Promise<void>;
   hasPendingReport(reporterId: string, targetUserId: string, tx: Transaction): Promise<boolean>;
   createReport(report: NewProfileReport, tx: Transaction): Promise<string>;
@@ -22,35 +23,20 @@ export interface ProfileReportsRepository {
 export class PrismaProfileReportsRepository implements ProfileReportsRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async isActiveProfile(userId: string): Promise<boolean> {
+  async profileExists(userId: string): Promise<boolean> {
     const user = await this.prisma.user.findFirst({
-      where: { id: userId, status: UserStatus.ACTIVE, ...notDeleted },
+      where: { id: userId, ...notDeleted },
       select: { id: true },
     });
     return user !== null;
   }
 
   async lockReportPair(reporterId: string, targetUserId: string, tx: Transaction): Promise<void> {
-    const pair = `profile-report:${reporterId}:${targetUserId}`;
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${pair}))`;
+    await lockReportPair('profile-report', { reporterId, targetUserId }, tx);
   }
 
-  async hasPendingReport(
-    reporterId: string,
-    targetUserId: string,
-    tx: Transaction,
-  ): Promise<boolean> {
-    const found = await tx.report.findFirst({
-      where: {
-        reporterId,
-        targetUserId,
-        targetType: ReportTargetType.PROFILE,
-        status: ReportStatus.PENDING,
-        ...notDeleted,
-      },
-      select: { id: true },
-    });
-    return found !== null;
+  hasPendingReport(reporterId: string, targetUserId: string, tx: Transaction): Promise<boolean> {
+    return hasPendingReport({ reporterId, targetUserId }, ReportTargetType.PROFILE, tx);
   }
 
   async createReport(report: NewProfileReport, tx: Transaction): Promise<string> {

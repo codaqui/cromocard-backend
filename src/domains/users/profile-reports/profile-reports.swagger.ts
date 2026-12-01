@@ -28,7 +28,7 @@ const path: RouteConfig = {
     },
     401: { description: 'Autenticação necessária' },
     403: { description: 'Só clientes e vendedores denunciam perfis' },
-    404: { description: 'PROFILE_NOT_FOUND: inexistente, excluído, suspenso ou bloqueado' },
+    404: { description: 'PROFILE_NOT_FOUND: inexistente ou conta excluída' },
     409: {
       description: 'REPORT_ALREADY_PENDING: o usuário já tem denúncia PENDING contra o perfil',
     },

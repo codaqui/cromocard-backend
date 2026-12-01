@@ -14,6 +14,8 @@ let tiago: TestUser;
 let vendedor: TestUser;
 let admin: TestUser;
 let excluido: TestUser;
+let suspenso: TestUser;
+let bloqueado: TestUser;
 
 beforeAll(async () => {
   await fixtures.setup();
@@ -22,6 +24,8 @@ beforeAll(async () => {
   vendedor = await fixtures.createUser('vendedor', 'SELLER');
   admin = await fixtures.createUser('admin', 'ADMIN');
   excluido = await fixtures.createUser('excluido', 'CUSTOMER', { deletedAt: new Date() });
+  suspenso = await fixtures.createUser('suspenso', 'CUSTOMER', { status: 'SUSPENDED' });
+  bloqueado = await fixtures.createUser('bloqueado', 'CUSTOMER', { status: 'BLOCKED' });
 });
 
 afterAll(async () => {
@@ -65,6 +69,14 @@ describe('POST /api/v1/profiles/:userId/reports (PostgreSQL real)', () => {
     const res = await reportProfile(excluido.id, { reason: 'Perfil falso ou bot' }, gabriel);
     expect(res.status).toBe(404);
     expect(res.body).toMatchObject({ error: 'PROFILE_NOT_FOUND' });
+  });
+
+  it('perfil de usuário suspenso ou bloqueado pode ser denunciado', async () => {
+    const suspended = await reportProfile(suspenso.id, { reason: 'Perfil falso ou bot' }, gabriel);
+    const blocked = await reportProfile(bloqueado.id, { reason: 'Perfil falso ou bot' }, gabriel);
+
+    expect(suspended.status).toBe(201);
+    expect(blocked.status).toBe(201);
   });
 
   it('L2: denunciar o próprio perfil responde 400', async () => {

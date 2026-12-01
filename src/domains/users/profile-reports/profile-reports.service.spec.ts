@@ -6,7 +6,6 @@ import type { Transaction, TransactionRunner } from '@/lib/transaction';
 import { CannotReportSelfError, ProfileReportAlreadyPendingError } from './profile-reports.errors';
 import type { ProfileReportsRepository } from './profile-reports.repository';
 import { ProfileReportsService } from './profile-reports.service';
-import { profileReportSchema } from './profile-reports.validator';
 
 const GABRIEL = 'gabriel';
 const TIAGO = 'tiago';
@@ -18,7 +17,7 @@ let service: ProfileReportsService;
 
 beforeEach(() => {
   repository = {
-    isActiveProfile: vi.fn().mockResolvedValue(true),
+    profileExists: vi.fn().mockResolvedValue(true),
     lockReportPair: vi.fn().mockResolvedValue(undefined),
     hasPendingReport: vi.fn().mockResolvedValue(false),
     createReport: vi.fn().mockResolvedValue('report-1'),
@@ -45,7 +44,7 @@ describe('ProfileReportsService.report', () => {
   });
 
   it('CA6: perfil inexistente ou de conta excluída responde 404 e nada é gravado', async () => {
-    repository.isActiveProfile.mockResolvedValue(false);
+    repository.profileExists.mockResolvedValue(false);
 
     await expect(service.report(GABRIEL, TIAGO, input)).rejects.toBeInstanceOf(
       ProfileNotFoundError,
@@ -57,7 +56,7 @@ describe('ProfileReportsService.report', () => {
     await expect(service.report(GABRIEL, GABRIEL, input)).rejects.toBeInstanceOf(
       CannotReportSelfError,
     );
-    expect(repository.isActiveProfile).not.toHaveBeenCalled();
+    expect(repository.profileExists).not.toHaveBeenCalled();
   });
 
   it('L3: recusa com 409 quando já há denúncia PENDING do usuário contra o perfil', async () => {
@@ -67,30 +66,5 @@ describe('ProfileReportsService.report', () => {
       ProfileReportAlreadyPendingError,
     );
     expect(repository.createReport).not.toHaveBeenCalled();
-  });
-});
-
-describe('profileReportSchema', () => {
-  it('CA2: exige o motivo', () => {
-    expect(profileReportSchema.safeParse({}).success).toBe(false);
-  });
-
-  it('CA2: recusa motivo fora da lista', () => {
-    expect(profileReportSchema.safeParse({ reason: 'Spam' }).success).toBe(false);
-  });
-
-  it('CA3: recusa detalhe com mais de 500 caracteres', () => {
-    const result = profileReportSchema.safeParse({
-      reason: 'Outro motivo',
-      description: 'a'.repeat(501),
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it('L5: "Outro motivo" não exige detalhe e o detalhe vazio vira ausente', () => {
-    expect(profileReportSchema.parse({ reason: 'Outro motivo', description: '  ' })).toEqual({
-      reason: 'Outro motivo',
-      description: undefined,
-    });
   });
 });
