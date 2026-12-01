@@ -87,8 +87,8 @@ export class SellerSalesService {
       range,
       sales: this.salesOf(rows, previous),
       payouts: {
-        released: fromCents(BigInt(payouts.releasedCents)),
-        pending: fromCents(BigInt(payouts.pendingCents)),
+        released: fromCents(payouts.releasedCents),
+        pending: fromCents(payouts.pendingCents),
       },
       daily: this.dailyOf(range, rows),
       highlights: { bestDay: bestDayOf(rows), today: this.todayOf(rows, now) },

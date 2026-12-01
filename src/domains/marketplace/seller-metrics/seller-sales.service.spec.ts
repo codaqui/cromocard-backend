@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { DailySales, SellerSalesRepository } from './seller-metrics.repository';
+import type { DailySales, Payouts, SellerSalesRepository } from './seller-metrics.repository';
 import { previousRangeOf, SellerSalesService } from './seller-sales.service';
 import { salesSummaryQuerySchema } from './seller-metrics.validator';
 
@@ -17,7 +17,7 @@ const day = (date: string, revenue: number, units = 1): DailySales => ({
 interface Setup {
   current?: DailySales[];
   previous?: DailySales[];
-  payouts?: { releasedCents: number; pendingCents: number };
+  payouts?: Payouts;
   hasSales?: boolean;
 }
 
@@ -28,7 +28,7 @@ function setup({ current = [], previous = [], payouts, hasSales = true }: Setup 
     .mockResolvedValueOnce(previous);
   const repository: SellerSalesRepository = {
     dailySales,
-    payouts: () => Promise.resolve(payouts ?? { releasedCents: 0, pendingCents: 0 }),
+    payouts: () => Promise.resolve(payouts ?? { releasedCents: 0n, pendingCents: 0n }),
     hasSales: () => Promise.resolve(hasSales),
   };
   return { service: new SellerSalesService({ repository, now: () => NOW }), dailySales };
@@ -64,7 +64,7 @@ describe('SellerSalesService.getSummary', () => {
   });
 
   it('CA12: devolve o liberado no período e o valor a liberar', async () => {
-    const { service } = setup({ payouts: { releasedCents: 30_000, pendingCents: 20_000 } });
+    const { service } = setup({ payouts: { releasedCents: 30_000n, pendingCents: 20_000n } });
 
     expect((await summaryOf(service)).payouts).toEqual({ released: '300.00', pending: '200.00' });
   });

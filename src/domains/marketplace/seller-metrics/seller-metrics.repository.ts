@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 import { OrderStatus } from '@/generated/prisma/enums';
+import { toCents } from '@/domains/marketplace/shared/platform-fee';
 import type { DateRange } from '@/shared/utils/time-zone';
 import { notDeleted } from '@/shared/utils/soft-delete';
 
@@ -41,8 +42,8 @@ export interface DailySales {
 }
 
 export interface Payouts {
-  releasedCents: number;
-  pendingCents: number;
+  releasedCents: bigint;
+  pendingCents: bigint;
 }
 
 export interface SellerSalesRepository {
@@ -73,7 +74,7 @@ const PENDING_PAYOUT_STATUSES: OrderStatus[] = [
 
 const soldStatuses = () => Prisma.join(SOLD_ORDER_STATUSES.map((status) => Prisma.sql`${status}`));
 
-const centsOf = (amount: Prisma.Decimal | null) => Math.round(Number(amount ?? 0) * 100);
+const centsOf = (amount: Prisma.Decimal | null) => toCents(amount?.toFixed(2) ?? '0');
 
 const toDailySales = (row: DailyRow): DailySales => ({
   day: row.day,
