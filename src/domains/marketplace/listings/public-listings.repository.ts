@@ -12,7 +12,6 @@ const LISTING_ORDER = {
   '-price': [{ price: 'desc' }, { id: 'desc' }],
 } satisfies Record<PublicListingsSort, Prisma.ListingOrderByWithRelationInput[]>;
 
-
 export type PublicListingsFilter = Omit<ListPublicListingsQuery, 'categoryId'> & {
   categoryIds?: string[];
 };

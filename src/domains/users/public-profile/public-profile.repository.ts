@@ -57,7 +57,9 @@ export class PrismaPublicProfileRepository implements PublicProfileRepository {
 
   private countsOf(sellerId: string): Promise<[number, number]> {
     return Promise.all([
-      this.prisma.order.count({ where: { sellerId, status: OrderStatus.COMPLETED, ...notDeleted } }),
+      this.prisma.order.count({
+        where: { sellerId, status: OrderStatus.COMPLETED, ...notDeleted },
+      }),
       this.prisma.listing.count({ where: { AND: [publicListingWhere, { sellerId }] } }),
     ]);
   }
