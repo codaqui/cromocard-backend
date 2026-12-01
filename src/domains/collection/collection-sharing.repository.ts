@@ -41,7 +41,6 @@ const toSharing = ({ isPublic, shareLink, user }: SharingRow): CollectionSharing
 
 const ownerSelect = {
   id: true,
-  username: true,
   collection: { select: { id: true, isPublic: true, deletedAt: true } },
 } satisfies Prisma.UserSelect;
 
@@ -94,7 +93,7 @@ export class PrismaCollectionSharingRepository implements CollectionSharingRepos
       where: { username, status: 'ACTIVE', ...notDeleted },
       select: ownerSelect,
     });
-    if (!owner?.username) return null;
-    return { id: owner.id, username: owner.username, collection: activeCollectionOf(owner) };
+    if (!owner) return null;
+    return { id: owner.id, username, collection: activeCollectionOf(owner) };
   }
 }
