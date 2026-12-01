@@ -102,6 +102,8 @@ async function createPeople() {
   ids.buyer = await createUser('cliente');
   await createUser('admin', { role: 'ADMIN' });
   await createUser('suspenso', { role: 'SELLER', status: 'SUSPENDED' });
+  await createUser('bloqueado', { role: 'SELLER', status: 'BLOCKED' });
+  await createUser('excluido', { deletedAt: new Date() });
   const address = await prisma.address.create({
     data: {
       userId: ids.buyer,
@@ -132,6 +134,7 @@ async function createCommunity() {
   const open = await createGroup('Clube do Charizard', {});
   await createGroup('Colecionadores SP', { accessType: 'CLOSED', status: 'WARNED' });
   await createGroup('Grupo suspenso', { status: 'SUSPENDED' });
+  await createGroup('Grupo excluido', { deletedAt: new Date() });
   await prisma.groupMember.createMany({
     data: [
       { groupId: open, userId: ids.seller },
@@ -195,7 +198,7 @@ describe('GET /api/v1/search', () => {
     ]);
   });
 
-  it('CA10: anúncio pausado, carta em rascunho, admin, suspensos e álbum inativo ficam de fora', async () => {
+  it('CA10: anúncio pausado, carta em rascunho, admin, suspensos, bloqueado, excluídos e álbum inativo ficam de fora', async () => {
     const { data } = (await get('', { q: TERM })).body as SearchBody;
 
     const names = [
@@ -204,7 +207,7 @@ describe('GET /api/v1/search', () => {
       ...data.albums.map(({ title }) => title),
     ];
     expect(data.listings).toHaveLength(1);
-    expect(names.join(' ')).not.toMatch(/admin|suspenso|inativo/i);
+    expect(names.join(' ')).not.toMatch(/admin|suspenso|bloqueado|excluido|inativo/i);
   });
 
   it('L2: % e _ no termo valem como texto, não como curinga', async () => {
