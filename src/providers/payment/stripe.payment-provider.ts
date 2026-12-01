@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import Stripe from 'stripe';
 
 import { logger } from '@/config/logger';
@@ -21,7 +23,10 @@ const CONNECTED_ACCOUNT_CAPABILITIES = {
   card_payments: { requested: true },
   transfers: { requested: true },
 } satisfies Stripe.AccountCreateParams.Capabilities;
-const CONNECTED_ACCOUNT_KEY_VERSION = 'v2';
+const DATA_DIGEST_LENGTH = 16;
+
+const digestOf = (data: object) =>
+  createHash('sha256').update(JSON.stringify(data)).digest('hex').slice(0, DATA_DIGEST_LENGTH);
 
 type StripeClient = Pick<
   Stripe,
@@ -167,7 +172,7 @@ export class StripePaymentProvider implements PaymentProvider {
       email,
       capabilities: CONNECTED_ACCOUNT_CAPABILITIES,
     };
-    const idempotencyKey = `connected-account-${CONNECTED_ACCOUNT_KEY_VERSION}-${sellerId}`;
+    const idempotencyKey = `connected-account-${sellerId}-${digestOf(params)}`;
     const account = await this.stripe.accounts
       .create(params, { idempotencyKey })
       .catch(rejectAsProviderError);
