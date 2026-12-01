@@ -13,6 +13,7 @@ export const listPublicListingsQuerySchema = paginationQuerySchema
     q: z.string().trim().min(2).max(100).optional(),
     categoryId: z.uuid().optional(),
     conditionId: z.uuid().optional(),
+    sellerId: z.uuid().optional(),
     minPrice: price,
     maxPrice: price,
   })

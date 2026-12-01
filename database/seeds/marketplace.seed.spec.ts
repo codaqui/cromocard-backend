@@ -298,4 +298,23 @@ describe('seedMarketplace', () => {
     );
     expect(pending).toBeDefined();
   });
+
+  it('CCD092: a Elisa tem um pedido liberado e pedidos pagos ainda a liberar', async () => {
+    const { prisma, tableOf } = memoryDatabase();
+
+    await seedMarketplace(prisma);
+
+    const orders = [...tableOf('order').values()].filter(
+      ({ sellerId }) => sellerId === userIdOf('elisa'),
+    );
+    expect(orders.some(({ status, releasedAt }) => status === 'COMPLETED' && releasedAt)).toBe(
+      true,
+    );
+    expect(
+      orders.some(
+        ({ status, releasedAt }) =>
+          ['PAID', 'SHIPPED', 'DELIVERED'].includes(status as string) && !releasedAt,
+      ),
+    ).toBe(true);
+  });
 });
