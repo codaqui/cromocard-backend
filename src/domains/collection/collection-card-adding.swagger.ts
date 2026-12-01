@@ -38,13 +38,13 @@ const paths: RouteConfig[] = [
     path: '/collections/me/cards',
     tags: ['Coleção'],
     security: [{ bearerAuth: [] }],
-    summary: 'Adiciona a carta à coleção do cliente (CCD022)',
+    summary: 'Adiciona a carta à coleção do cliente, com a quantidade (CCD022, CCD036)',
     description:
-      'Grava a carta como OWNED com 1 unidade (restaura a linha excluída e trata a faltante como nova), põe ou restaura o álbum dela na coleção e recalcula o progresso na mesma transação.',
+      'Grava a carta com a quantidade informada (padrão 1): OWNED com 1, DUPLICATE com 2 ou mais. Restaura a linha excluída e trata a faltante como nova, põe ou restaura o álbum dela na coleção e recalcula o progresso na mesma transação.',
     request: { body: json(addCardBodySchema) },
     responses: {
       201: { description: 'Carta adicionada', ...json(z.object({ data: addedCard })) },
-      400: { description: 'VALIDATION_ERROR: carta inválida' },
+      400: { description: 'VALIDATION_ERROR: carta inválida ou quantidade fora de 1 a 999' },
       ...access,
       404: {
         description:
