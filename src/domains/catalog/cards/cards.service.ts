@@ -9,9 +9,16 @@ import type { Paginated } from '@/shared/utils/pagination';
 import { daysBefore } from '@/shared/utils/time-zone';
 
 import type { CardsRepository } from './cards.repository';
-import { type CardProfile, toCardProfile } from './cards.view';
+import type { SearchCardsQuery } from './cards.validator';
+import {
+  type CardProfile,
+  type CardSearchResult,
+  toCardProfile,
+  toCardSearchResult,
+} from './cards.view';
 
 export const MARKET_PRICE_WINDOW_DAYS = 30;
+export const CARD_SEARCH_LIMIT = 20;
 
 export class CardsService {
   constructor(
@@ -37,6 +44,11 @@ export class CardsService {
   ): Promise<Paginated<ListingSummary>> {
     if (!(await this.repository.existsPublic(cardId))) throw new CardNotFoundError();
     return this.listings.listAvailableByCard(cardId, query);
+  }
+
+  async search(query: SearchCardsQuery): Promise<CardSearchResult[]> {
+    const cards = await this.repository.searchActive({ ...query, limit: CARD_SEARCH_LIMIT });
+    return cards.map(toCardSearchResult);
   }
 
   private marketWindowStart(): Date {

@@ -2,6 +2,7 @@ import { visibleCardSql } from '@/domains/catalog/card-options/card-options.modu
 import type { Prisma, PrismaClient } from '@/generated/prisma/client';
 import { toSkipTake } from '@/shared/utils/pagination';
 import { notDeleted } from '@/shared/utils/soft-delete';
+import { containsInsensitive } from '@/shared/utils/text-search';
 
 import { publicListingWhere } from './public-listing-visibility';
 import type { ListPublicListingsQuery, PublicListingsSort } from './public-listings.validator';
@@ -15,8 +16,6 @@ const LISTING_ORDER = {
 export type PublicListingsFilter = Omit<ListPublicListingsQuery, 'categoryId'> & {
   categoryIds?: string[];
 };
-
-const insensitive = (term: string) => ({ contains: term, mode: 'insensitive' as const });
 
 function categoryWhere(categoryIds?: string[]): Prisma.ListingWhereInput {
   if (!categoryIds) return {};
@@ -36,7 +35,12 @@ function searchWhere(term?: string): Prisma.ListingWhereInput {
   if (!term) return {};
   return {
     card: {
-      is: { OR: [{ name: insensitive(term) }, { album: { is: { title: insensitive(term) } } }] },
+      is: {
+        OR: [
+          { name: containsInsensitive(term) },
+          { album: { is: { title: containsInsensitive(term) } } },
+        ],
+      },
     },
   };
 }

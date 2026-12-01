@@ -57,6 +57,7 @@ function setup({ card = messi(), average = '2100' }: Setup = {}) {
       sinceCalls.push(since);
       return Promise.resolve(average === null ? null : new Prisma.Decimal(average));
     },
+    searchActive: () => Promise.resolve([]),
   };
   const listings: CardListingsReader = {
     summarizeByCard: () =>
@@ -84,6 +85,7 @@ describe('CardsService.getProfile', () => {
           sinceCalls.push(since);
           return Promise.resolve(null);
         },
+        searchActive: () => Promise.resolve([]),
       };
       const listings: CardListingsReader = {
         summarizeByCard: () =>

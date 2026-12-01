@@ -22,6 +22,72 @@ export interface ShippingOption {
   deliveryDays: number;
 }
 
-export interface ShippingProvider {
+export interface ShippingAddress {
+  zipCode: string;
+  street: string;
+  number: string;
+  complement: string | null;
+  neighborhood: string;
+  city: string;
+  state: string;
+}
+
+export interface ShippingParty {
+  name: string;
+  document: string;
+  phone: string;
+  email: string;
+  address: ShippingAddress;
+}
+
+export interface DeclaredItem {
+  name: string;
+  valueInCents: number;
+}
+
+export interface LabelPurchaseInput {
+  serviceId: string;
+  agencyId?: string;
+  from: ShippingParty;
+  to: ShippingParty;
+  package: ShippingPackage;
+  item: DeclaredItem;
+}
+
+export interface PurchasedLabel {
+  labelId: string;
+  trackingCode: string | null;
+  trackingUrl: string | null;
+}
+
+export interface AgencyQuery {
+  carrier: Carrier;
+  city: string;
+  state: string;
+}
+
+export interface ShippingAgency {
+  id: string;
+  name: string;
+  address: string;
+}
+
+export interface ShipmentPosting {
+  labelId: string;
+  postedAt: Date;
+  trackingCode: string | null;
+}
+
+export interface ShippingQuoteProvider {
   quote(input: ShippingQuoteInput): Promise<ShippingOption[]>;
 }
+
+export interface ShippingLabelProvider {
+  purchaseLabel(input: LabelPurchaseInput): Promise<PurchasedLabel>;
+  resumeLabel(labelId: string): Promise<PurchasedLabel>;
+  labelPrintUrl(labelId: string): Promise<string>;
+  agencies(query: AgencyQuery): Promise<ShippingAgency[]>;
+  parsePosting(rawBody: Buffer, signature: string | undefined): ShipmentPosting | null;
+}
+
+export type ShippingProvider = ShippingQuoteProvider & ShippingLabelProvider;
