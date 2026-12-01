@@ -5,6 +5,14 @@ export interface CatalogAuditLog {
   record(input: RecordAuditLogInput, tx?: Transaction): Promise<unknown>;
 }
 
+export interface CardCountsCache {
+  clear(): void;
+}
+
 export interface CardUsage {
   cardIdsInCollections(cardIds: string[]): Promise<string[]>;
+}
+
+export interface DefaultBacksReader {
+  read(): Promise<Record<string, string>>;
 }

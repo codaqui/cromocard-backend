@@ -3,9 +3,15 @@ import { randomUUID } from 'node:crypto';
 import type { StorageProvider, StoredFile } from '@/providers/storage/storage.provider';
 import type { UserRole } from '@/shared/types/authenticated-user';
 
-import { detectImageType } from './image-type';
-import { InvalidImageTypeError, UploadFolderForbiddenError } from './uploads.errors';
+import { type ImageDimensions, meetsMinimum, readImageDimensions } from './image-dimensions';
+import { detectImageType, type ImageType } from './image-type';
 import {
+  ImageTooSmallError,
+  InvalidImageTypeError,
+  UploadFolderForbiddenError,
+} from './uploads.errors';
+import {
+  CARD_IMAGE_MIN_SIZE,
   OWNER_SCOPED_FOLDERS,
   SELLER_UPLOAD_FOLDERS,
   type UploadFolder,
@@ -20,6 +26,17 @@ export interface ImageUpload {
 
 const folderKeyOf = (folder: UploadFolder, uploaderId: string) =>
   OWNER_SCOPED_FOLDERS.includes(folder) ? `${folder}/${uploaderId}` : folder;
+
+const MIN_SIZE_BY_FOLDER: Partial<Record<UploadFolder, ImageDimensions>> = {
+  cards: CARD_IMAGE_MIN_SIZE,
+};
+
+function ensureMinimumSize(folder: UploadFolder, content: Buffer, { mimeType }: ImageType) {
+  const minimum = MIN_SIZE_BY_FOLDER[folder];
+  if (!minimum) return;
+  const size = readImageDimensions(content, mimeType);
+  if (!size || !meetsMinimum(size, minimum)) throw new ImageTooSmallError(minimum);
+}
 
 const canUploadTo = (role: UserRole, folder: UploadFolder) =>
   role === 'ADMIN' || SELLER_UPLOAD_FOLDERS.includes(folder);
@@ -42,6 +59,8 @@ export class UploadsService {
     if (!imageType) {
       throw new InvalidImageTypeError();
     }
+
+    ensureMinimumSize(folder, content, imageType);
 
     return this.storageProvider.upload({
       key: `${folderKeyOf(folder, uploaderId)}/${randomUUID()}.${imageType.extension}`,

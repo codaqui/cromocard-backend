@@ -1,9 +1,16 @@
-import type { Prisma, PrismaClient } from '@/generated/prisma/client';
+import { CardStatus } from '@/generated/prisma/enums';
+import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 import type { Transaction } from '@/lib/transaction';
 import { toSkipTake } from '@/shared/utils/pagination';
 import { notDeleted, softDeleteData } from '@/shared/utils/soft-delete';
 
-import type { CreateCardInput, ListCardsQuery, UpdateCardInput } from './catalog.validator';
+import { visibleCardWhere } from './card-options/visible-card';
+import type {
+  CardDuplicatesQuery,
+  CreateCardInput,
+  ListCardsQuery,
+  UpdateCardInput,
+} from './catalog.validator';
 
 const cardSelect = {
   id: true,
@@ -12,6 +19,8 @@ const cardSelect = {
   code: true,
   variants: true,
   description: true,
+  releaseYear: true,
+  status: true,
   frontImageUrl: true,
   backImageUrl: true,
   albumId: true,
@@ -33,6 +42,8 @@ export const emptyOptionalCardFields = {
   code: null,
   variants: null,
   description: null,
+  releaseYear: null,
+  frontImageUrl: null,
   backImageUrl: null,
   albumId: null,
   categoryId: null,
@@ -60,6 +71,18 @@ export interface CardCodeOwner {
   name: string;
 }
 
+export interface CardDuplicate {
+  id: string;
+  name: string;
+  number: string | null;
+  code: string | null;
+  status: CardStatus;
+}
+
+const DUPLICATES_LIMIT = 5;
+const ACCENTED = 'áàâãäåéèêëíìîïóòôõöøúùûüýÿçñ';
+const PLAIN = 'aaaaaaeeeeiiiioooooouuuuyycn';
+
 export interface CardIdentity {
   id: string;
   name: string;
@@ -72,7 +95,9 @@ export async function refreshAlbumTotals(
 ): Promise<void> {
   const distinctAlbumIds = [...new Set(albumIds)].filter((albumId) => albumId !== null);
   for (const albumId of distinctAlbumIds) {
-    const totalCards = await tx.card.count({ where: { albumId, ...notDeleted } });
+    const totalCards = await tx.card.count({
+      where: { albumId, ...visibleCardWhere },
+    });
     await tx.album.update({ where: { id: albumId }, data: { totalCards } });
   }
 }
@@ -85,6 +110,8 @@ export interface CardsRepository {
   create(input: CreateCardInput): Promise<Card>;
   restore(id: string, input: CreateCardInput): Promise<Card>;
   update(id: string, input: UpdateCardInput): Promise<Card>;
+  publish(id: string, changes: UpdateCardInput, tx: Transaction): Promise<Card | null>;
+  findDuplicates(query: CardDuplicatesQuery): Promise<CardDuplicate[]>;
   softDelete(id: string): Promise<void>;
   findActiveIdentities(ids: string[]): Promise<CardIdentity[]>;
   softDeleteMany(ids: string[], tx: Transaction): Promise<void>;
@@ -105,9 +132,10 @@ function buildSearchFilter(q?: string): Prisma.CardWhereInput {
   };
 }
 
-function buildCardsFilter({ q, albumId, categoryId, rarityId, year }: ListCardsQuery) {
+function buildCardsFilter({ q, albumId, categoryId, rarityId, year, status }: ListCardsQuery) {
   return {
     ...notDeleted,
+    ...(status && { status }),
     ...buildSearchFilter(q),
     ...(albumId && { albumId }),
     ...(categoryId && { categoryId }),
@@ -185,6 +213,31 @@ export class PrismaCardsRepository implements CardsRepository {
     });
   }
 
+  async publish(id: string, changes: UpdateCardInput, tx: Transaction): Promise<Card | null> {
+    const { count } = await tx.card.updateMany({
+      where: { id, status: CardStatus.DRAFT, ...notDeleted },
+      data: { ...changes, status: CardStatus.ACTIVE },
+    });
+    if (count === 0) return null;
+    const card = await tx.card.findUniqueOrThrow({ where: { id }, select: cardSelect });
+    await refreshAlbumTotals(tx, [card.albumId]);
+    return card;
+  }
+
+  findDuplicates({ name, albumId, excludeId }: CardDuplicatesQuery): Promise<CardDuplicate[]> {
+    const normalized = (column: Prisma.Sql) =>
+      Prisma.sql`translate(lower(${column}), ${ACCENTED}, ${PLAIN})`;
+    return this.prisma.$queryRaw<CardDuplicate[]>`
+      SELECT id, name, number, code, status
+        FROM cards
+       WHERE deleted_at IS NULL
+         AND album_id IS NOT DISTINCT FROM ${albumId ?? null}::uuid
+         AND id IS DISTINCT FROM ${excludeId ?? null}::uuid
+         AND ${normalized(Prisma.sql`name`)} = ${normalized(Prisma.sql`${name}`)}
+       ORDER BY number NULLS LAST, name
+       LIMIT ${DUPLICATES_LIMIT}`;
+  }
+
   async softDelete(id: string): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       const { albumId } = await tx.card.update({
@@ -218,10 +271,10 @@ export class PrismaCardsRepository implements CardsRepository {
   }
 
   count(): Promise<number> {
-    return this.prisma.card.count({ where: notDeleted });
+    return this.prisma.card.count({ where: visibleCardWhere });
   }
 
   countCreatedSince(since: Date): Promise<number> {
-    return this.prisma.card.count({ where: { ...notDeleted, createdAt: { gte: since } } });
+    return this.prisma.card.count({ where: { ...visibleCardWhere, createdAt: { gte: since } } });
   }
 }

@@ -16,9 +16,11 @@ interface ErrorResponse {
   details?: { field: string; message: string }[];
 }
 
-function pngImage(sizeInBytes = 64): Buffer {
+function pngImage(sizeInBytes = 64, width = 1200, height = 1600): Buffer {
   const content = Buffer.alloc(sizeInBytes);
   PNG_SIGNATURE.copy(content);
+  content.writeUInt32BE(width, 16);
+  content.writeUInt32BE(height, 20);
   return content;
 }
 
@@ -36,6 +38,26 @@ function postUpload(token?: string) {
 }
 
 describe('POST /api/v1/uploads', () => {
+  it('CCD106 CA7: imagem de carta com 800×1000 px responde 400 IMAGE_TOO_SMALL', async () => {
+    const res = await postUpload(adminToken)
+      .field('folder', 'cards')
+      .attach('file', pngImage(64, 800, 1000), 'pequena.png');
+
+    expect(res.status).toBe(400);
+    expect((res.body as ErrorResponse).error).toBe('IMAGE_TOO_SMALL');
+    expect((res.body as ErrorResponse).details).toEqual([
+      { field: 'file', message: 'Mínimo 1200×1600 px' },
+    ]);
+  });
+
+  it('CCD106 L9: o mínimo vale só para as imagens de carta', async () => {
+    const res = await postUpload(adminToken)
+      .field('folder', 'banners')
+      .attach('file', pngImage(64, 800, 1000), 'banner.png');
+
+    expect(res.status).toBe(201);
+  });
+
   it('guarda um PNG e serve o arquivo pela URL devolvida', async () => {
     const res = await postUpload(adminToken)
       .field('folder', 'cards')
