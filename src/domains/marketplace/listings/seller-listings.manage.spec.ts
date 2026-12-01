@@ -212,6 +212,18 @@ describe('SellerListingActionsService — update', () => {
   it('R18: sem photoUrls no corpo, as fotos não mudam', () => {
     expect(editInput().photoUrls).toBeUndefined();
   });
+
+  it('R4: apagar a descrição grava a descrição vazia', async () => {
+    const { service } = setup();
+
+    const detail = await service.update(KEY, editInput({ description: '   ' }));
+
+    expect(detail.description).toBeNull();
+  });
+
+  it('R4: sem description no corpo, a descrição não muda', () => {
+    expect(editInput().description).toBeUndefined();
+  });
 });
 
 describe('SellerListingActionsService — remove', () => {

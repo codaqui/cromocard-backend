@@ -52,9 +52,17 @@ export type ListSellerListingsQuery = z.infer<typeof listSellerListingsQuerySche
 export type SellerListingTab = (typeof SELLER_LISTING_TABS)[number];
 export type SellerListingSort = (typeof SELLER_LISTING_SORTS)[number];
 
-export const updateListingSchema = createListingSchema
-  .omit({ cardId: true })
-  .extend({ photoUrls: z.array(z.url()).max(MAX_LISTING_PHOTOS).optional() });
+const editedDescriptionSchema = z
+  .string()
+  .trim()
+  .max(MAX_DESCRIPTION_LENGTH)
+  .transform((description) => description || null)
+  .optional();
+
+export const updateListingSchema = createListingSchema.omit({ cardId: true }).extend({
+  description: editedDescriptionSchema,
+  photoUrls: z.array(z.url()).max(MAX_LISTING_PHOTOS).optional(),
+});
 
 export type UpdateListingInput = z.infer<typeof updateListingSchema>;
 

@@ -157,6 +157,16 @@ describe('GET e PATCH /api/v1/me/listings/:id', () => {
     expect(saved.itemsAmount.toFixed(2)).toBe('1750.00');
   });
 
+  it('R4: apagar a descrição no editar grava a descrição vazia', async () => {
+    const id = await createListing({ description: 'Carta perfeita' });
+    const body = { conditionId: conditions.mint, price: '1750.00', availableQuantity: 2 };
+
+    const res = await edit(id, { ...body, description: '' });
+
+    expect(res.status).toBe(200);
+    expect((await listingOf(id)).description).toBeNull();
+  });
+
   it('CA3: preço zero, campo vazio e quantidade fora de 1 a 99 respondem 400 e nada muda', async () => {
     const id = await createListing();
     const base = { conditionId: conditions.mint, price: '100.00', availableQuantity: 1 };
