@@ -2,6 +2,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createApp } from '@/app';
+import { LISTINGS_PAGE_SIZE_MAX } from '@/domains/marketplace/listings/listings.validator';
 import type { Prisma } from '@/generated/prisma/client';
 import type { OrderStatus } from '@/generated/prisma/enums';
 import { prisma } from '@/lib/prisma';
@@ -42,7 +43,9 @@ const detail = (id: string, user: TestUser | null = users.seller) =>
   as(user, request(app).get(listingPath(id)));
 
 const publicIds = async () => {
-  const res = await request(app).get(`/api/v1/cards/${fixtures.card}/listings`);
+  const res = await request(app)
+    .get(`/api/v1/cards/${fixtures.card}/listings`)
+    .query({ pageSize: LISTINGS_PAGE_SIZE_MAX });
   return (res.body as { data: { id: string }[] }).data.map(({ id }) => id);
 };
 
