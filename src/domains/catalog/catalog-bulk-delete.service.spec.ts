@@ -5,7 +5,7 @@ import type { Transaction } from '@/lib/transaction';
 
 import { type BulkDeletableCards, CardsBulkDeleteService } from './catalog-bulk-delete.service';
 import type { CardIdentity } from './catalog-cards.repository';
-import type { CardUsage } from './catalog.ports';
+import type { CardCountsCache, CardUsage } from './catalog.ports';
 
 const ADMIN_ID = crypto.randomUUID();
 const REASON = 'Rascunhos criados em duplicidade na importação';
@@ -60,20 +60,31 @@ class InMemoryAuditLog {
   }
 }
 
+class CountsCacheSpy implements CardCountsCache {
+  clears = 0;
+
+  clear(): void {
+    this.clears += 1;
+  }
+}
+
 describe('CardsBulkDeleteService', () => {
   let cards: InMemoryCards;
   let cardUsage: InMemoryCardUsage;
   let auditLog: InMemoryAuditLog;
+  let cardCountsCache: CountsCacheSpy;
   let service: CardsBulkDeleteService;
 
   beforeEach(() => {
     cards = new InMemoryCards();
     cardUsage = new InMemoryCardUsage();
     auditLog = new InMemoryAuditLog();
+    cardCountsCache = new CountsCacheSpy();
     service = new CardsBulkDeleteService({
       cards,
       auditLog,
       cardUsage,
+      cardCountsCache,
       runInTransaction: (work) => work(TRANSACTION),
     });
   });
@@ -137,6 +148,17 @@ describe('CardsBulkDeleteService', () => {
     expect(cardUsage.calls).toEqual([ids]);
     expect(cards.transactions).toEqual([TRANSACTION]);
     expect(auditLog.entries.map(({ tx }) => tx)).toEqual(ids.map(() => TRANSACTION));
+  });
+
+  it('ADR-083: limpa a contagem em cache depois da exclusão e não limpa quando nada é excluído', async () => {
+    const used = cards.add('Pikachu');
+    cardUsage.usedCardIds.add(used.id);
+    await service.deleteCards(ADMIN_ID, { ids: [used.id], reason: REASON });
+    const afterSkip = cardCountsCache.clears;
+
+    await service.deleteCards(ADMIN_ID, { ids: idsOf(fiveCards()), reason: REASON });
+
+    expect([afterSkip, cardCountsCache.clears]).toEqual([0, 1]);
   });
 
   it('R10: devolve as cartas na ordem em que foram pedidas', async () => {

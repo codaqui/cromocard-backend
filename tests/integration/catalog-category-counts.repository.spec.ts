@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { PrismaCategoryCardCounts } from '@/domains/catalog/catalog-category-counts.repository';
 import { cardCounts as counts } from '@/domains/catalog/catalog.module';
 import { prisma } from '@/lib/prisma';
 
@@ -70,5 +71,26 @@ describe('PrismaCategoryCardCounts', () => {
     const result = await prisma.$transaction((tx) => counts.countByCategory([root], tx));
 
     expect(result.get(root)).toBe(2);
+  });
+
+  it('o repository, sem categorias, devolve um mapa vazio', async () => {
+    expect((await new PrismaCategoryCardCounts(prisma).countByCategory([])).size).toBe(0);
+  });
+
+  it('o repository conta pela transação recebida, vendo a carta ainda não confirmada e sem o rascunho', async () => {
+    const repository = new PrismaCategoryCardCounts(prisma);
+    const fresh = await category('Na transação');
+
+    const result = await prisma.$transaction(async (tx) => {
+      await tx.card.createMany({
+        data: [
+          { name: `${MARKER} na transação`, categoryId: fresh },
+          { name: `${MARKER} rascunho na transação`, categoryId: fresh, status: 'DRAFT' },
+        ],
+      });
+      return repository.countByCategory([fresh], tx);
+    });
+
+    expect(result.get(fresh)).toBe(1);
   });
 });

@@ -137,6 +137,15 @@
       "status": "PAUSED"
     },
     {
+      "key": "elisa-mago-negro",
+      "seller": "elisa",
+      "card": "mago-negro",
+      "condition": "near-mint",
+      "price": "320.00",
+      "quantity": 0,
+      "status": "ACTIVE"
+    },
+    {
       "key": "fabio-neymar",
       "seller": "fabio",
       "card": "neymar",
@@ -210,6 +219,94 @@
       "price": "2390.00",
       "quantity": 0,
       "status": "ACTIVE"
+    },
+    {
+      "key": "helena-pikachu",
+      "seller": "helena",
+      "card": "pikachu",
+      "condition": "mint",
+      "price": "380.00",
+      "status": "ACTIVE"
+    },
+    {
+      "key": "igor-blastoise",
+      "seller": "igor",
+      "card": "blastoise",
+      "condition": "bom",
+      "price": "190.00",
+      "status": "ACTIVE"
+    },
+    {
+      "key": "helena-charizard-vmax-shiny",
+      "seller": "helena",
+      "card": "charizard-vmax-shiny",
+      "condition": "near-mint",
+      "price": "380.00",
+      "status": "ACTIVE"
+    },
+    {
+      "key": "igor-escudo-selecao",
+      "seller": "igor",
+      "card": "escudo-selecao",
+      "condition": "near-mint",
+      "price": "950.00",
+      "status": "ACTIVE"
+    },
+    {
+      "key": "helena-mago-negro",
+      "seller": "helena",
+      "card": "mago-negro",
+      "condition": "bom",
+      "price": "120.00",
+      "status": "ACTIVE"
+    },
+    {
+      "key": "igor-black-lotus",
+      "seller": "igor",
+      "card": "black-lotus",
+      "condition": "otimo",
+      "price": "2500.00",
+      "status": "ACTIVE"
+    },
+    {
+      "key": "helena-dragao-branco",
+      "seller": "helena",
+      "card": "dragao-branco",
+      "condition": "regular",
+      "price": "50.00",
+      "status": "ACTIVE"
+    },
+    {
+      "key": "igor-alisson",
+      "seller": "igor",
+      "card": "alisson",
+      "condition": "near-mint",
+      "price": "45.00",
+      "status": "ACTIVE"
+    },
+    {
+      "key": "helena-escudo-flamengo",
+      "seller": "helena",
+      "card": "escudo-flamengo",
+      "condition": "mint",
+      "price": "30.00",
+      "status": "ACTIVE"
+    },
+    {
+      "key": "igor-escudo-palmeiras",
+      "seller": "igor",
+      "card": "escudo-palmeiras",
+      "condition": "bom",
+      "price": "25.00",
+      "status": "ACTIVE"
+    },
+    {
+      "key": "helena-vinicius",
+      "seller": "helena",
+      "card": "vinicius",
+      "condition": "otimo",
+      "price": "70.00",
+      "status": "ACTIVE"
     }
   ],
   "orders": [
@@ -235,7 +332,9 @@
       "method": "CREDIT_CARD",
       "payment": "APPROVED",
       "paidHoursAgo": 50,
-      "changedHoursAgo": 26
+      "changedHoursAgo": 26,
+      "shippedHoursAgo": 26,
+      "trackingCode": "AA100200300BR"
     },
     {
       "key": "entregue-hoje-pikachu",
@@ -247,7 +346,10 @@
       "method": "PIX",
       "payment": "APPROVED",
       "paidHoursAgo": 96,
-      "changedHoursAgo": 1
+      "changedHoursAgo": 1,
+      "shippedHoursAgo": 48,
+      "deliveredHoursAgo": 1,
+      "trackingCode": "AA100200301BR"
     },
     {
       "key": "entregue-3d-neymar",
@@ -259,7 +361,10 @@
       "method": "BOLETO",
       "payment": "APPROVED",
       "paidHoursAgo": 144,
-      "changedHoursAgo": 72
+      "changedHoursAgo": 72,
+      "shippedHoursAgo": 120,
+      "deliveredHoursAgo": 72,
+      "trackingCode": "AA100200302BR"
     },
     {
       "key": "entregue-10d-vinicius",
@@ -271,7 +376,25 @@
       "method": "CREDIT_CARD",
       "payment": "APPROVED",
       "paidHoursAgo": 336,
-      "changedHoursAgo": 240
+      "changedHoursAgo": 240,
+      "shippedHoursAgo": 300,
+      "deliveredHoursAgo": 240,
+      "trackingCode": "AA100200303BR"
+    },
+    {
+      "key": "enviado-messi-elisa",
+      "listing": "elisa-messi",
+      "buyer": "carla",
+      "address": "carla-casa",
+      "quantity": 2,
+      "shipping": "20.00",
+      "status": "SHIPPED",
+      "method": "PIX",
+      "payment": "APPROVED",
+      "paidHoursAgo": 48,
+      "changedHoursAgo": 24,
+      "shippedHoursAgo": 24,
+      "trackingCode": "AA100200310BR"
     },
     {
       "key": "aguardando-pikachu",
@@ -295,7 +418,173 @@
       "method": "CREDIT_CARD",
       "payment": "REFUNDED",
       "paidHoursAgo": 120,
-      "changedHoursAgo": 100
+      "changedHoursAgo": 100,
+      "cancelReason": "Vendedor não enviou a carta no prazo."
+    },
+    {
+      "key": "ana-aguardando-mbappe",
+      "listing": "fabio-mbappe",
+      "buyer": "ana",
+      "address": "ana-casa",
+      "shipping": "20.00",
+      "status": "AWAITING_PAYMENT",
+      "method": "CREDIT_CARD",
+      "payment": "PENDING",
+      "paidHoursAgo": 0,
+      "changedHoursAgo": 0
+    },
+    {
+      "key": "ana-enviado-charizard-sv107",
+      "listing": "igor-charizard-sv107",
+      "buyer": "ana",
+      "address": "ana-casa",
+      "shipping": "32.90",
+      "status": "SHIPPED",
+      "method": "CREDIT_CARD",
+      "payment": "APPROVED",
+      "paidHoursAgo": 50,
+      "changedHoursAgo": 26,
+      "shippingMethod": "Jadlog .Package",
+      "shippedHoursAgo": 26,
+      "trackingCode": "JD0123456789"
+    },
+    {
+      "key": "ana-entregue-messi",
+      "listing": "helena-messi",
+      "buyer": "ana",
+      "address": "ana-casa",
+      "shipping": "38.40",
+      "status": "DELIVERED",
+      "method": "CREDIT_CARD",
+      "payment": "APPROVED",
+      "paidHoursAgo": 70,
+      "changedHoursAgo": 20,
+      "shippingMethod": "Correios SEDEX",
+      "shippedHoursAgo": 46,
+      "deliveredHoursAgo": 20,
+      "trackingCode": "AA123456789BR"
+    },
+    {
+      "key": "ana-concluido-neymar",
+      "listing": "fabio-neymar",
+      "buyer": "ana",
+      "address": "ana-casa",
+      "shipping": "20.00",
+      "status": "COMPLETED",
+      "method": "CREDIT_CARD",
+      "payment": "APPROVED",
+      "paidHoursAgo": 400,
+      "changedHoursAgo": 150,
+      "shippedHoursAgo": 380,
+      "deliveredHoursAgo": 320,
+      "releasedHoursAgo": 150,
+      "trackingCode": "AA100200304BR"
+    },
+    {
+      "key": "ana-cancelado-expirado-charizard",
+      "listing": "helena-charizard-sv107",
+      "buyer": "ana",
+      "address": "ana-casa",
+      "shipping": "20.00",
+      "status": "CANCELED",
+      "method": "CREDIT_CARD",
+      "payment": "REJECTED",
+      "paidHoursAgo": 200,
+      "changedHoursAgo": 199,
+      "cancelReason": "pagamento não concluído"
+    },
+    {
+      "key": "ana-cancelado-admin-messi",
+      "listing": "igor-messi",
+      "buyer": "ana",
+      "address": "ana-casa",
+      "shipping": "20.00",
+      "status": "CANCELED",
+      "method": "CREDIT_CARD",
+      "payment": "REFUNDED",
+      "paidHoursAgo": 260,
+      "changedHoursAgo": 230,
+      "cancelReason": "Vendedor não enviou a carta no prazo."
+    },
+    {
+      "key": "destaque-charizard-sv107",
+      "listing": "helena-charizard-sv107",
+      "buyer": "bruno",
+      "address": "bruno-casa",
+      "quantity": 6,
+      "shipping": "20.00",
+      "status": "COMPLETED",
+      "method": "PIX",
+      "payment": "APPROVED",
+      "paidHoursAgo": 248,
+      "changedHoursAgo": 48,
+      "shippedHoursAgo": 198,
+      "deliveredHoursAgo": 72,
+      "releasedHoursAgo": 48
+    },
+    {
+      "key": "destaque-messi",
+      "listing": "igor-messi",
+      "buyer": "carla",
+      "address": "carla-casa",
+      "quantity": 5,
+      "shipping": "20.00",
+      "status": "COMPLETED",
+      "method": "PIX",
+      "payment": "APPROVED",
+      "paidHoursAgo": 272,
+      "changedHoursAgo": 72,
+      "shippedHoursAgo": 222,
+      "deliveredHoursAgo": 96,
+      "releasedHoursAgo": 72
+    },
+    {
+      "key": "destaque-pikachu",
+      "listing": "elisa-pikachu",
+      "buyer": "gabriela",
+      "address": "gabriela-casa",
+      "quantity": 4,
+      "shipping": "20.00",
+      "status": "COMPLETED",
+      "method": "PIX",
+      "payment": "APPROVED",
+      "paidHoursAgo": 300,
+      "changedHoursAgo": 100,
+      "shippedHoursAgo": 250,
+      "deliveredHoursAgo": 124,
+      "releasedHoursAgo": 100
+    },
+    {
+      "key": "destaque-mbappe",
+      "listing": "fabio-mbappe",
+      "buyer": "bruno",
+      "address": "bruno-casa",
+      "quantity": 2,
+      "shipping": "20.00",
+      "status": "COMPLETED",
+      "method": "PIX",
+      "payment": "APPROVED",
+      "paidHoursAgo": 400,
+      "changedHoursAgo": 200,
+      "shippedHoursAgo": 350,
+      "deliveredHoursAgo": 224,
+      "releasedHoursAgo": 200
+    },
+    {
+      "key": "antigo-charizard",
+      "listing": "elisa-charizard",
+      "buyer": "carla",
+      "address": "carla-casa",
+      "quantity": 20,
+      "shipping": "20.00",
+      "status": "COMPLETED",
+      "method": "PIX",
+      "payment": "APPROVED",
+      "paidHoursAgo": 1160,
+      "changedHoursAgo": 960,
+      "shippedHoursAgo": 1110,
+      "deliveredHoursAgo": 984,
+      "releasedHoursAgo": 960
     }
   ],
   "priceHistory": [

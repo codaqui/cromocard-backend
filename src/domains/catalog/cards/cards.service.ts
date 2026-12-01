@@ -4,6 +4,7 @@ import type {
   ListCardListingsQuery,
   ListingSummary,
 } from '@/domains/marketplace/listings/listings.contract';
+import type { Clock } from '@/shared/types/clock';
 import type { Paginated } from '@/shared/utils/pagination';
 import { daysBefore } from '@/shared/utils/time-zone';
 
@@ -11,8 +12,6 @@ import type { CardsRepository } from './cards.repository';
 import { type CardProfile, toCardProfile } from './cards.view';
 
 export const MARKET_PRICE_WINDOW_DAYS = 30;
-
-export type Clock = () => Date;
 
 export class CardsService {
   constructor(

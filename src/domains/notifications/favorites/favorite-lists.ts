@@ -1,3 +1,4 @@
+import { visibleCardSql } from '@/domains/catalog/card-options/card-options.module';
 import { Prisma } from '@/generated/prisma/client';
 import { FavoriteType } from '@/generated/prisma/enums';
 
@@ -74,7 +75,7 @@ export const cardsList: FavoriteList<FavoriteCardRow, FavoriteCardRecord> = {
                 ELSE json_build_object('id', a.id::text, 'title', a.title) END AS album`,
   from: Prisma.sql`
       FROM favorites f
-      JOIN cards c ON c.id = f.card_id AND c.status = 'ACTIVE' AND c.deleted_at IS NULL
+      JOIN cards c ON c.id = f.card_id AND ${visibleCardSql('c')}
       LEFT JOIN albums a ON a.id = c.album_id AND a.deleted_at IS NULL`,
   searchColumn: Prisma.sql`c.name`,
   toRecord: ({ id, favoritedAt, cardId, ...card }) => ({

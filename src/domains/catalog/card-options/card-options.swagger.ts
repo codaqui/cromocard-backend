@@ -48,14 +48,12 @@ const conditionsPath: RouteConfig = {
   method: 'get',
   path: '/card-conditions',
   tags,
-  security,
-  summary: 'Lista as condições da carta, na ordem de exibição (CCD084)',
+  summary: 'Lista as condições da carta, na ordem de exibição, público (CCD084, CCD078)',
   responses: {
     200: {
       description: 'Mint, Near Mint, Ótimo, Bom e Regular',
       content: { 'application/json': { schema: conditionsResponse } },
     },
-    401: { description: 'Autenticação necessária' },
   },
 };
 
