@@ -33,6 +33,10 @@ export class MelhorEnvioShippingProvider implements ShippingProvider {
     return this.labels.purchase(input);
   }
 
+  resumeLabel(labelId: string): Promise<PurchasedLabel> {
+    return this.labels.resume(labelId);
+  }
+
   labelPrintUrl(labelId: string): Promise<string> {
     return this.labels.printUrl(labelId);
   }

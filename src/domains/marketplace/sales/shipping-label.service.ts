@@ -1,3 +1,4 @@
+import { logger } from '@/config/logger';
 import { formatOrderCode } from '@/domains/marketplace/orders/order-code';
 import { shipByOf } from '@/domains/marketplace/orders/order-deadlines';
 import { SINGLE_CARD_PACKAGE } from '@/domains/marketplace/orders/orders.package';
@@ -14,6 +15,8 @@ import type {
   ShippingParty,
 } from '@/providers/shipping/shipping.provider';
 import { ValidationError } from '@/shared/errors/http-errors';
+
+import { LabelPaidError } from '@/providers/shipping/shipping.errors';
 
 import { carrierOf } from './sale.view';
 import { senderOf } from './sale-sender';
@@ -34,6 +37,8 @@ export interface ShippingLabelDeps {
   now: () => Date;
   onLabelPurchased?: (labelId: string) => void;
 }
+
+type LabelAttempt = { label: GeneratedLabel } | { failure: Error };
 
 export interface GeneratedLabel {
   trackingCode: string;
@@ -63,8 +68,8 @@ function cardLabelOf({ listing }: LabelOrderRecord): string {
 
 function ensureReady(order: LabelOrderRecord | null, body: PurchaseLabelBody): LabelOrderRecord {
   if (!order) throw new OrderNotFoundError();
-  if (order.status !== 'PAID' || order.shippingLabelId) throw new InvalidOrderStatusError();
-  if (requiresAgency(order) && !body.agencyId) {
+  if (order.status !== 'PAID') throw new InvalidOrderStatusError();
+  if (!order.shippingLabelId && requiresAgency(order) && !body.agencyId) {
     throw new ValidationError([{ field: 'agencyId', message: 'Escolha a agência de postagem' }]);
   }
   return order;
@@ -86,23 +91,55 @@ export class ShippingLabelService {
     });
   }
 
-  purchase(orderId: string, sellerId: string, body: PurchaseLabelBody): Promise<GeneratedLabel> {
-    return this.deps.transaction(
+  async purchase(
+    orderId: string,
+    sellerId: string,
+    body: PurchaseLabelBody,
+  ): Promise<GeneratedLabel> {
+    const attempt = await this.deps.transaction(
       async (tx) => {
-        const order = ensureReady(
-          await this.deps.repository.lockForLabel(tx, orderId, sellerId),
-          body,
-        );
-        const label = await this.deps.provider.purchaseLabel(this.purchaseInputOf(order, body));
-        return this.ship(tx, order, label);
+        const locked = await this.deps.repository.lockForLabel(tx, orderId, sellerId);
+        return this.attempt(tx, ensureReady(locked, body), body);
       },
       { timeout: LABEL_TRANSACTION_TIMEOUT_MS },
     );
+    if ('failure' in attempt) throw attempt.failure;
+    return attempt.label;
+  }
+
+  private async attempt(
+    tx: Transaction,
+    order: LabelOrderRecord,
+    body: PurchaseLabelBody,
+  ): Promise<LabelAttempt> {
+    try {
+      return { label: await this.ship(tx, order, await this.labelOf(order, body)) };
+    } catch (error) {
+      return this.keepPaidLabel(tx, order, error);
+    }
+  }
+
+  // A etiqueta já foi paga: guarda o id e confirma a transação, para o retry retomá-la sem pagar
+  // outra. O erro só sobe depois do commit.
+  private async keepPaidLabel(
+    tx: Transaction,
+    order: LabelOrderRecord,
+    error: unknown,
+  ): Promise<LabelAttempt> {
+    if (!(error instanceof LabelPaidError)) throw error;
+    await this.deps.repository.recordLabel(tx, order.id, error.labelId);
+    return { failure: error.failure };
+  }
+
+  private labelOf(order: LabelOrderRecord, body: PurchaseLabelBody): Promise<PurchasedLabel> {
+    const { provider } = this.deps;
+    if (order.shippingLabelId) return provider.resumeLabel(order.shippingLabelId);
+    return provider.purchaseLabel(this.purchaseInputOf(order, body));
   }
 
   async printUrl(orderId: string, sellerId: string): Promise<string> {
     const order = await this.deps.repository.findOwned(orderId, sellerId);
-    if (!order?.shippingLabelId) throw new OrderNotFoundError();
+    if (!order?.shippingLabelId || order.status === 'PAID') throw new OrderNotFoundError();
     return this.deps.provider.labelPrintUrl(order.shippingLabelId);
   }
 
@@ -149,17 +186,20 @@ export class ShippingLabelService {
     order: LabelOrderRecord,
     { trackingCode, trackingUrl }: PurchasedLabel,
   ) {
-    await this.deps.mail.send(
-      orderShippedMail({
-        to: order.buyer.email,
-        name: order.buyer.name,
-        cardName: order.listing.card.name,
-        orderCode: formatOrderCode(order.code),
-        shippingMethod: order.shippingMethod,
-        trackingCode,
-        trackingUrl,
-        link: this.deps.orderUrl(order.id),
-      }),
-    );
+    const mail = orderShippedMail({
+      to: order.buyer.email,
+      name: order.buyer.name,
+      cardName: order.listing.card.name,
+      orderCode: formatOrderCode(order.code),
+      shippingMethod: order.shippingMethod,
+      trackingCode,
+      trackingUrl,
+      link: this.deps.orderUrl(order.id),
+    });
+    await this.deps.mail
+      .send(mail)
+      .catch((err: unknown) =>
+        logger.error({ err, orderId: order.id }, 'Falha ao avisar o comprador do envio'),
+      );
   }
 }

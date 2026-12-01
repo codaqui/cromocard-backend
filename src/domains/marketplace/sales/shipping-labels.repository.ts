@@ -53,6 +53,8 @@ export interface ShippingLabelsRepository {
     sellerId: string,
   ): Promise<LabelOrderRecord | null>;
   markShipped(tx: Transaction, shipped: ShippedOrder): Promise<void>;
+  /** Guarda o id da etiqueta já paga, com o pedido ainda `PAID`, para o retry retomá-la. */
+  recordLabel(tx: Transaction, orderId: string, labelId: string): Promise<void>;
   findOwned(orderId: string, sellerId: string): Promise<LabelOrderRecord | null>;
   applyPosting(posting: PostedShipment): Promise<boolean>;
 }
@@ -77,6 +79,10 @@ export class PrismaShippingLabelsRepository implements ShippingLabelsRepository 
       where: { id: orderId },
       data: { status: 'SHIPPED', shippingLabelId: labelId, ...shipment },
     });
+  }
+
+  async recordLabel(tx: Transaction, orderId: string, labelId: string): Promise<void> {
+    await tx.order.update({ where: { id: orderId }, data: { shippingLabelId: labelId } });
   }
 
   findOwned(orderId: string, sellerId: string): Promise<LabelOrderRecord | null> {

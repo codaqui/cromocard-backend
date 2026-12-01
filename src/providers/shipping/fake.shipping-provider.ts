@@ -69,6 +69,11 @@ export class FakeShippingProvider implements ShippingProvider {
     });
   }
 
+  resumeLabel(labelId: string): Promise<PurchasedLabel> {
+    const trackingCode = `FK${labelId.replace(/^fake-/, '').toUpperCase()}BR`;
+    return Promise.resolve({ labelId, trackingCode, trackingUrl: trackingUrlOf(trackingCode) });
+  }
+
   labelPrintUrl(labelId: string): Promise<string> {
     const base = this.config.printBaseUrl ?? 'http://localhost:3000/api/v1/shipping/fake-labels';
     return Promise.resolve(`${base}/${encodeURIComponent(labelId)}`);

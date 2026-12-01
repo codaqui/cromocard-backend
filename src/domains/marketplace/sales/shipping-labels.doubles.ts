@@ -86,6 +86,12 @@ export class InMemoryShippingLabels implements ShippingLabelsRepository {
     return Promise.resolve();
   }
 
+  recordLabel(_tx: Transaction, orderId: string, labelId: string): Promise<void> {
+    const order = this.orders.find(({ id }) => id === orderId);
+    if (order) order.shippingLabelId = labelId;
+    return Promise.resolve();
+  }
+
   findOwned(orderId: string, sellerId: string): Promise<StoredLabelOrder | null> {
     const order = this.orders.find(
       (stored) =>
