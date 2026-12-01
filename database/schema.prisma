@@ -954,6 +954,7 @@ model UserAlbum {
   albumId            String    @map("album_id") @db.Uuid
   isFavorite         Boolean   @default(false) @map("is_favorite")
   progressPercentage Decimal   @default(0) @map("progress_percentage") @db.Decimal(5, 2)
+  showMissingOnShare Boolean   @default(true) @map("show_missing_on_share")
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(6)
