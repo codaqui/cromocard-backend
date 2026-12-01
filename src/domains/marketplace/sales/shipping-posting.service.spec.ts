@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { logger } from '@/config/logger';
 import {
   FAKE_WEBHOOK_SECRET,
   FakeShippingProvider,
@@ -134,6 +135,22 @@ describe('simulação local da postagem (R12)', () => {
     expect(
       localPostingFor({ SHIPPING_DRIVER: 'melhor-envio', NODE_ENV: 'development' }, applier),
     ).toBeUndefined();
+    vi.useRealTimers();
+  });
+
+  it('registra no log a falha da postagem simulada, sem deixar a promessa rejeitada solta', async () => {
+    vi.useFakeTimers();
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    const applier = { apply: vi.fn().mockRejectedValue(new Error('banco fora do ar')) };
+
+    simulateLocalPosting(applier, 1000)('fake-1');
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(error).toHaveBeenCalledWith(
+      expect.objectContaining({ labelId: 'fake-1' }),
+      'Falha ao simular a postagem',
+    );
+    error.mockRestore();
     vi.useRealTimers();
   });
 });

@@ -1,3 +1,5 @@
+import { logger } from '@/config/logger';
+
 import type { PostingNotice } from './shipping-posting.service';
 
 export const LOCAL_POSTING_DELAY_MS = 5000;
@@ -14,7 +16,9 @@ export interface ShippingRuntime {
 export function simulateLocalPosting(applier: PostingApplier, delayMs = LOCAL_POSTING_DELAY_MS) {
   return (labelId: string): void => {
     setTimeout(() => {
-      void applier.apply({ labelId, postedAt: new Date(), trackingCode: null });
+      applier
+        .apply({ labelId, postedAt: new Date(), trackingCode: null })
+        .catch((err: unknown) => logger.error({ err, labelId }, 'Falha ao simular a postagem'));
     }, delayMs);
   };
 }
