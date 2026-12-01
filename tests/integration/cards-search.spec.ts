@@ -50,6 +50,19 @@ async function createCard(data: CardData) {
 }
 
 const albums = { copa2026: '', copa2022: '' };
+const BATCH = `Lote ${RUN_ID}`;
+
+async function createBatch(albumId: string, prefix: string, total: number) {
+  const cards = await prisma.card.createManyAndReturn({
+    data: Array.from({ length: total }, (_, index) => ({
+      name: `${prefix} ${BATCH} ${String(index).padStart(2, '0')}`,
+      albumId,
+      categoryId: created.category,
+    })),
+    select: { id: true },
+  });
+  created.cards.push(...cards.map(({ id }) => id));
+}
 
 beforeAll(async () => {
   const category = await prisma.category.create({
@@ -79,6 +92,8 @@ beforeAll(async () => {
   });
   await createCard({ name: `E ${TERM} excluída`, albumId: albums.copa2026, deletedAt: new Date() });
   await createCard({ name: `F ${TERM} inativo`, albumId: inactive });
+  await createBatch(albums.copa2022, 'A', 22);
+  await createBatch(albums.copa2026, 'Z', 2);
 });
 
 afterAll(async () => {
@@ -118,6 +133,14 @@ describe('GET /api/v1/cards/search', () => {
     const res = await search({ q: TERM, albumId: albums.copa2026 });
 
     expect(names(res)).toEqual([`B ${TERM}`, `A ${TERM}`, `C ${TERM} avulsa`]);
+  });
+
+  it('CA10: com mais de 20 cartas, para em 20 e põe as do álbum aberto primeiro', async () => {
+    const res = await search({ q: BATCH, albumId: albums.copa2026 });
+
+    const found = names(res);
+    expect(found).toHaveLength(20);
+    expect(found.slice(0, 3)).toEqual([`Z ${BATCH} 00`, `Z ${BATCH} 01`, `A ${BATCH} 00`]);
   });
 
   it('CA4: sem correspondência devolve a lista vazia', async () => {
