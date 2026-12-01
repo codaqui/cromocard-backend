@@ -27,7 +27,6 @@ function isSigned(rawBody: Buffer, signature: string | undefined, secret: string
   return received.length === expected.length && timingSafeEqual(received, expected);
 }
 
-/** Corpo assinado que não é JSON vira `undefined`, e o evento é ignorado com 200 em vez de 500. */
 function jsonOf(rawBody: Buffer): unknown {
   try {
     return JSON.parse(rawBody.toString('utf8'));
