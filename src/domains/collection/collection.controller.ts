@@ -1,11 +1,12 @@
 import type { Request, Response } from 'express';
 
 import { getAuthenticatedUser } from '@/shared/middlewares/authenticate';
-import { ok, okWithMeta } from '@/shared/utils/http-response';
+import { noContent, ok, okWithMeta } from '@/shared/utils/http-response';
 
 import type { CollectionAlbumsService } from './collection-albums.service';
 import type { CollectionService } from './collection.service';
 import {
+  collectionAlbumParamsSchema,
   listCollectionAlbumsQuerySchema,
   listCollectionCardsQuerySchema,
 } from './collection.validator';
@@ -29,5 +30,11 @@ export class CollectionController {
   listAlbums = async (req: Request, res: Response): Promise<void> => {
     const { sort } = listCollectionAlbumsQuerySchema.parse(req.query);
     ok(res, await this.albums.listAlbums(getAuthenticatedUser(req).id, sort));
+  };
+
+  removeAlbum = async (req: Request, res: Response): Promise<void> => {
+    const { albumId } = collectionAlbumParamsSchema.parse(req.params);
+    await this.albums.removeAlbum(getAuthenticatedUser(req).id, albumId);
+    noContent(res);
   };
 }

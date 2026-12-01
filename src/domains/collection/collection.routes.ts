@@ -12,6 +12,7 @@ export function createCollectionRoutes(controller: CollectionController): Router
   router.get('/me/summary', controller.getSummary);
   router.get('/me/cards', controller.listCards);
   router.get('/me/albums', controller.listAlbums);
+  router.delete('/me/albums/:albumId', controller.removeAlbum);
 
   return router;
 }
