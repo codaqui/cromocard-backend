@@ -83,6 +83,11 @@ describe('GET /api/v1/sellers', () => {
     expect(await sellerNames()).toEqual([`${marker}_trocas`]);
   });
 
+  it('R3: o sublinhado do nome de usuário é literal, não um coringa', async () => {
+    expect(await sellerNames(`${marker}_tro`)).toEqual([`${marker}_trocas`]);
+    expect(await sellerNames(`${marker}_t_ocas`)).toEqual([]);
+  });
+
   it('CA2: sem vendedor com o termo, a lista vem vazia', async () => {
     const res = await searchSellers(`${marker}zzz`);
 

@@ -2,6 +2,7 @@ import { type Prisma, type PrismaClient } from '@/generated/prisma/client';
 import { UserRole, UserStatus } from '@/generated/prisma/enums';
 import { toSkipTake } from '@/shared/utils/pagination';
 import { notDeleted } from '@/shared/utils/soft-delete';
+import { containsInsensitive } from '@/shared/utils/text-search';
 
 import { publicListingWhere } from './public-listings.repository';
 import { primaryAddressSelect } from './seller-location';
@@ -12,7 +13,7 @@ function sellersWhere(term: string): Prisma.UserWhereInput {
     ...notDeleted,
     role: UserRole.SELLER,
     status: UserStatus.ACTIVE,
-    username: { contains: term, mode: 'insensitive' },
+    username: containsInsensitive(term),
     listings: { some: publicListingWhere },
   };
 }
