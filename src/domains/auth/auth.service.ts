@@ -15,6 +15,7 @@ import { verifyEmailMail } from '@/providers/mail/templates/verify-email.mail';
 
 import {
   AccountDeletedError,
+  AccountNotDeletedError,
   AccountSuspendedError,
   DeletedAccountEmailError,
   EmailAlreadyRegisteredError,
@@ -36,6 +37,7 @@ import type {
   LoginInput,
   RegisterInput,
   ResetPasswordInput,
+  RestoreInput,
 } from './auth.validator';
 
 export interface AccountCredentials {
@@ -75,6 +77,7 @@ export interface AuthUsers {
   markEmailVerified(id: string): Promise<void>;
   changePassword(id: string, passwordHash: string, tx?: Transaction): Promise<void>;
   recordLogin(id: string, ipAddress: string | undefined): Promise<void>;
+  restore(id: string): Promise<void>;
 }
 
 export interface EmailLinkSettings {
@@ -339,6 +342,36 @@ export class AuthService {
     assertCanSignIn(account);
     await this.deps.users.recordLogin(account.id, context.ipAddress);
     return this.startSession(account, this.refreshExpiry(rememberMe), context);
+  }
+
+  /** Reativa a conta excluída e já entra, com as mesmas checagens do login (CCD052, R10 e L7). */
+  async restore(input: RestoreInput, context: SessionContext): Promise<AuthSession> {
+    const account = await this.findRestorableAccount(input);
+    if (!account.deletedAt) throw new AccountNotDeletedError();
+
+    const restored = { ...account, deletedAt: null };
+    assertCanSignIn(restored);
+    await this.deps.users.restore(account.id);
+    await this.deps.users.recordLogin(account.id, context.ipAddress);
+    return this.startSession(restored, this.refreshExpiry(input.rememberMe), context);
+  }
+
+  private async findRestorableAccount(input: RestoreInput): Promise<AccountCredentials> {
+    if ('idToken' in input) return this.findGoogleAccount(input.idToken);
+
+    const account = await this.deps.users.findCredentialsByLogin(input.login);
+    const matches = await passwordMatches(account, input.password);
+    if (!account || !matches) throw new InvalidCredentialsError();
+    return account;
+  }
+
+  private async findGoogleAccount(idToken: string): Promise<AccountCredentials> {
+    const profile = await this.deps.googleVerifier.verify(idToken);
+    if (!profile) throw new InvalidGoogleTokenError();
+
+    const account = await this.deps.users.findCredentialsByGoogleId(profile.sub);
+    if (!account) throw new InvalidCredentialsError();
+    return account;
   }
 
   async refresh(refreshToken: string | undefined, context: SessionContext): Promise<AuthSession> {

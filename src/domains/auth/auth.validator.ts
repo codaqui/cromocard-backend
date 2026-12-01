@@ -63,7 +63,11 @@ export const resetPasswordSchema = z.object({
   password: passwordSchema,
 });
 
+/** Reativa com as mesmas credenciais do login: senha ou o id_token do Google (CCD052, L7 e L12). */
+export const restoreSchema = z.union([loginSchema, googleLoginSchema]);
+
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type GoogleLoginInput = z.infer<typeof googleLoginSchema>;
+export type RestoreInput = z.infer<typeof restoreSchema>;

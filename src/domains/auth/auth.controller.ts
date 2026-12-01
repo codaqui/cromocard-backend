@@ -10,6 +10,7 @@ import {
   registerSchema,
   resendVerificationSchema,
   resetPasswordSchema,
+  restoreSchema,
   verifyEmailSchema,
 } from './auth.validator';
 
@@ -49,6 +50,11 @@ export class AuthController {
   loginWithGoogle = async (req: Request, res: Response): Promise<void> => {
     const input = googleLoginSchema.parse(req.body);
     this.sendSession(res, await this.authService.loginWithGoogle(input, sessionContext(req)));
+  };
+
+  restore = async (req: Request, res: Response): Promise<void> => {
+    const input = restoreSchema.parse(req.body);
+    this.sendSession(res, await this.authService.restore(input, sessionContext(req)));
   };
 
   refresh = async (req: Request, res: Response): Promise<void> => {

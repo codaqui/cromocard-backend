@@ -19,6 +19,7 @@ function buildController(): AuthController {
   return {
     login: noopHandler,
     loginWithGoogle: noopHandler,
+    restore: noopHandler,
     refresh: noopHandler,
     logout: noopHandler,
     register: noopHandler,

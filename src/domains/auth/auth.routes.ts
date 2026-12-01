@@ -20,6 +20,7 @@ export function createAuthRoutes(controller: AuthController): Router {
     controller.login,
   );
   router.post('/google', rateLimitRequests(loginLimit), controller.loginWithGoogle);
+  router.post('/restore', rateLimitRequests(loginLimit), controller.restore);
   router.post('/refresh', controller.refresh);
   router.post('/logout', controller.logout);
   router.post('/register', rateLimitRequests(registerLimit), controller.register);

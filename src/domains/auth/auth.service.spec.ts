@@ -12,6 +12,7 @@ import { InMemoryMailProvider } from '@/providers/mail/memory.mail-provider';
 
 import {
   AccountDeletedError,
+  AccountNotDeletedError,
   AccountSuspendedError,
   DeletedAccountEmailError,
   EmailAlreadyRegisteredError,
@@ -151,6 +152,12 @@ class InMemoryUsers implements AuthUsers {
     const account = buildAccount({ name, email, passwordHash, role, emailVerified: false });
     this.accounts.push(account);
     return Promise.resolve(account);
+  }
+
+  restore(id: string): Promise<void> {
+    const account = this.accounts.find((stored) => stored.id === id);
+    if (account) account.deletedAt = null;
+    return Promise.resolve();
   }
 
   markEmailVerified(id: string): Promise<void> {
@@ -436,6 +443,75 @@ describe('AuthService', () => {
       const session = await loginWithGoogle();
 
       expect(users.recordedLogins).toEqual([{ id: session.user.id, ipAddress: context.ipAddress }]);
+    });
+  });
+
+  describe('restore (CCD052)', () => {
+    const deletedAt = new Date('2026-11-30T12:00:00Z');
+    const byPassword = { login: 'ana@cromocard.dev', password: PASSWORD, rememberMe: false };
+    const byGoogle = { idToken: 'id-token-valido', rememberMe: true };
+
+    it('CA6: reativa a conta excluída pela senha e já inicia a sessão', async () => {
+      const account = buildAccount({ deletedAt });
+      users.accounts = [account];
+
+      const session = await service.restore(byPassword, context);
+
+      expect(account.deletedAt).toBeNull();
+      expect(session.user).toEqual({ id: account.id, name: account.name, role: 'CUSTOMER' });
+      expect(authRepository.tokens).toHaveLength(1);
+      expect(users.recordedLogins).toEqual([{ id: account.id, ipAddress: context.ipAddress }]);
+    });
+
+    it('L7: reativa a conta Google com o id_token do Google', async () => {
+      const account = buildAccount({ deletedAt, passwordHash: null, googleId: 'google-sub' });
+      users.accounts = [account];
+
+      const session = await service.restore(byGoogle, context);
+
+      expect(account.deletedAt).toBeNull();
+      expect(session.persistent).toBe(true);
+    });
+
+    it('recusa senha errada com a mensagem genérica, sem reativar', async () => {
+      const account = buildAccount({ deletedAt });
+      users.accounts = [account];
+
+      await expect(
+        service.restore({ ...byPassword, password: 'Senha@Errada1' }, context),
+      ).rejects.toBeInstanceOf(InvalidCredentialsError);
+      expect(account.deletedAt).toBe(deletedAt);
+    });
+
+    it('recusa id_token inválido do Google', async () => {
+      await expect(
+        service.restore({ idToken: 'outro', rememberMe: false }, context),
+      ).rejects.toBeInstanceOf(InvalidGoogleTokenError);
+    });
+
+    it('recusa o Google sem conta vinculada com a mensagem genérica', async () => {
+      await expect(service.restore(byGoogle, context)).rejects.toBeInstanceOf(
+        InvalidCredentialsError,
+      );
+    });
+
+    it('responde 409 ACCOUNT_NOT_DELETED para conta ativa', async () => {
+      users.accounts = [buildAccount()];
+
+      await expect(service.restore(byPassword, context)).rejects.toBeInstanceOf(
+        AccountNotDeletedError,
+      );
+    });
+
+    it('mantém as checagens do login: conta suspensa não reativa', async () => {
+      const account = buildAccount({ deletedAt, status: 'SUSPENDED' });
+      users.accounts = [account];
+
+      await expect(service.restore(byPassword, context)).rejects.toBeInstanceOf(
+        AccountSuspendedError,
+      );
+      expect(account.deletedAt).toBe(deletedAt);
+      expect(authRepository.tokens).toHaveLength(0);
     });
   });
 
