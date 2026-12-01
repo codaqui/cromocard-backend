@@ -127,7 +127,7 @@ const sellerListingActionsPaths: RouteConfig[] = [
       ...commonErrors,
       422: {
         description:
-          'INVALID_LISTING_STATUS ou ACCOUNT_RESTRICTED: conta de recebimento com restrição',
+          'INVALID_LISTING_STATUS ou ACCOUNT_RESTRICTED: conta de recebimento fora de READY',
       },
     },
   },
