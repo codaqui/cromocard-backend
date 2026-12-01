@@ -8,7 +8,11 @@ import {
   type Pause,
 } from './melhor-envio.client';
 import { insuranceValueInReais } from './melhor-envio.insurance';
-import { LABEL_FAILURE_MESSAGE, ShippingLabelRejectedError } from './shipping.errors';
+import {
+  LABEL_FAILURE_MESSAGE,
+  LabelPaidError,
+  ShippingLabelRejectedError,
+} from './shipping.errors';
 import type {
   AgencyQuery,
   LabelPurchaseInput,
@@ -117,8 +121,20 @@ export class MelhorEnvioLabels {
   async purchase(input: LabelPurchaseInput): Promise<PurchasedLabel> {
     const { id } = this.parse(cartSchema, await this.labelStep('/cart', cartBodyOf(input)));
     await this.labelStep('/shipment/checkout', { orders: [id] });
-    this.ensureGenerated(id, await this.labelStep('/shipment/generate', { orders: [id] }));
-    return this.trackingOf(id);
+    return this.finish(id);
+  }
+
+  resume(labelId: string): Promise<PurchasedLabel> {
+    return this.finish(labelId);
+  }
+
+  private async finish(id: string): Promise<PurchasedLabel> {
+    try {
+      this.ensureGenerated(id, await this.labelStep('/shipment/generate', { orders: [id] }));
+      return await this.trackingOf(id);
+    } catch (error) {
+      throw new LabelPaidError(id, error instanceof Error ? error : new Error(String(error)));
+    }
   }
 
   async printUrl(labelId: string): Promise<string> {

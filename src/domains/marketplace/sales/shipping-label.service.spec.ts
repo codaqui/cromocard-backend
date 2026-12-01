@@ -6,7 +6,11 @@ import {
   FAKE_LABEL_REJECTION,
   FAKE_ZIP_CODE_LABEL_REJECTED,
 } from '@/providers/shipping/fake.shipping-provider';
-import { ShippingLabelRejectedError } from '@/providers/shipping/shipping.errors';
+import {
+  LabelPaidError,
+  ShippingLabelRejectedError,
+  ShippingProviderError,
+} from '@/providers/shipping/shipping.errors';
 import { ValidationError } from '@/shared/errors/http-errors';
 
 import { elisaSender, NOW } from './sales.doubles';
@@ -39,6 +43,16 @@ describe('ShippingLabelService.purchase (CCD109)', () => {
     });
     expect(mail.sent[0]?.text).toContain(label.trackingCode);
     expect(mail.sent[0]?.text).toContain('#PED-00042');
+  });
+
+  it('CA3: se o e-mail ao comprador falhar, a etiqueta continua comprada e nada sobe como erro', async () => {
+    const { service, repository, mail } = labelServiceWith([storedLabelOrder()]);
+    const send = vi.spyOn(mail, 'send').mockRejectedValue(new Error('SMTP fora do ar'));
+
+    await expect(service.purchase('charizard', 'elisa', {})).resolves.toBeDefined();
+    await vi.waitFor(() => expect(send).toHaveBeenCalled());
+
+    expect(repository.orders[0]).toMatchObject({ status: 'SHIPPED' });
   });
 
   it('CA18: devolve o fim do prazo para postar e o serviço do frete', async () => {
@@ -96,7 +110,6 @@ describe('ShippingLabelService.purchase (CCD109)', () => {
 
   it.each([
     ['já enviado', { status: 'SHIPPED' as const, shippingLabelId: 'ord-1' }],
-    ['pago, mas já com etiqueta', { shippingLabelId: 'ord-1' }],
     ['cancelado', { status: 'CANCELED' as const }],
   ])('CA7: responde 422 ao pedido %s, sem comprar outra etiqueta', async (_case, overrides) => {
     const { service, provider } = labelServiceWith([storedLabelOrder(overrides)]);
@@ -106,6 +119,63 @@ describe('ShippingLabelService.purchase (CCD109)', () => {
       InvalidOrderStatusError,
     );
     expect(purchase).not.toHaveBeenCalled();
+  });
+
+  describe('etiqueta paga e geração que falhou (revisão do #64)', () => {
+    const paidThenFailed = () => new LabelPaidError('fake-paga', new ShippingProviderError('fora'));
+
+    it('guarda o id da etiqueta paga, mantém o pedido Pago e devolve o erro depois do commit', async () => {
+      const { service, repository, provider, mail } = labelServiceWith([storedLabelOrder()]);
+      vi.spyOn(provider, 'purchaseLabel').mockRejectedValueOnce(paidThenFailed());
+
+      const error = await failureOf(service.purchase('charizard', 'elisa', {}));
+
+      expect(error).toBeInstanceOf(ShippingProviderError);
+      expect(repository.orders[0]).toMatchObject({ status: 'PAID', shippingLabelId: 'fake-paga' });
+      expect(mail.sent).toEqual([]);
+    });
+
+    it('o retry retoma a etiqueta paga, sem comprar outra, e só então o pedido fica Enviado', async () => {
+      const { service, repository, provider, mail } = labelServiceWith([storedLabelOrder()]);
+      const purchase = vi.spyOn(provider, 'purchaseLabel').mockRejectedValueOnce(paidThenFailed());
+      await failureOf(service.purchase('charizard', 'elisa', {}));
+
+      await service.purchase('charizard', 'elisa', {});
+
+      expect(purchase).toHaveBeenCalledTimes(1);
+      expect(repository.orders[0]).toMatchObject({
+        status: 'SHIPPED',
+        shippingLabelId: 'fake-paga',
+      });
+      expect(mail.sent).toHaveLength(1);
+    });
+
+    it('no retry de um pedido da Jadlog não pede a agência de novo, porque a etiqueta já está paga', async () => {
+      const { service, provider } = labelServiceWith([
+        { ...jadlogOrder(), shippingLabelId: 'fake-paga' },
+      ]);
+      const resume = vi.spyOn(provider, 'resumeLabel');
+
+      await expect(service.purchase('jadlog', 'elisa', {})).resolves.toBeDefined();
+      expect(resume).toHaveBeenCalledWith('fake-paga');
+    });
+
+    it('outro erro do provider (antes do pagamento) desfaz tudo e não guarda etiqueta', async () => {
+      const { service, repository, provider } = labelServiceWith([storedLabelOrder()]);
+      vi.spyOn(provider, 'purchaseLabel').mockRejectedValueOnce(new ShippingProviderError('fora'));
+
+      await failureOf(service.purchase('charizard', 'elisa', {}));
+
+      expect(repository.orders[0]).toMatchObject({ status: 'PAID', shippingLabelId: null });
+    });
+
+    it('o link de impressão de uma etiqueta ainda não concluída responde 404', async () => {
+      const { service } = labelServiceWith([storedLabelOrder({ shippingLabelId: 'fake-paga' })]);
+
+      await expect(service.printUrl('charizard', 'elisa')).rejects.toBeInstanceOf(
+        OrderNotFoundError,
+      );
+    });
   });
 
   it('CA10: a segunda compra do mesmo pedido recebe 422 e o provider compra uma etiqueta só', async () => {
