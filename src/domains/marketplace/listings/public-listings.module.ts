@@ -11,16 +11,14 @@ import { registerPublicListingsDocs } from './public-listings.swagger';
 
 export { publicListingWhere } from './public-listing-visibility';
 
+export const publicListingsService = new PublicListingsService({
+  repository: new PrismaPublicListingsRepository(prisma),
+  prices: listingsService,
+  categoryRoots: categoryRootsService,
+});
+
 export const publicListingsModule: DomainModule = {
   basePath: '/listings',
-  router: createPublicListingsRoutes(
-    new PublicListingsController(
-      new PublicListingsService({
-        repository: new PrismaPublicListingsRepository(prisma),
-        prices: listingsService,
-        categoryRoots: categoryRootsService,
-      }),
-    ),
-  ),
+  router: createPublicListingsRoutes(new PublicListingsController(publicListingsService)),
   registerDocs: registerPublicListingsDocs,
 };

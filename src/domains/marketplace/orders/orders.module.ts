@@ -56,7 +56,7 @@ export const orderPaymentsService = new OrderPaymentsService({
   listings: listingPurchaseService,
   transaction: runInTransaction,
   mail: mailProvider,
-  orderUrl: (orderId) => `${env.FRONTEND_URL}/pedidos/${orderId}`,
+  orderUrl: () => `${env.FRONTEND_URL}/vendedor/pedidos`,
   logger,
 });
 
