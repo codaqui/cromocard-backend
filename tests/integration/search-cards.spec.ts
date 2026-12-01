@@ -79,6 +79,11 @@ async function createCatalog() {
   await createCard('Lionel Rascunho', { number: '12', status: 'DRAFT' });
   await createCard('Lionel Excluído', { number: '13', deletedAt: new Date() });
   await createCard('Lionel Inativo', { albumId: inactive.id });
+  const pokemon = await prisma.category.create({
+    data: { name: `Pokémon ${RUN_ID}`, slug: `pkm-${RUN_ID}` },
+  });
+  created.categories.push(pokemon.id);
+  await createCard('Pikachu', { albumId: null, categoryId: pokemon.id });
 }
 
 beforeAll(async () => {
@@ -105,7 +110,11 @@ describe('GET /api/v1/search/cards', () => {
       `Lionel Scaloni ${RUN_ID}`,
     ]);
     expect(body.meta.pageSize).toBe(8);
-    expect(await namesOf({ q: RUN_ID })).toHaveLength(2);
+    expect(await namesOf({ q: RUN_ID })).toEqual([
+      `Lionel Messi ${RUN_ID}`,
+      `Lionel Scaloni ${RUN_ID}`,
+      `Pikachu ${RUN_ID}`,
+    ]);
   });
 
   it('CA2: acha a carta pelo número no mesmo campo', async () => {
