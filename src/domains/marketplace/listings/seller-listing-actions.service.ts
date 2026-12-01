@@ -96,13 +96,13 @@ export class SellerListingActionsService {
     });
   }
 
-  reactivate(key: OwnedListingKey): Promise<SellerListingSummary> {
-    return this.withOwnedListing(key, 'REACTIVATE', async (_listing, tx) => {
-      if (!(await this.deps.sellerAccounts.isReady(key.sellerId))) {
-        throw new ReactivationAccountRestrictedError();
-      }
-      return this.changeStatus(key, ListingStatus.ACTIVE, tx);
-    });
+  async reactivate(key: OwnedListingKey): Promise<SellerListingSummary> {
+    if (!(await this.deps.sellerAccounts.isReady(key.sellerId))) {
+      throw new ReactivationAccountRestrictedError();
+    }
+    return this.withOwnedListing(key, 'REACTIVATE', (_listing, tx) =>
+      this.changeStatus(key, ListingStatus.ACTIVE, tx),
+    );
   }
 
   private withOwnedListing<T>(

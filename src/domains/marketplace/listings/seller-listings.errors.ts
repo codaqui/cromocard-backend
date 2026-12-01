@@ -59,6 +59,6 @@ export class ListingHasOpenOrdersError extends BusinessRuleError {
 
 export class ReactivationAccountRestrictedError extends BusinessRuleError {
   constructor() {
-    super('Não foi possível reativar: sua conta está com restrição', 'STRIPE_ACCOUNT_NOT_READY');
+    super('Não foi possível reativar: sua conta está com restrição', 'ACCOUNT_RESTRICTED');
   }
 }

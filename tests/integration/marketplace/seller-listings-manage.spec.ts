@@ -326,7 +326,7 @@ describe('POST /api/v1/me/listings/:id/reactivate', () => {
 
     expect(res.status).toBe(422);
     expect(res.body).toMatchObject({
-      error: 'STRIPE_ACCOUNT_NOT_READY',
+      error: 'ACCOUNT_RESTRICTED',
       message: 'Não foi possível reativar: sua conta está com restrição',
     });
     expect((await listingOf(id)).status).toBe('PAUSED');
