@@ -1,6 +1,6 @@
 import { z } from '@/lib/zod';
 import { paginationQuerySchema } from '@/shared/utils/pagination';
-import { warningReasonBodySchema } from '@/shared/validators/reason';
+import { shortReasonBodySchema } from '@/shared/validators/reason';
 
 export const ADMIN_ORDER_TABS = [
   'ALL',
@@ -35,7 +35,7 @@ export const listAdminOrdersQuerySchema = paginationQuerySchema.extend({
 
 export const adminOrderIdParamSchema = z.object({ id: z.uuid() });
 
-export const cancelAdminOrderSchema = warningReasonBodySchema;
+export const cancelAdminOrderSchema = shortReasonBodySchema;
 
 export type ListAdminOrdersQuery = z.infer<typeof listAdminOrdersQuerySchema>;
 export type CancelAdminOrderBody = z.infer<typeof cancelAdminOrderSchema>;
