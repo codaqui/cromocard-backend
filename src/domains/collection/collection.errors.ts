@@ -17,3 +17,9 @@ export class CardStatusUnchangedError extends BusinessRuleError {
     super('A carta já está com este status na sua coleção', 'CARD_STATUS_UNCHANGED');
   }
 }
+
+export class SharedAlbumNotFoundError extends NotFoundError {
+  constructor() {
+    super('Álbum não encontrado', 'SHARED_ALBUM_NOT_FOUND');
+  }
+}
