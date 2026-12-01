@@ -1,0 +1,38 @@
+import { CollectionCardStatus } from '@/generated/prisma/enums';
+
+import { CardStatusUnchangedError } from './collection.errors';
+
+/** Quantas unidades o cliente tem da carta: `OWNED` com 1, `DUPLICATE` com 2 ou mais e `MISSING` com 0 (L4). */
+export interface CardHolding {
+  status: CollectionCardStatus;
+  quantity: number;
+}
+
+export interface StoredMarking extends CardHolding {
+  deletedAt: Date | null;
+}
+
+export const NOT_HELD: CardHolding = { status: CollectionCardStatus.MISSING, quantity: 0 };
+
+const DUPLICATE_START_QUANTITY = 2;
+
+const MARKED: Record<CollectionCardStatus, CardHolding> = {
+  OWNED: { status: CollectionCardStatus.OWNED, quantity: 1 },
+  MISSING: NOT_HELD,
+  DUPLICATE: { status: CollectionCardStatus.DUPLICATE, quantity: DUPLICATE_START_QUANTITY },
+};
+
+/** Sem linha, com a linha excluída ou marcada como faltante, a carta conta como faltante com 0 (L3). */
+export function holdingOf(marking: StoredMarking | null): CardHolding {
+  const isHeld = marking && !marking.deletedAt && marking.status !== CollectionCardStatus.MISSING;
+  return isHeld ? { status: marking.status, quantity: marking.quantity } : NOT_HELD;
+}
+
+/**
+ * "Possuo" volta a 1 unidade, "Falta" zera sem confirmação e "Repetida" leva a 2, passando por possuo quando a carta
+ * faltava (R3, R4, R7, R8); o status atual não se marca de novo (R5, R14, R15).
+ */
+export function markAs(current: CardHolding, status: CollectionCardStatus): CardHolding {
+  if (current.status === status) throw new CardStatusUnchangedError();
+  return MARKED[status];
+}
