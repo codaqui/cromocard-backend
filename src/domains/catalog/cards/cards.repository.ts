@@ -1,5 +1,6 @@
+import { visibleCardWhere } from '@/domains/catalog/card-options/visible-card';
 import type { Prisma, PrismaClient } from '@/generated/prisma/client';
-import { CardStatus, PriceSource } from '@/generated/prisma/enums';
+import { PriceSource } from '@/generated/prisma/enums';
 import { notDeleted } from '@/shared/utils/soft-delete';
 
 const named = { select: { id: true, name: true } } as const;
@@ -25,11 +26,7 @@ export interface CardsRepository {
   averageSalePriceSince(cardId: string, since: Date): Promise<Prisma.Decimal | null>;
 }
 
-const publicWhere = (id: string): Prisma.CardWhereInput => ({
-  id,
-  status: CardStatus.ACTIVE,
-  ...notDeleted,
-});
+const publicWhere = (id: string): Prisma.CardWhereInput => ({ id, ...visibleCardWhere });
 
 export class PrismaCardsRepository implements CardsRepository {
   constructor(private readonly prisma: PrismaClient) {}
