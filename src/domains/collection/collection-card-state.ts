@@ -1,6 +1,6 @@
 import { CollectionCardStatus } from '@/generated/prisma/enums';
 
-import { CardStatusUnchangedError } from './collection.errors';
+import { CardNotOwnedError, CardStatusUnchangedError } from './collection.errors';
 
 /** Quantas unidades o cliente tem da carta: `OWNED` com 1, `DUPLICATE` com 2 ou mais e `MISSING` com 0 (L4). */
 export interface CardHolding {
@@ -35,4 +35,11 @@ export function holdingOf(marking: StoredMarking | null): CardHolding {
 export function markAs(current: CardHolding, status: CollectionCardStatus): CardHolding {
   if (current.status === status) throw new CardStatusUnchangedError();
   return MARKED[status];
+}
+
+/** A quantidade só muda na carta possuída (R8); com 2 unidades ou mais, ela é repetida (R3, L2). */
+export function withQuantity(current: CardHolding, quantity: number): CardHolding {
+  if (current.status === CollectionCardStatus.MISSING) throw new CardNotOwnedError();
+  const status = quantity > 1 ? CollectionCardStatus.DUPLICATE : CollectionCardStatus.OWNED;
+  return { status, quantity };
 }

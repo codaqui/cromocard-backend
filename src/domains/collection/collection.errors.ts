@@ -17,3 +17,9 @@ export class CardStatusUnchangedError extends BusinessRuleError {
     super('A carta já está com este status na sua coleção', 'CARD_STATUS_UNCHANGED');
   }
 }
+
+export class CardNotOwnedError extends BusinessRuleError {
+  constructor() {
+    super('Marque a carta como possuída antes de mudar a quantidade', 'CARD_NOT_OWNED');
+  }
+}
