@@ -42,13 +42,14 @@ function searchWhere(term?: string): Prisma.ListingWhereInput {
 }
 
 function filteredWhere(filter: PublicListingsFilter): Prisma.ListingWhereInput {
-  const { conditionId, minPrice, maxPrice } = filter;
+  const { conditionId, sellerId, minPrice, maxPrice } = filter;
   return {
     AND: [
       publicListingWhere,
       categoryWhere(filter.categoryIds),
       searchWhere(filter.q),
       conditionId ? { conditionId } : {},
+      sellerId ? { sellerId } : {},
       { price: { gte: minPrice, lte: maxPrice } },
     ],
   };
