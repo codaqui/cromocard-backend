@@ -91,6 +91,17 @@ describe('ShippingEventsService (CCD109, R21; CCD110, R1 e R22)', () => {
     },
   );
 
+  it('ignora o corpo assinado fora do formato, sem aplicar nem registrar nada', async () => {
+    const { service, postings, deliveries, log } = eventsServiceWith();
+    const body = Buffer.from('não é json');
+
+    await service.receive(body, signShippingWebhook(body, FAKE_WEBHOOK_SECRET));
+
+    expect(postings.apply).not.toHaveBeenCalled();
+    expect(deliveries.apply).not.toHaveBeenCalled();
+    expect(log.info).not.toHaveBeenCalled();
+  });
+
   it('CA2: recusa a assinatura inválida sem chamar a postagem nem a entrega', async () => {
     const { service, postings, deliveries } = eventsServiceWith();
     const { body } = signed('order.delivered', { id: 'fake-1' });
