@@ -95,10 +95,10 @@ async function importErrors(promise: Promise<unknown>): Promise<ErrorDetail[]> {
 }
 
 class CountsCacheSpy implements CardCountsCache {
-  clears = 0;
+  invalidations = 0;
 
-  clear(): void {
-    this.clears += 1;
+  invalidate(): void {
+    this.invalidations += 1;
   }
 }
 
@@ -143,13 +143,13 @@ describe('CatalogImportService', () => {
     ]);
   });
 
-  it('ADR-083: limpa a contagem em cache depois de gravar e não limpa quando o CSV é recusado', async () => {
+  it('ADR-083: invalida a contagem em cache depois de gravar e não invalida quando o CSV é recusado', async () => {
     await importErrors(service.importCards(ADMIN_ID, csv('Copa 2026;3;;;;')));
-    const afterRefusal = cardCountsCache.clears;
+    const afterRefusal = cardCountsCache.invalidations;
 
     await service.importCards(ADMIN_ID, csv('Copa 2026;1;Jogador;;;'));
 
-    expect([afterRefusal, cardCountsCache.clears]).toEqual([0, 1]);
+    expect([afterRefusal, cardCountsCache.invalidations]).toEqual([0, 1]);
   });
 
   it('R13: aceita BOM, linhas em branco, maiúsculas diferentes e colunas opcionais vazias', async () => {
