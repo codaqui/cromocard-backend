@@ -5,11 +5,13 @@ import {
   FAKE_CITY_WITHOUT_AGENCY,
   FAKE_LABEL_REJECTION,
   FAKE_WEBHOOK_SECRET,
+  FAKE_ZIP_CODE_LABEL_PAID_THEN_FAILED,
   FAKE_ZIP_CODE_LABEL_REJECTED,
   FAKE_ZIP_CODE_WITHOUT_SHIPPING,
   FakeShippingProvider,
 } from './fake.shipping-provider';
 import { buyerParty, labelInput } from './shipping.doubles';
+import { LabelPaidError, ShippingProviderError } from './shipping.errors';
 import { signShippingWebhook } from './shipping-webhook';
 import { ShippingLabelRejectedError } from './shipping.errors';
 
@@ -50,6 +52,22 @@ describe('FakeShippingProvider', () => {
     expect(first.trackingUrl).toBe(
       `https://www.melhorrastreio.com.br/rastreio/${first.trackingCode}`,
     );
+  });
+
+  it('CCD109: no CEP de teste a etiqueta é paga e o passo seguinte falha, com o id para o retry', async () => {
+    const provider = new FakeShippingProvider();
+    const input = labelInput({
+      to: {
+        ...buyerParty,
+        address: { ...buyerParty.address, zipCode: FAKE_ZIP_CODE_LABEL_PAID_THEN_FAILED },
+      },
+    });
+
+    const error = await provider.purchaseLabel(input).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(LabelPaidError);
+    expect(error).toMatchObject({ labelId: expect.stringMatching(/^fake-/) as string });
+    expect((error as LabelPaidError).failure).toBeInstanceOf(ShippingProviderError);
   });
 
   it('CCD109: retoma uma etiqueta já paga com o mesmo código de rastreio, sem comprar outra', async () => {

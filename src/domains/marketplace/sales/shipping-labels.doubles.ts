@@ -87,8 +87,11 @@ export class InMemoryShippingLabels implements ShippingLabelsRepository {
   }
 
   recordLabel(_tx: Transaction, orderId: string, labelId: string): Promise<void> {
-    const order = this.orders.find(({ id }) => id === orderId);
-    if (order) order.shippingLabelId = labelId;
+    this.orders
+      .filter(({ id }) => id === orderId)
+      .forEach((order) => {
+        order.shippingLabelId = labelId;
+      });
     return Promise.resolve();
   }
 
