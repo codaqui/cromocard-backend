@@ -17,6 +17,7 @@ import { publicListingsModule } from '@/domains/marketplace/listings/public-list
 import { addressesModule } from '@/domains/users/addresses/addresses.module';
 import { checkoutModule, ordersModule } from '@/domains/marketplace/orders/orders.module';
 import { catalogModule } from '@/domains/catalog/catalog.module';
+import { publicCategoriesModule } from '@/domains/catalog/public-categories.module';
 import {
   cardConditionsModule,
   cardOptionsModule,
@@ -56,6 +57,7 @@ const sharedModules: DomainModule[] = [
   cardsModule,
   cardOptionsModule,
   cardConditionsModule,
+  publicCategoriesModule,
   publicListingsModule,
   listingDetailModule,
   addressesModule,

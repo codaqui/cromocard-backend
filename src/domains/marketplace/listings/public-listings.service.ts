@@ -1,10 +1,13 @@
-import type { CategoryRootsReader } from '@/domains/catalog/category-roots.service';
+import type {
+  CategoryRootsReader,
+  CategorySubtreeReader,
+} from '@/domains/catalog/category-roots.service';
 import type { Clock } from '@/shared/types/clock';
 import { buildPaginationMeta, type Paginated } from '@/shared/utils/pagination';
 import { daysBefore } from '@/shared/utils/time-zone';
 
 import type { CardPricesReader } from './listings.contract';
-import type { PublicListingsRepository } from './public-listings.repository';
+import type { PublicListingsFilter, PublicListingsRepository } from './public-listings.repository';
 import type { ListPublicListingsQuery } from './public-listings.validator';
 import {
   categoryIdOf,
@@ -23,7 +26,7 @@ const presentIds = (ids: (string | null)[]): string[] =>
 export interface PublicListingsDependencies {
   repository: PublicListingsRepository;
   prices: CardPricesReader;
-  categoryRoots: CategoryRootsReader;
+  categoryRoots: CategoryRootsReader & CategorySubtreeReader;
 }
 
 export class PublicListingsService {
@@ -32,13 +35,21 @@ export class PublicListingsService {
     private readonly now: Clock = () => new Date(),
   ) {}
 
-  async listRecent(query: ListPublicListingsQuery): Promise<Paginated<PublicListing>> {
-    const { items, total } = await this.deps.repository.findRecent(query);
+  async list(query: ListPublicListingsQuery): Promise<Paginated<PublicListing>> {
+    const { items, total } = await this.deps.repository.findPage(await this.filterOf(query));
     const roots = await this.deps.categoryRoots.rootsOf(presentIds(items.map(categoryIdOf)));
     return {
       items: items.map((item) => toPublicListing(item, roots)),
       meta: buildPaginationMeta(query, total),
     };
+  }
+
+  private async filterOf({
+    categoryId,
+    ...rest
+  }: ListPublicListingsQuery): Promise<PublicListingsFilter> {
+    if (!categoryId) return rest;
+    return { ...rest, categoryIds: await this.deps.categoryRoots.subtreeOf(categoryId) };
   }
 
   async listMostWanted(): Promise<MostWantedCard[]> {
