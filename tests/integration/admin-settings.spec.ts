@@ -382,7 +382,7 @@ describe('ordem das categorias padrão', () => {
         { name: `${MARKER} direta`, categoryId: categories.pokemon },
       ],
     });
-    // As cartas entram direto no banco, sem o service que limpa o cache da contagem (ADR-083).
+    // As cartas entram direto no banco, sem o service que invalida o cache da contagem (ADR-083): descarta tudo para contar na hora.
     cardCounts.clear();
     await asAdmin().patch('/default-categories', {
       categories: [{ id: categories.pokemon, backImageUrl: null }],
