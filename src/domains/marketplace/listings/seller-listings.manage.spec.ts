@@ -306,11 +306,11 @@ describe('SellerListingActionsService — reactivate', () => {
     });
   });
 
-  it('CA9: conta Stripe fora de READY recusa com STRIPE_ACCOUNT_NOT_READY e o texto da L11', async () => {
+  it('CA9: conta Stripe fora de READY recusa com ACCOUNT_RESTRICTED e o texto da L11', async () => {
     const { service, state } = setup({ listing: listingWith({ status: 'PAUSED' }), ready: false });
 
     await expect(service.reactivate(KEY)).rejects.toMatchObject({
-      code: 'STRIPE_ACCOUNT_NOT_READY',
+      code: 'ACCOUNT_RESTRICTED',
       message: 'Não foi possível reativar: sua conta está com restrição',
     });
     expect(state.listing?.status).toBe('PAUSED');

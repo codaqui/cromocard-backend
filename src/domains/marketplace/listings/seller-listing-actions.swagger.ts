@@ -126,7 +126,8 @@ const sellerListingActionsPaths: RouteConfig[] = [
       200: json('Anúncio reativado', sellerListing),
       ...commonErrors,
       422: {
-        description: 'INVALID_LISTING_STATUS ou STRIPE_ACCOUNT_NOT_READY: conta com restrição',
+        description:
+          'INVALID_LISTING_STATUS ou ACCOUNT_RESTRICTED: conta de recebimento fora de READY',
       },
     },
   },
