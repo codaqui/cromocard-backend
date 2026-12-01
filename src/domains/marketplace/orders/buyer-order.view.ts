@@ -37,6 +37,7 @@ export interface OrderDetail extends OrderRelease {
   timeline: Timeline;
   refunded: boolean;
   refundedAt: Date | null;
+  problemReportedAt: Date | null;
 }
 
 interface CardOfOrder {
@@ -114,6 +115,7 @@ const fieldsOf = (order: OrderDetailRecord) => ({
   trackingUrl: order.trackingUrl,
   cancelReason: order.cancelReason,
   shippingAddress: order.shippingAddress,
+  problemReportedAt: order.problemReportedAt,
 });
 
 const amountsOf = (order: OrderDetailRecord) => ({

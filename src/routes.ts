@@ -32,6 +32,7 @@ import { reportsModule } from '@/domains/admin/reports/reports.module';
 import { publicSettingsModule, settingsModule } from '@/domains/admin/settings/settings.module';
 import { communityAdminModule } from '@/domains/community/community.module';
 import { sellerListingsModule } from '@/domains/marketplace/listings/seller-listings.module';
+import { salesModule, shippingWebhookModule } from '@/domains/marketplace/sales/sales.module';
 import { sellerMetricsModule } from '@/domains/marketplace/seller-metrics/seller-metrics.module';
 import { sellerSalesModule } from '@/domains/marketplace/seller-metrics/seller-sales.module';
 import { uploadsModule } from '@/domains/uploads/uploads.module';
@@ -93,6 +94,8 @@ const sharedModules: DomainModule[] = [
   connectedAccountsModule,
   paymentsWebhookModule,
   sellerListingsModule,
+  salesModule,
+  shippingWebhookModule,
   listingContactModule,
 ];
 

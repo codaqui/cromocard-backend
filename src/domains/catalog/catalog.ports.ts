@@ -6,7 +6,7 @@ export interface CatalogAuditLog {
 }
 
 export interface CardCountsCache {
-  clear(): void;
+  invalidate(): void;
 }
 
 export interface CardUsage {

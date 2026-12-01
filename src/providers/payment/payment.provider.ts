@@ -37,6 +37,17 @@ export interface CreateConnectedAccountInput {
   email: string;
 }
 
+export interface CreateTransferInput {
+  orderId: string;
+  amountInCents: number;
+  destinationAccountId: string;
+  sourceChargeId: string;
+}
+
+export interface CreatedTransfer {
+  transferId: string;
+}
+
 export type PaymentEvent =
   | {
       id: string;
@@ -57,4 +68,5 @@ export interface PaymentProvider {
   createConnectedAccount(input: CreateConnectedAccountInput): Promise<{ id: string }>;
   createOnboardingLink(input: OnboardingLinkInput): Promise<string>;
   getConnectedAccount(accountId: string): Promise<ConnectedAccount>;
+  createTransfer(input: CreateTransferInput): Promise<CreatedTransfer>;
 }
