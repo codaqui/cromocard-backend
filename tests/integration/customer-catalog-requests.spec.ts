@@ -138,7 +138,8 @@ describe('Solicitar cadastro da carta (CCD023)', () => {
   });
 
   it('CA1: grava a carta pendente com o cliente e o admin consegue aprovar pela fila da CCD064', async () => {
-    const res = await send(cardData());
+    // Os opcionais em branco chegam como null, como a tela envia.
+    const res = await send(cardData({ backImageUrl: null, releaseYear: null }));
 
     expect(res.status).toBe(201);
     const created = dataOf<MyRequest>(res);
@@ -149,14 +150,18 @@ describe('Solicitar cadastro da carta (CCD023)', () => {
     });
     const stored = await prisma.catalogRequest.findUniqueOrThrow({ where: { id: created.id } });
     expect(stored).toMatchObject({ requesterId: ids.customer, type: 'CARD', status: 'PENDING' });
-    expect(stored.data).toMatchObject({ categoryId: ids.child, releaseYear: 2026 });
+    expect(stored.data).toMatchObject({
+      categoryId: ids.child,
+      releaseYear: null,
+      backImageUrl: null,
+    });
 
     const approval = await request(app)
       .post(`${ADMIN}/${created.id}/approve`)
       .set(as(tokens.admin));
     expect(approval.status).toBe(200);
     const card = await prisma.card.findFirstOrThrow({ where: { name: `${MARKER} Messi` } });
-    expect(card).toMatchObject({ albumId: ids.album, categoryId: ids.child, releaseYear: 2026 });
+    expect(card).toMatchObject({ albumId: ids.album, categoryId: ids.child, releaseYear: null });
   });
 
   it('CA4: sem a foto do verso, a carta avulsa do vendedor é gravada', async () => {
