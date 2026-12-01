@@ -76,6 +76,13 @@ async function createCards(album: string, names: string[]) {
   }
 }
 
+async function createDraftCard(album: string, name: string) {
+  const card = await prisma.card.create({
+    data: { name: `${MARKER} ${name}`, number: '99', albumId: albumIds[album], status: 'DRAFT' },
+  });
+  cardIds[name] = card.id;
+}
+
 async function addAlbums(user: TestUser, albums: [string, number, number, boolean?][]) {
   const { id } = await prisma.collection.create({ data: { userId: user.id } });
   await prisma.userAlbum.createMany({
@@ -124,6 +131,7 @@ beforeAll(async () => {
   await createAlbum('Removido', 20, null);
   await createCards('Copa do Mundo', ['Messi', 'Neymar', 'Vini', 'Alisson', 'Mbappé']);
   await createCards('Brasileirão', ['Hulk']);
+  await createDraftCard('Brasileirão', 'Rascunho');
   const collectionId = await addAlbums(collector, [
     ['Copa do Mundo', 81.48, 1],
     ['Brasileirão', 81.48, 3],
@@ -136,6 +144,7 @@ beforeAll(async () => {
     ['Vini', 'OWNED', 1, 10],
     ['Alisson', 'MISSING', 0, 1],
     ['Hulk', 'OWNED', 1, 1],
+    ['Rascunho', 'OWNED', 1, 20],
   ]);
   const otherCollectionId = await addAlbums(other, [['Copa do Mundo', 10, 1]]);
   await markCards(otherCollectionId, [['Mbappé', 'OWNED', 1, 1]]);
@@ -145,6 +154,7 @@ beforeAll(async () => {
     ['Messi', 900, 'LISTING'],
     ['Alisson', 400, 'SALE'],
     ['Mbappé', 70, 'SALE'],
+    ['Rascunho', 300, 'SALE'],
   ]);
 });
 
@@ -194,6 +204,18 @@ describe('GET /api/v1/collections/me/albums', () => {
     const { albums } = await albumsOf(collector);
 
     expect(albums.map(({ estimatedValue }) => estimatedValue)).toEqual(['150.00', '0.00', '0.00']);
+  });
+
+  it('R5: a carta em rascunho no catálogo não entra no valor nem nas possuídas do álbum', async () => {
+    const { albums } = await albumsOf(collector);
+
+    expect(albums[1]).toEqual(
+      expect.objectContaining({
+        title: `${MARKER} Brasileirão`,
+        ownedCards: 1,
+        estimatedValue: '0.00',
+      }),
+    );
   });
 
   it('CA11: abre pelos mais recentes', async () => {

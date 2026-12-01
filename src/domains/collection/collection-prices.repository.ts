@@ -1,3 +1,4 @@
+import { visibleCardSql } from '@/domains/catalog/card-options/card-options.module';
 import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 import type { DateRange } from '@/shared/utils/time-zone';
 
@@ -51,7 +52,7 @@ export class PrismaCollectionPrices implements CollectionPrices {
     const rows = await this.prisma.$queryRaw<AlbumCentsRow[]>`
       SELECT c.album_id::text AS "albumId", SUM(avg_price.cents)::bigint AS cents
         FROM collection_cards cc
-        JOIN cards c ON c.id = cc.card_id AND c.deleted_at IS NULL
+        JOIN cards c ON c.id = cc.card_id AND ${visibleCardSql('c')}
         JOIN albums a ON a.id = c.album_id AND a.deleted_at IS NULL
         JOIN user_albums ua ON ua.album_id = a.id
                            AND ua.collection_id = cc.collection_id
