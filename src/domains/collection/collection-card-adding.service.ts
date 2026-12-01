@@ -27,24 +27,33 @@ interface AddingKey extends CardOwnerKey {
   collectionId: string;
 }
 
-const ADDED: CardHolding = { status: CollectionCardStatus.OWNED, quantity: 1 };
+export interface CardAddition extends CardOwnerKey {
+  quantity: number;
+}
 
-/** A carta faltante, excluída ou sem linha entra como possuída com 1 unidade; a que já está na coleção não soma (L2). */
-function addedTo(current: CardHolding): CardHolding {
+const statusFor = (quantity: number) =>
+  quantity > 1 ? CollectionCardStatus.DUPLICATE : CollectionCardStatus.OWNED;
+
+/**
+ * A carta faltante, excluída ou sem linha entra com a quantidade informada: 1 é possuída, 2 ou mais é repetida (CCD036,
+ * R6); a que já está na coleção não soma (CCD022, L2).
+ */
+function addedTo(current: CardHolding, quantity: number): CardHolding {
   if (current.status !== CollectionCardStatus.MISSING) throw new CardAlreadyInCollectionError();
-  return ADDED;
+  return { status: statusFor(quantity), quantity };
 }
 
 export class CollectionCardAddingService {
   constructor(private readonly deps: CollectionCardAddingServiceDeps) {}
 
   /** Põe o álbum da carta na coleção, trava a linha dele, grava a carta e recalcula o progresso na mesma transação. */
-  async add({ userId, cardId }: CardOwnerKey): Promise<CardAddingResult> {
+  async add({ userId, cardId, quantity }: CardAddition): Promise<CardAddingResult> {
     const { id: collectionId } = await this.deps.collections.findOrCreateByUserId(userId);
     return this.deps.runInTransaction(async (tx) => {
       const scope = await this.prepareAlbum({ userId, cardId, collectionId }, tx);
       const cardKey = { collectionId, cardId };
-      const holding = addedTo(holdingOf(await this.deps.cards.findMarking(cardKey, tx)));
+      const current = holdingOf(await this.deps.cards.findMarking(cardKey, tx));
+      const holding = addedTo(current, quantity);
       await this.deps.cards.saveMarking(cardKey, holding, tx);
       const album = scope && (await this.recalculate(scope, tx));
       return { card: { cardId, ...holding }, album };

@@ -148,7 +148,8 @@ beforeEach(() => {
   });
 });
 
-const add = (userId: string, cardId: string) => service.add({ userId, cardId });
+const add = (userId: string, cardId: string, quantity = 1) =>
+  service.add({ userId, cardId, quantity });
 const markingOf = (userId: string, cardId: string) =>
   repository.markings.get(keyOf(collectionOf(userId), cardId));
 
@@ -259,6 +260,48 @@ describe('CollectionCardAddingService.add', () => {
     expect(collectionsCreated).toEqual([BRUNO]);
     expect(result.album?.counts).toEqual({ all: 54, owned: 1, missing: 53, duplicateCards: 0 });
     expect(markingOf(ANA, copaCard(50))).toBeUndefined();
+  });
+});
+
+describe('CollectionCardAddingService.add com a quantidade (CCD036)', () => {
+  it('CA1: com 2 unidades a carta entra como DUPLICATE, conta como repetida e o progresso sobe', async () => {
+    const result = await add(ANA, copaCard(50), 2);
+
+    expect(result.card).toEqual({ cardId: copaCard(50), status: 'DUPLICATE', quantity: 2 });
+    expect(result.album).toMatchObject({
+      progressPercentage: 81.48,
+      counts: { owned: 44, duplicateCards: 1 },
+    });
+  });
+
+  it('CA9: com 3 unidades a carta entra como DUPLICATE com 3', async () => {
+    const result = await add(ANA, copaCard(50), 3);
+
+    expect(markingOf(ANA, copaCard(50))).toEqual({
+      status: 'DUPLICATE',
+      quantity: 3,
+      deletedAt: null,
+    });
+    expect(result.card.quantity).toBe(3);
+  });
+
+  it('R10: a linha excluída volta com o status e a quantidade novos', async () => {
+    repository.mark(ANA, copaCard(50), { status: 'OWNED', quantity: 1, deletedAt: REMOVED_AT });
+
+    await add(ANA, copaCard(50), 4);
+
+    expect(markingOf(ANA, copaCard(50))).toEqual({
+      status: 'DUPLICATE',
+      quantity: 4,
+      deletedAt: null,
+    });
+  });
+
+  it('CA2: a carta que já está na coleção continua com 409, qualquer que seja a quantidade', async () => {
+    await expect(add(ANA, copaCard(1), 3)).rejects.toMatchObject({
+      code: 'CARD_ALREADY_IN_COLLECTION',
+    });
+    expect(markingOf(ANA, copaCard(1))).toMatchObject({ status: 'OWNED', quantity: 1 });
   });
 });
 
