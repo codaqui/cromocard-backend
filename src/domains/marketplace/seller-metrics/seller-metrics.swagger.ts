@@ -2,7 +2,7 @@ import type { OpenAPIRegistry, RouteConfig } from '@asteasolutions/zod-to-openap
 
 import { z } from '@/lib/zod';
 
-import { topCardsQuerySchema } from './seller-metrics.validator';
+import { TOP_CARDS_SORTS, topCardsQuerySchema } from './seller-metrics.validator';
 
 const money = z.string().openapi({ example: '6400.00' });
 
@@ -25,7 +25,7 @@ const topCardsResponse = z.object({
   ),
   meta: z.object({
     limit: z.number().int(),
-    sort: z.enum(['revenue', 'units']),
+    sort: z.enum(TOP_CARDS_SORTS),
     hasSalesEver: z.boolean(),
   }),
 });
