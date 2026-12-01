@@ -80,6 +80,28 @@ describe('SellerSalesService.getSummary', () => {
     expect(daily.at(-1)?.date).toBe('2026-11-30');
   });
 
+  it('R5: a série não pula nem repete dia na troca do horário de verão', async () => {
+    const { service } = setup();
+
+    const { daily } = await summaryOf(service, {
+      from: '2018-11-03T23:30:00-03:00',
+      to: '2018-11-04T12:00:00-03:00',
+    });
+
+    expect(daily.map(({ date }) => date)).toEqual(['2018-11-03', '2018-11-04']);
+  });
+
+  it('R5: um intervalo invertido não prende a série num laço sem fim', async () => {
+    const { service } = setup();
+
+    const { daily } = await service.getSummary(SELLER, {
+      from: '2026-11-30T00:00:00-03:00',
+      to: '2026-11-01T00:00:00-03:00',
+    });
+
+    expect(daily).toHaveLength(5 * 366 + 1);
+  });
+
   it('CA13: o melhor dia é o de maior faturamento, e hoje traz as vendas do dia', async () => {
     const { service } = setup({
       current: [day('2026-11-10', 200, 2), day('2026-11-28', 300, 1), day('2026-11-30', 100, 3)],

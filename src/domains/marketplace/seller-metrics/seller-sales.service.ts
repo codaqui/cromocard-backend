@@ -1,5 +1,5 @@
 import { fromCents } from '@/domains/marketplace/shared/platform-fee';
-import { BRASILIA_TIME_ZONE, DAY_IN_MS, type DateRange } from '@/shared/utils/time-zone';
+import { BRASILIA_TIME_ZONE, type DateRange } from '@/shared/utils/time-zone';
 
 import { resolveSellerPeriod } from './seller-metrics.period';
 import type { DailySales, SellerSalesRepository } from './seller-metrics.repository';
@@ -34,11 +34,19 @@ const dayFormat = new Intl.DateTimeFormat('en-CA', {
 
 const dayOf = (instant: Date) => dayFormat.format(instant);
 
+const MAX_DAYS = 5 * 366 + 1;
+
+function nextDay(day: string): string {
+  const date = new Date(`${day}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+}
+
 function daysWithin({ from, to }: DateRange): string[] {
   const last = dayOf(to);
   const days = [dayOf(from)];
-  for (let at = from.getTime() + DAY_IN_MS; days.at(-1) !== last; at += DAY_IN_MS) {
-    days.push(dayOf(new Date(at)));
+  while (days.at(-1) !== last && days.length < MAX_DAYS) {
+    days.push(nextDay(days.at(-1) ?? last));
   }
   return days;
 }
