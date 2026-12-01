@@ -24,3 +24,4 @@ export const cardConditionsModule: DomainModule = {
 };
 
 export { activeCardWhere } from './active-card';
+export { visibleCardSql, visibleCardWhere } from './visible-card';
