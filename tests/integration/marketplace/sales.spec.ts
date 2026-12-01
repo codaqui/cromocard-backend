@@ -10,6 +10,7 @@ import {
   FAKE_LABEL_REJECTION,
   FAKE_WEBHOOK_SECRET,
   FAKE_ZIP_CODE_LABEL_PAID_THEN_FAILED,
+  FAKE_ZIP_CODE_LABEL_PAID_THEN_REJECTED,
   FAKE_ZIP_CODE_LABEL_REJECTED,
 } from '@/providers/shipping/fake.shipping-provider';
 import { signShippingWebhook } from '@/providers/shipping/shipping-webhook';
@@ -28,10 +29,12 @@ let elisa: TestUser;
 let semFone: TestUser;
 let fabio: TestUser;
 let ana: TestUser;
+let semCpf: TestUser;
 let listingId: string;
 let anaAddress: string;
 let rejectedAddress: string;
 let paidThenFailedAddress: string;
+let paidThenRejectedAddress: string;
 
 const ids = {
   paid: '',
@@ -92,7 +95,9 @@ beforeAll(async () => {
   ana = await fixtures.createUser('ana', 'CUSTOMER', {
     name: `Ana Beatriz ${marker} Lima`,
     cpf: randomCpf(),
+    phone: '11987654321',
   });
+  semCpf = await fixtures.createUser('semcpf', 'CUSTOMER', { phone: '11912345678' });
   await Promise.all([elisa, semFone, fabio].map((seller) => fixtures.createAddress(seller)));
   anaAddress = await fixtures.createAddress(ana, { zipCode: '01304-001' });
   rejectedAddress = await fixtures.createAddress(ana, {
@@ -101,6 +106,10 @@ beforeAll(async () => {
   });
   paidThenFailedAddress = await fixtures.createAddress(ana, {
     zipCode: FAKE_ZIP_CODE_LABEL_PAID_THEN_FAILED,
+    isPrimary: false,
+  });
+  paidThenRejectedAddress = await fixtures.createAddress(ana, {
+    zipCode: FAKE_ZIP_CODE_LABEL_PAID_THEN_REJECTED,
     isPrimary: false,
   });
   listingId = await fixtures.createListing(elisa);
@@ -262,6 +271,41 @@ describe('POST /api/v1/sales/:id/shipping-label', () => {
 
     expect(results.map(({ status }) => status).sort()).toEqual([200, 422]);
     expect(mailsToAna().length).toBe(before + 1);
+  });
+
+  it('CA8: a compra da etiqueta pede login e recusa o cliente', async () => {
+    const orderId = await createOrder(elisa, { createdAt: hoursAgo(9) });
+    const path = `/api/v1/sales/${orderId}/shipping-label`;
+
+    expect((await request(app).post(path).send({})).status).toBe(401);
+    expect((await asUser(ana, request(app).post(path)).send({})).status).toBe(403);
+    expect(await orderOf(orderId)).toMatchObject({ status: 'PAID', shippingLabelId: null });
+  });
+
+  it('CA24: o comprador sem CPF recebe 422 com o campo que falta, e o pedido continua Pago', async () => {
+    const orderId = await createOrder(elisa, { buyerId: semCpf.id, createdAt: hoursAgo(7) });
+
+    const res = await purchase(elisa, orderId);
+
+    expect(res.status).toBe(422);
+    expect(res.body).toMatchObject({
+      error: 'BUYER_DATA_REQUIRED',
+      details: [{ field: 'cpf' }],
+    });
+    expect(await orderOf(orderId)).toMatchObject({ status: 'PAID', shippingLabelId: null });
+  });
+
+  it('CA25: a etiqueta paga e recusada na geração é solta, e o pedido continua Pago sem etiqueta', async () => {
+    const orderId = await createOrder(elisa, {
+      shippingAddressId: paidThenRejectedAddress,
+      createdAt: hoursAgo(8),
+    });
+
+    const res = await purchase(elisa, orderId);
+
+    expect(res.status).toBe(422);
+    expect(res.body).toMatchObject({ error: 'SHIPPING_LABEL_REJECTED' });
+    expect(await orderOf(orderId)).toMatchObject({ status: 'PAID', shippingLabelId: null });
   });
 
   it('CA5: a recusa traz o motivo e o pedido continua Pago', async () => {

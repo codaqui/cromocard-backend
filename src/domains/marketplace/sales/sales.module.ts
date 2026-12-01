@@ -3,6 +3,7 @@ import { logger } from '@/config/logger';
 import { prisma } from '@/lib/prisma';
 import { runInTransaction } from '@/lib/transaction';
 import { mailProvider } from '@/providers/mail/mail.factory';
+import { MELHOR_ENVIO_LABEL_MAX_MS } from '@/providers/shipping/melhor-envio.labels';
 import { createShippingProvider } from '@/providers/shipping/shipping.factory';
 import type { DomainModule } from '@/shared/types/domain-module';
 
@@ -21,6 +22,7 @@ import { createShippingWebhookRoutes, SHIPPING_BASE_PATH } from './shipping-webh
 const shippingProvider = createShippingProvider();
 const labelsRepository = new PrismaShippingLabelsRepository(prisma);
 const now = () => new Date();
+const LABEL_DATABASE_MARGIN_MS = 5_000;
 
 const postingService = new ShippingPostingService({
   repository: labelsRepository,
@@ -38,6 +40,7 @@ const labelService = new ShippingLabelService({
   repository: labelsRepository,
   provider: shippingProvider,
   transaction: runInTransaction,
+  transactionTimeoutMs: MELHOR_ENVIO_LABEL_MAX_MS + LABEL_DATABASE_MARGIN_MS,
   mail: mailProvider,
   orderUrl: (orderId) => `${env.FRONTEND_URL}/pedidos/${orderId}`,
   now,

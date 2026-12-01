@@ -22,6 +22,24 @@ describe('orderShippedMail (CCD109, R7)', () => {
     expect(mail.text).toContain('https://www.melhorrastreio.com.br/rastreio/AA123456789BR');
   });
 
+  it('CA26: sem rastreio, avisa que o código chega na postagem e não mostra o link', () => {
+    const withoutTracking = orderShippedMail({
+      to: 'ana@cromocard.dev',
+      name: 'Ana',
+      cardName: 'Charizard VMAX',
+      orderCode: '#PED-00042',
+      shippingMethod: 'Correios SEDEX',
+      trackingCode: null,
+      trackingUrl: null,
+      link: 'https://cromocard.dev/pedidos/1',
+    });
+
+    expect(withoutTracking.text).toContain('o código de rastreio chega quando a carta for postada');
+    expect(withoutTracking.text).not.toContain('Acompanhe a entrega');
+    expect(withoutTracking.html).not.toContain('Acompanhar a entrega');
+    expect(withoutTracking.html).toContain('https://cromocard.dev/pedidos/1');
+  });
+
   it('escapa o HTML do nome', () => {
     expect(mail.html).toContain('Ana &#60;Beatriz&#62;');
     expect(mail.html).not.toContain('<Beatriz>');
