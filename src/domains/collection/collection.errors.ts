@@ -17,3 +17,9 @@ export class CardStatusUnchangedError extends BusinessRuleError {
     super('A carta já está com este status na sua coleção', 'CARD_STATUS_UNCHANGED');
   }
 }
+
+export class AlbumHasNoMarkingsError extends BusinessRuleError {
+  constructor() {
+    super('O álbum não tem nenhuma carta marcada para resetar', 'ALBUM_HAS_NO_MARKINGS');
+  }
+}
