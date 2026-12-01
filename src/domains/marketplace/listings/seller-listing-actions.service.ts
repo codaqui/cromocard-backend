@@ -97,12 +97,11 @@ export class SellerListingActionsService {
   }
 
   async reactivate(key: OwnedListingKey): Promise<SellerListingSummary> {
-    if (!(await this.deps.sellerAccounts.isReady(key.sellerId))) {
-      throw new ReactivationAccountRestrictedError();
-    }
-    return this.withOwnedListing(key, 'REACTIVATE', (_listing, tx) =>
-      this.changeStatus(key, ListingStatus.ACTIVE, tx),
-    );
+    const accountReady = await this.deps.sellerAccounts.isReady(key.sellerId);
+    return this.withOwnedListing(key, 'REACTIVATE', async (_listing, tx) => {
+      if (!accountReady) throw new ReactivationAccountRestrictedError();
+      return this.changeStatus(key, ListingStatus.ACTIVE, tx);
+    });
   }
 
   private withOwnedListing<T>(

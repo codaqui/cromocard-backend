@@ -64,7 +64,7 @@ const sellerListingActionsPaths: RouteConfig[] = [
     summary:
       'Edita condição, preço, quantidade, descrição e fotos do anúncio; a carta não muda (CCD085)',
     description:
-      'O corpo é completo: condição, preço e quantidade são obrigatórios. Sem `description`, a descrição não muda; com texto vazio, ela é apagada. Sem `photoUrls`, as fotos não mudam.',
+      'Substitui os dados editáveis: conditionId, price e availableQuantity são obrigatórios. description e photoUrls são opcionais: ausentes não mudam, description vazia apaga o texto e photoUrls substitui as fotos na ordem enviada.',
     request: {
       ...request,
       body: { content: { 'application/json': { schema: updateListingSchema } } },
