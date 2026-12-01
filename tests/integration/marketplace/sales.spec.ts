@@ -10,6 +10,7 @@ import type { InMemoryMailProvider } from '@/providers/mail/memory.mail-provider
 import {
   FAKE_LABEL_REJECTION,
   FAKE_WEBHOOK_SECRET,
+  FAKE_ZIP_CODE_LABEL_PAID_THEN_FAILED,
   FAKE_ZIP_CODE_LABEL_REJECTED,
 } from '@/providers/shipping/fake.shipping-provider';
 import { signShippingWebhook } from '@/providers/shipping/shipping-webhook';
@@ -31,6 +32,7 @@ let ana: TestUser;
 let listingId: string;
 let anaAddress: string;
 let rejectedAddress: string;
+let paidThenFailedAddress: string;
 
 const ids = {
   paid: '',
@@ -96,6 +98,10 @@ beforeAll(async () => {
   anaAddress = await fixtures.createAddress(ana, { zipCode: '01304-001' });
   rejectedAddress = await fixtures.createAddress(ana, {
     zipCode: FAKE_ZIP_CODE_LABEL_REJECTED,
+    isPrimary: false,
+  });
+  paidThenFailedAddress = await fixtures.createAddress(ana, {
+    zipCode: FAKE_ZIP_CODE_LABEL_PAID_THEN_FAILED,
     isPrimary: false,
   });
   listingId = await fixtures.createListing(elisa);
@@ -268,6 +274,31 @@ describe('POST /api/v1/sales/:id/shipping-label', () => {
       details: [{ field: 'reason', message: FAKE_LABEL_REJECTION }],
     });
     expect(await orderOf(ids.rejected)).toMatchObject({ status: 'PAID', shippingLabelId: null });
+  });
+
+  it('CA10: se a etiqueta já paga falha ao gerar, o retry retoma a mesma etiqueta sem comprar outra', async () => {
+    const orderId = await createOrder(elisa, {
+      shippingAddressId: paidThenFailedAddress,
+      createdAt: hoursAgo(6),
+    });
+    const before = mailsToAna().length;
+
+    const failed = await purchase(elisa, orderId);
+
+    expect(failed.status).toBe(502);
+    const paid = await orderOf(orderId);
+    expect(paid).toMatchObject({ status: 'PAID' });
+    expect(paid.shippingLabelId).toMatch(/^fake-/);
+    expect(mailsToAna().length).toBe(before);
+
+    const retried = await purchase(elisa, orderId);
+
+    expect(retried.status).toBe(200);
+    expect(await orderOf(orderId)).toMatchObject({
+      status: 'SHIPPED',
+      shippingLabelId: paid.shippingLabelId,
+    });
+    expect(mailsToAna().length).toBe(before + 1);
   });
 
   it('CA20: o vendedor sem telefone recebe 422 com o campo que falta', async () => {

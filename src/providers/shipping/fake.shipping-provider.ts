@@ -1,5 +1,6 @@
 import {
   LABEL_FAILURE_MESSAGE,
+  LabelPaidError,
   ShippingLabelRejectedError,
   ShippingProviderError,
 } from './shipping.errors';
@@ -20,6 +21,8 @@ import { digitsOfZipCode } from './zip-code';
 
 export const FAKE_ZIP_CODE_WITHOUT_SHIPPING = '69900000';
 export const FAKE_ZIP_CODE_LABEL_REJECTED = '69900001';
+/** CEP em que a etiqueta é paga e o passo seguinte falha, para testar a retomada sem pagar de novo. */
+export const FAKE_ZIP_CODE_LABEL_PAID_THEN_FAILED = '69900002';
 export const FAKE_LABEL_REJECTION = 'A transportadora não atende o CEP de destino.';
 export const FAKE_AGENCY_REQUIRED = 'Informe a agência de postagem da Jadlog.';
 export const FAKE_CITY_WITHOUT_AGENCY = 'Boa Vista';
@@ -69,6 +72,10 @@ export class FakeShippingProvider implements ShippingProvider {
     this.purchased += 1;
     const sequence = `${Date.now().toString(36)}${this.purchased}`;
     const trackingCode = `FK${sequence.toUpperCase()}BR`;
+    if (digitsOfZipCode(input.to.address.zipCode) === FAKE_ZIP_CODE_LABEL_PAID_THEN_FAILED) {
+      const failure = new ShippingProviderError(LABEL_FAILURE_MESSAGE);
+      return Promise.reject(new LabelPaidError(`fake-${sequence}`, failure));
+    }
     return Promise.resolve({
       labelId: `fake-${sequence}`,
       trackingCode,
