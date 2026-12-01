@@ -4,6 +4,7 @@ import { quoteWithMelhorEnvio } from './melhor-envio.quote';
 import { shipmentEventFromSignedBody } from './shipping-webhook';
 import type {
   AgencyQuery,
+  LabelCancellation,
   LabelPurchaseInput,
   PurchasedLabel,
   ShipmentEvent,
@@ -47,5 +48,9 @@ export class MelhorEnvioShippingProvider implements ShippingProvider {
 
   parseShipmentEvent(rawBody: Buffer, signature: string | undefined): ShipmentEvent | null {
     return shipmentEventFromSignedBody(rawBody, signature, this.config.webhookSecret);
+  }
+
+  cancelLabel(labelId: string): Promise<LabelCancellation> {
+    return this.labels.cancel(labelId);
   }
 }

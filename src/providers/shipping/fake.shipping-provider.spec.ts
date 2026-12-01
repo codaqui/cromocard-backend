@@ -4,6 +4,8 @@ import {
   FAKE_AGENCY_REQUIRED,
   FAKE_CITY_WITHOUT_AGENCY,
   FAKE_LABEL_REJECTION,
+  FAKE_OFFLINE_LABEL_SUFFIX,
+  FAKE_POSTED_LABEL_SUFFIX,
   FAKE_WEBHOOK_SECRET,
   FAKE_ZIP_CODE_LABEL_PAID_THEN_FAILED,
   FAKE_ZIP_CODE_LABEL_REJECTED,
@@ -11,9 +13,12 @@ import {
   FakeShippingProvider,
 } from './fake.shipping-provider';
 import { buyerParty, labelInput } from './shipping.doubles';
-import { LabelPaidError, ShippingProviderError } from './shipping.errors';
 import { signShippingWebhook } from './shipping-webhook';
-import { ShippingLabelRejectedError } from './shipping.errors';
+import {
+  LabelPaidError,
+  ShippingLabelRejectedError,
+  ShippingProviderError,
+} from './shipping.errors';
 
 const quote = (toZipCode: string) =>
   new FakeShippingProvider().quote({
@@ -160,5 +165,20 @@ describe('FakeShippingProvider', () => {
         signShippingWebhook(body, FAKE_WEBHOOK_SECRET),
       ),
     ).toEqual({ type: 'delivered', labelId: 'fake-1', at: new Date('2026-11-22T18:40:00Z') });
+  });
+
+  it('CCD111 CA23: cancela a etiqueta comum e não cancela a já postada', async () => {
+    const provider = new FakeShippingProvider();
+
+    await expect(provider.cancelLabel('fake-abc1')).resolves.toBe('CANCELED');
+    await expect(provider.cancelLabel(`fake-abc2${FAKE_POSTED_LABEL_SUFFIX}`)).resolves.toBe(
+      'NOT_CANCELLABLE',
+    );
+  });
+
+  it('CCD111 CA23: simula o Melhor Envio fora do ar', async () => {
+    await expect(
+      new FakeShippingProvider().cancelLabel(`fake-abc3${FAKE_OFFLINE_LABEL_SUFFIX}`),
+    ).rejects.toBeInstanceOf(ShippingProviderError);
   });
 });

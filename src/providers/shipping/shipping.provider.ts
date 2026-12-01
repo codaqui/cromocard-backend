@@ -95,6 +95,8 @@ export type ShipmentUpdate = ShipmentPosted | ShipmentDelivered;
 
 export type ShipmentEvent = ShipmentUpdate | ShipmentIgnored;
 
+export type LabelCancellation = 'CANCELED' | 'NOT_CANCELLABLE';
+
 export interface ShippingQuoteProvider {
   quote(input: ShippingQuoteInput): Promise<ShippingOption[]>;
 }
@@ -105,6 +107,8 @@ export interface ShippingLabelProvider {
   labelPrintUrl(labelId: string): Promise<string>;
   agencies(query: AgencyQuery): Promise<ShippingAgency[]>;
   parseShipmentEvent(rawBody: Buffer, signature: string | undefined): ShipmentEvent | null;
+  /** Cancela a etiqueta ainda não postada; a já postada volta `NOT_CANCELLABLE`. */
+  cancelLabel(labelId: string): Promise<LabelCancellation>;
 }
 
 export type ShippingProvider = ShippingQuoteProvider & ShippingLabelProvider;

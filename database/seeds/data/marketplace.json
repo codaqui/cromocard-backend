@@ -221,6 +221,15 @@
       "status": "ACTIVE"
     },
     {
+      "key": "elisa-charizard-shiny",
+      "seller": "elisa",
+      "card": "charizard-vmax-shiny",
+      "condition": "near-mint",
+      "price": "1750.00",
+      "quantity": 0,
+      "status": "CLOSED"
+    },
+    {
       "key": "helena-pikachu",
       "seller": "helena",
       "card": "pikachu",
@@ -335,7 +344,7 @@
       "changedHoursAgo": 26,
       "shippedHoursAgo": 26,
       "trackingCode": "AA100200300BR",
-      "labelId": "seed-label-enviado-mbappe"
+      "labelId": "seed-label-enviado-mbappe-postada"
     },
     {
       "key": "entregue-hoje-pikachu",
@@ -367,7 +376,11 @@
       "shippedHoursAgo": 120,
       "deliveredHoursAgo": 72,
       "trackingCode": "AA100200302BR",
-      "labelId": "seed-label-entregue-3d-neymar"
+      "labelId": "seed-label-entregue-3d-neymar",
+      "problem": {
+        "description": "A carta chegou com a borda dobrada e o protetor rasgado.",
+        "reportedHoursAgo": 48
+      }
     },
     {
       "key": "entregue-10d-vinicius",
@@ -383,7 +396,8 @@
       "shippedHoursAgo": 300,
       "deliveredHoursAgo": 240,
       "trackingCode": "AA100200303BR",
-      "labelId": "seed-label-entregue-10d-vinicius"
+      "labelId": "seed-label-entregue-10d-vinicius",
+      "releaseFailedHoursAgo": 1
     },
     {
       "key": "enviado-messi-elisa",
@@ -604,6 +618,23 @@
       "releasedHoursAgo": 780,
       "trackingCode": "PB135792468BR",
       "labelId": "seed-label-elisa-antigo"
+    },
+    {
+      "key": "carla-entregue-charizard-shiny",
+      "listing": "elisa-charizard-shiny",
+      "buyer": "carla",
+      "address": "carla-casa",
+      "shipping": "38.40",
+      "status": "DELIVERED",
+      "method": "CREDIT_CARD",
+      "payment": "APPROVED",
+      "paidHoursAgo": 100,
+      "changedHoursAgo": 30,
+      "shippingMethod": "Correios SEDEX",
+      "shippedHoursAgo": 80,
+      "deliveredHoursAgo": 30,
+      "trackingCode": "AA555666777BR",
+      "labelId": "seed-label-carla-entregue-charizard-shiny"
     },
     {
       "key": "destaque-charizard-sv107",
