@@ -476,7 +476,7 @@ describe('StripePaymentProvider.refund (CCD111)', () => {
       .mockResolvedValue({ id: 're_123', status: 'succeeded' } as never);
 
     await expect(provider.refund(refund)).resolves.toEqual({ refundId: 're_123' });
-    expect(list).toHaveBeenCalledWith({ charge: 'ch_123', limit: 1 });
+    expect(list).toHaveBeenCalledWith({ charge: 'ch_123', limit: 100 });
     expect(create).toHaveBeenCalledWith(
       { charge: 'ch_123', amount: 178840, metadata: { orderId: 'pedido-1' } },
       { idempotencyKey: 'refund-pedido-1' },
@@ -495,11 +495,46 @@ describe('StripePaymentProvider.refund (CCD111)', () => {
 
   it('CA25: reaproveita o reembolso aceito que já existe na cobrança, sem criar outro', async () => {
     vi.spyOn(stripe.refunds, 'list').mockResolvedValue({
-      data: [{ id: 're_antigo', status: 'succeeded' }],
+      data: [
+        {
+          id: 're_antigo',
+          status: 'succeeded',
+          amount: refund.amountInCents,
+          metadata: { orderId: refund.orderId },
+        },
+      ],
     } as never);
     const create = vi.spyOn(stripe.refunds, 'create');
 
     await expect(provider.refund(refund)).resolves.toEqual({ refundId: 're_antigo' });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('CA25: acha o reembolso do pedido mesmo atrás de outros reembolsos da cobrança', async () => {
+    vi.spyOn(stripe.refunds, 'list').mockResolvedValue({
+      data: [
+        { id: 're_falhou', status: 'failed', amount: 100, metadata: {} },
+        {
+          id: 're_nosso',
+          status: 'pending',
+          amount: refund.amountInCents,
+          metadata: { orderId: refund.orderId },
+        },
+      ],
+    } as never);
+    const create = vi.spyOn(stripe.refunds, 'create');
+
+    await expect(provider.refund(refund)).resolves.toEqual({ refundId: 're_nosso' });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('recusa com PAYMENT_PROVIDER_ERROR quando a cobrança já tem um reembolso parcial de outra origem, em vez de marcar o total como devolvido', async () => {
+    vi.spyOn(stripe.refunds, 'list').mockResolvedValue({
+      data: [{ id: 're_painel', status: 'succeeded', amount: 5000, metadata: {} }],
+    } as never);
+    const create = vi.spyOn(stripe.refunds, 'create');
+
+    await expect(provider.refund(refund)).rejects.toBeInstanceOf(PaymentProviderError);
     expect(create).not.toHaveBeenCalled();
   });
 

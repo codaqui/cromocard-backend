@@ -67,9 +67,18 @@ const rejectAsProviderError = (error: unknown): never => {
 };
 
 const ACCEPTED_REFUND_STATUSES: readonly (string | null)[] = ['succeeded', 'pending'];
+const REFUND_LIST_LIMIT = 100;
 
 const isAcceptedRefund = (refund: Stripe.Refund) =>
   ACCEPTED_REFUND_STATUSES.includes(refund.status);
+
+function unrelatedRefundOf(refund: Stripe.Refund): PaymentProviderError {
+  logger.warn(
+    { provider: 'stripe', refundId: refund.id, refundAmount: refund.amount },
+    'A cobrança já tem um reembolso aceito que não é deste pedido',
+  );
+  return new PaymentProviderError();
+}
 
 function refusedRefundOf(refund: Stripe.Refund): PaymentProviderError {
   logger.warn(
@@ -236,7 +245,7 @@ export class StripePaymentProvider implements PaymentProvider {
   }
 
   async refund(input: RefundInput): Promise<CreatedRefund> {
-    const existing = await this.acceptedRefundOf(input.chargeId);
+    const existing = await this.acceptedRefundOf(input);
     if (existing) return { refundId: existing };
     const refund = await this.stripe.refunds
       .create(
@@ -252,10 +261,25 @@ export class StripePaymentProvider implements PaymentProvider {
     return { refundId: refund.id };
   }
 
-  private async acceptedRefundOf(chargeId: string): Promise<string | undefined> {
+  /**
+   * Reaproveita só o reembolso aceito do próprio pedido, com o mesmo valor. Outro reembolso aceito na
+   * cobrança (por exemplo um parcial feito no painel da Stripe) não pode passar por "já reembolsado".
+   */
+  private async acceptedRefundOf({
+    chargeId,
+    orderId,
+    amountInCents,
+  }: RefundInput): Promise<string | undefined> {
     const refunds = await this.stripe.refunds
-      .list({ charge: chargeId, limit: 1 })
+      .list({ charge: chargeId, limit: REFUND_LIST_LIMIT })
       .catch(rejectAsProviderError);
-    return refunds.data.filter(isAcceptedRefund)[0]?.id;
+    const accepted = refunds.data.filter(isAcceptedRefund);
+    const ours = accepted.find(
+      (refund) => refund.amount === amountInCents && refund.metadata?.orderId === orderId,
+    );
+    if (ours) return ours.id;
+    const [other] = accepted;
+    if (other) throw unrelatedRefundOf(other);
+    return undefined;
   }
 }
