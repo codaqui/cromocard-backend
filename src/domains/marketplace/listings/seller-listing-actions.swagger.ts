@@ -74,6 +74,10 @@ const sellerListingActionsPaths: RouteConfig[] = [
           'VALIDATION_ERROR: preço inválido, condição ausente, quantidade fora de 1 a 99, mais de 4 fotos ou foto de outro vendedor',
       },
       ...commonErrors,
+      404: {
+        description:
+          'LISTING_NOT_FOUND: inexistente, excluído ou de outro vendedor; CARD_CONDITION_NOT_FOUND: condição fora do catálogo',
+      },
       422: { description: 'INVALID_LISTING_STATUS: só anúncio ativo ou pausado' },
     },
   },
