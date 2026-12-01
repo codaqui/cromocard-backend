@@ -103,9 +103,9 @@ jobs:
         run: npm run test:integration
 
       - name: Cobertura dos arquivos alterados (mínimo de 90%, ADR-060)
-        # No PR de release (develop -> main) o diff é o projeto inteiro, e cada arquivo já passou por esta regra no PR
-        # de feature que o levou para a develop.
-        if: github.event_name == 'pull_request' && github.base_ref != 'main'
+        # Nas promoções (develop -> homolog -> main) o diff é o projeto inteiro, e cada arquivo já passou por esta regra
+        # no PR de feature que o levou para a develop. O hotfix (hotfix/* -> main) não passou e continua medido.
+        if: github.event_name == 'pull_request' && !contains(fromJSON('["develop", "homolog"]'), github.head_ref)
         env:
           BASE_REF: origin/${{ github.base_ref }}
         run: bash .github/scripts/coverage-changed-files.sh "$BASE_REF"
