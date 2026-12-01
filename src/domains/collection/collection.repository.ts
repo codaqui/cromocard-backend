@@ -52,6 +52,7 @@ export interface CollectionRepository {
   findActiveAlbums(collectionId: string): Promise<ActiveAlbum[]>;
   countMarksByAlbum(collectionId: string): Promise<AlbumMarks[]>;
   findOwnedCardIds(collectionId: string): Promise<string[]>;
+  countOwnedSince(collectionId: string, since: Date): Promise<number>;
 }
 
 export function activeAlbumsOf(collectionId: string) {
@@ -119,6 +120,18 @@ export class PrismaCollectionRepository implements CollectionRepository {
        WHERE cc.collection_id = ${collectionId}::uuid
          AND cc.deleted_at IS NULL
        GROUP BY c.album_id`;
+  }
+
+  countOwnedSince(collectionId: string, since: Date): Promise<number> {
+    return this.prisma.collectionCard.count({
+      where: {
+        collectionId,
+        ...notDeleted,
+        status: { in: OWNED_STATUSES },
+        updatedAt: { gte: since },
+        card: activeCardsOf(collectionId),
+      },
+    });
   }
 
   async findOwnedCardIds(collectionId: string): Promise<string[]> {
