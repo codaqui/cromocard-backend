@@ -207,6 +207,15 @@ describe('GET /api/v1/search', () => {
     expect(names.join(' ')).not.toMatch(/admin|suspenso|inativo/i);
   });
 
+  it('L2: % e _ no termo valem como texto, não como curinga', async () => {
+    for (const q of [`%${TERM.slice(1)}`, `_${TERM.slice(1)}`]) {
+      const { data } = (await get('', { q })).body as SearchBody;
+
+      expect(data.counts).toEqual({ cards: 0, users: 0, groups: 0, albums: 0 });
+      expect(data.listings).toEqual([]);
+    }
+  });
+
   it('CA7: termo sem resultado devolve as listas vazias e as contagens zeradas', async () => {
     const { data } = (await get('', { q: `nada ${TERM}` })).body as SearchBody;
 

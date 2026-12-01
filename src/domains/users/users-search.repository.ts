@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from '@/generated/prisma/client';
 import { OrderStatus, UserRole, UserStatus } from '@/generated/prisma/enums';
 import { type PaginationQuery, toSkipTake } from '@/shared/utils/pagination';
 import { notDeleted } from '@/shared/utils/soft-delete';
+import { containsInsensitive } from '@/shared/utils/text-search';
 
 const userResultSelect = {
   id: true,
@@ -25,7 +26,7 @@ const searchableUserWhere = (q: string): Prisma.UserWhereInput => ({
   ...notDeleted,
   status: UserStatus.ACTIVE,
   role: { in: [UserRole.CUSTOMER, UserRole.SELLER] },
-  username: { contains: q, mode: 'insensitive' },
+  username: containsInsensitive(q),
 });
 
 export class PrismaUsersSearchRepository implements UsersSearchRepository {

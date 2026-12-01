@@ -2,6 +2,7 @@ import { activeCardWhere } from '@/domains/catalog/card-options/active-card';
 import type { Prisma, PrismaClient } from '@/generated/prisma/client';
 import { AlbumStatus } from '@/generated/prisma/enums';
 import { toSkipTake } from '@/shared/utils/pagination';
+import { containsInsensitive } from '@/shared/utils/text-search';
 
 import type { SearchCatalogQuery } from './cards.validator';
 
@@ -26,10 +27,8 @@ export interface CatalogSearchRepository {
   findPage(filter: CatalogSearchFilter): Promise<{ items: CatalogCard[]; total: number }>;
 }
 
-const insensitive = (term: string) => ({ contains: term, mode: 'insensitive' as const });
-
 const termWhere = (q?: string): Prisma.CardWhereInput =>
-  q ? { OR: [{ name: insensitive(q) }, { number: insensitive(q) }] } : {};
+  q ? { OR: [{ name: containsInsensitive(q) }, { number: containsInsensitive(q) }] } : {};
 
 function categoryWhere(categoryIds?: string[]): Prisma.CardWhereInput {
   if (!categoryIds) return {};

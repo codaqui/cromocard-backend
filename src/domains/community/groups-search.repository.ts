@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from '@/generated/prisma/client';
 import { GroupStatus } from '@/generated/prisma/enums';
 import { type PaginationQuery, toSkipTake } from '@/shared/utils/pagination';
 import { notDeleted } from '@/shared/utils/soft-delete';
+import { containsInsensitive } from '@/shared/utils/text-search';
 
 const groupResultSelect = {
   id: true,
@@ -23,7 +24,7 @@ export interface GroupsSearchRepository {
 const searchableGroupWhere = (q: string): Prisma.GroupWhereInput => ({
   ...notDeleted,
   status: { in: [GroupStatus.ACTIVE, GroupStatus.WARNED] },
-  name: { contains: q, mode: 'insensitive' },
+  name: containsInsensitive(q),
 });
 
 export class PrismaGroupsSearchRepository implements GroupsSearchRepository {

@@ -3,6 +3,7 @@ import type { Prisma, PrismaClient } from '@/generated/prisma/client';
 import { AlbumStatus } from '@/generated/prisma/enums';
 import { type PaginationQuery, toSkipTake } from '@/shared/utils/pagination';
 import { notDeleted } from '@/shared/utils/soft-delete';
+import { containsInsensitive } from '@/shared/utils/text-search';
 
 import type { ListAlbumCardsQuery } from './public-albums.validator';
 
@@ -55,19 +56,17 @@ export const publicAlbumWhere = {
   status: AlbumStatus.ACTIVE,
 } satisfies Prisma.AlbumWhereInput;
 
-const insensitive = (term: string) => ({ contains: term, mode: 'insensitive' as const });
-
 const albumCardsWhere = (albumId: string, q?: string): Prisma.CardWhereInput => ({
   ...visibleCardWhere,
   albumId,
-  ...(q ? { OR: [{ name: insensitive(q) }, { number: insensitive(q) }] } : {}),
+  ...(q ? { OR: [{ name: containsInsensitive(q) }, { number: containsInsensitive(q) }] } : {}),
 });
 
 export class PrismaPublicAlbumsRepository implements PublicAlbumsRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async findPage(criteria: AlbumSearchCriteria) {
-    const where = { ...publicAlbumWhere, title: insensitive(criteria.q) };
+    const where = { ...publicAlbumWhere, title: containsInsensitive(criteria.q) };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.album.findMany({
         where,

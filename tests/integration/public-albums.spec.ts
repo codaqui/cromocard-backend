@@ -115,6 +115,13 @@ describe('GET /api/v1/albums/:id/cards', () => {
     expect(byNumber.data.map(({ number }) => number)).toEqual(['010']);
   });
 
+  it('L9: % e _ no termo valem como texto, não como curinga', async () => {
+    const wildcard = (await get(`/${ids.album}/cards`, { q: '%%' })).body as CardsBody;
+    const single = (await get(`/${ids.album}/cards`, { q: '01_' })).body as CardsBody;
+
+    expect([wildcard.meta.total, single.meta.total]).toEqual([0, 0]);
+  });
+
   it('R12: as cartas de um álbum inativo respondem 404', async () => {
     expect((await get(`/${ids.inactive}/cards`)).status).toBe(404);
   });
