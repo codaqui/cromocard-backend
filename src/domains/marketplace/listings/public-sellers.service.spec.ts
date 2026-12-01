@@ -39,7 +39,7 @@ describe('PublicSellersService.search', () => {
     });
   });
 
-  it('vendedor sem endereço principal e sem foto vem com location e avatarUrl nulos', async () => {
+  it('R3: vendedor sem endereço principal e sem foto vem com location e avatarUrl nulos', async () => {
     const { service } = setup([record({ profile: null, addresses: [] })]);
 
     const [seller] = (await service.search(query())).items;
@@ -56,7 +56,7 @@ describe('PublicSellersService.search', () => {
     });
   });
 
-  it('repassa o termo e a página ao repository', async () => {
+  it('R3: repassa o termo e a página ao repository', async () => {
     const { service, search } = setup([]);
 
     await service.search(query({ page: '2', pageSize: '4' }));
