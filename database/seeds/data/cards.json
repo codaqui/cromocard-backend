@@ -2,7 +2,7 @@
   {
     "key": "neymar",
     "album": "copa-2026",
-    "category": "copa-do-mundo",
+    "category": "selecao-brasil",
     "number": "10",
     "name": "Neymar Jr.",
     "rarity": "comum",
@@ -11,7 +11,7 @@
   {
     "key": "vinicius",
     "album": "copa-2026",
-    "category": "copa-do-mundo",
+    "category": "selecao-brasil",
     "number": "7",
     "name": "Vinícius Jr.",
     "rarity": "comum",
@@ -20,7 +20,7 @@
   {
     "key": "alisson",
     "album": "copa-2026",
-    "category": "copa-do-mundo",
+    "category": "selecao-brasil",
     "number": "1",
     "name": "Alisson",
     "rarity": "comum",
@@ -29,7 +29,7 @@
   {
     "key": "mbappe",
     "album": "copa-2026",
-    "category": "copa-do-mundo",
+    "category": "selecao-franca",
     "number": "9",
     "name": "Kylian Mbappé",
     "rarity": "comum",
@@ -106,7 +106,7 @@
   {
     "key": "messi",
     "album": "copa-2026",
-    "category": "copa-do-mundo",
+    "category": "selecao-argentina",
     "number": "20",
     "name": "Lionel Messi",
     "rarity": "comum",
