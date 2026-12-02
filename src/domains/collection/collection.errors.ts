@@ -42,6 +42,12 @@ export class CardStatusUnchangedError extends BusinessRuleError {
   }
 }
 
+export class SharedAlbumNotFoundError extends NotFoundError {
+  constructor() {
+    super('Álbum não encontrado', 'SHARED_ALBUM_NOT_FOUND');
+  }
+}
+
 export class CardNotOwnedError extends BusinessRuleError {
   constructor() {
     super('Marque a carta como possuída antes de mudar a quantidade', 'CARD_NOT_OWNED');

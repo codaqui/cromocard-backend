@@ -1,5 +1,4 @@
 import { buildPaginationMeta, type Paginated, toSkipTake } from '@/shared/utils/pagination';
-import { type DateRange, daysBefore } from '@/shared/utils/time-zone';
 
 import { CollectionAlbumNotFoundError } from './collection.errors';
 import type {
@@ -11,10 +10,13 @@ import type {
   CollectionAlbumRecord,
 } from './collection-album-detail.repository';
 import type { ListAlbumCardsQuery } from './collection-album-detail.validator';
+import {
+  averagePriceWindow,
+  estimatedValueOf,
+  formatCents,
+  ownedCardPrices,
+} from './collection-album-prices';
 import type { CollectionPrices } from './collection-prices';
-
-export const AVERAGE_PRICE_DAYS = 30;
-const CENTS_PER_REAL = 100;
 
 export interface CollectionAlbumDetailServiceDeps {
   albums: CollectionAlbumDetailRepository;
@@ -33,9 +35,7 @@ export interface AlbumCardItem extends Omit<AlbumCardRow, 'averageCents'> {
   averagePrice: string | null;
 }
 
-const formatCents = (cents: number) => (cents / CENTS_PER_REAL).toFixed(2);
 const toReais = (cents: number | null) => (cents === null ? null : formatCents(cents));
-const sum = (values: Iterable<number>) => [...values].reduce((total, value) => total + value, 0);
 
 const toItem = ({ averageCents, ...row }: AlbumCardRow): AlbumCardItem => ({
   ...row,
@@ -65,7 +65,7 @@ export class CollectionAlbumDetailService {
     const { collectionId } = await this.albumInCollection(userId, albumId);
     const page = await this.deps.albums.findCardsPage({ collectionId, albumId }, query.status, {
       ...toSkipTake(query),
-      priceWindow: this.priceWindow(),
+      priceWindow: averagePriceWindow(this.deps.now()),
     });
     return { items: page.rows.map(toItem), meta: buildPaginationMeta(query, page.total) };
   }
@@ -78,14 +78,7 @@ export class CollectionAlbumDetailService {
 
   /** A mesma conta do valor da coleção (CCD007): carta sem venda na janela não soma. */
   private async estimateValue(scope: AlbumScope): Promise<string> {
-    const cardIds = await this.deps.albums.findOwnedCardIds(scope);
-    if (cardIds.length === 0) return formatCents(0);
-    const prices = await this.deps.prices.averagePrices(cardIds, this.priceWindow());
-    return formatCents(sum(prices.values()));
-  }
-
-  private priceWindow(): DateRange {
-    const now = this.deps.now();
-    return { from: daysBefore(now, AVERAGE_PRICE_DAYS), to: now };
+    const window = averagePriceWindow(this.deps.now());
+    return estimatedValueOf(await ownedCardPrices(this.deps, scope, window));
   }
 }
