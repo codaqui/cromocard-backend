@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '@/app';
 import { auditLogService } from '@/domains/admin/audit-logs/audit-logs.module';
 import { PrismaCardsRepository } from '@/domains/catalog/catalog-cards.repository';
+import { CARD_COUNTS_TTL_AFTER_WRITE_MS } from '@/domains/catalog/catalog-category-counts.cache';
 import { signAccessToken } from '@/lib/jwt';
 import { prisma } from '@/lib/prisma';
 
@@ -327,7 +328,7 @@ describe('rascunho de carta (CCD106)', () => {
     expect(counted.find(({ id }) => id === franchise.id)?.cardsCount).toBe(0);
   });
 
-  it('ADR-083: a contagem da franquia em cache exclui o rascunho e muda logo ao publicar', async () => {
+  it('ADR-090: a contagem da franquia em cache exclui o rascunho e muda até 5 s depois de publicar', async () => {
     const franchise = await prisma.category.create({ data: { name: `${MARKER} em cache` } });
     const draft = await createDraft({
       ...publishable,
@@ -342,9 +343,12 @@ describe('rascunho de carta (CCD106)', () => {
 
     const withDraft = await franchiseCount();
     await asAdmin().post(`/cards/${draft.id}/publish`);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + CARD_COUNTS_TTL_AFTER_WRITE_MS);
+    const afterWindow = await franchiseCount().finally(() => vi.useRealTimers());
 
     expect(withDraft).toBe(0);
-    expect(await franchiseCount()).toBe(1);
+    expect(afterWindow).toBe(1);
   });
 
   it('R3: depois de publicado, o rascunho entra no total do álbum', async () => {

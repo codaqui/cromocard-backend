@@ -46,7 +46,7 @@ export class CatalogImportService {
 
     const cards = resolved.map(({ card }) => card);
     await this.repository.saveCards(cards).catch(rejectDuplicateNumber);
-    this.cardCountsCache.clear();
+    this.cardCountsCache.invalidate();
     await this.auditLog.record({
       adminId,
       action: 'CARDS_IMPORTED',

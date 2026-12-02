@@ -2,12 +2,15 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createApp } from '@/app';
+import { paymentReleaseService } from '@/domains/marketplace/orders/orders.module';
+import type { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/lib/prisma';
 
 import { MarketplaceFixtures, type TestUser } from './marketplace-fixtures';
 
 const app = createApp();
-const fixtures = new MarketplaceFixtures(`pedidos-${crypto.randomUUID().slice(0, 8)}`);
+const MARKER = `pedidos-${crypto.randomUUID().slice(0, 8)}`;
+const fixtures = new MarketplaceFixtures(MARKER);
 const VALID_CPF = '234.567.891-73';
 let seller: TestUser;
 
@@ -127,5 +130,82 @@ describe('POST /api/v1/orders', () => {
 
   it('CA13: sem token responde 401', async () => {
     expect((await request(app).post('/api/v1/orders').send({})).status).toBe(401);
+  });
+});
+
+describe('job release-payments contra o banco (CCD110, R8 e R10)', () => {
+  const DAY_IN_MS = 24 * 60 * 60 * 1000;
+  const daysAgo = (days: number) => new Date(Date.now() - days * DAY_IN_MS);
+  let repasse: TestUser;
+  let buyerId: string;
+  let addressId: string;
+
+  async function deliveredOrder(data: Partial<Prisma.OrderUncheckedCreateInput>) {
+    const order = await prisma.order.create({
+      data: {
+        listingId: await fixtures.createListing(repasse),
+        buyerId,
+        sellerId: repasse.id,
+        shippingAddressId: addressId,
+        itemsAmount: '10.99',
+        shippingAmount: '22.90',
+        totalAmount: '33.89',
+        shippingMethod: 'Correios PAC',
+        status: 'DELIVERED',
+        paidAt: daysAgo(12),
+        ...data,
+        payment: {
+          create: {
+            method: 'CREDIT_CARD',
+            value: '33.89',
+            status: 'APPROVED',
+            chargeId: `ch_${crypto.randomUUID()}`,
+          },
+        },
+      },
+    });
+    return order.id;
+  }
+
+  const orderOf = (id: string) => prisma.order.findUniqueOrThrow({ where: { id } });
+
+  beforeAll(async () => {
+    repasse = await fixtures.createUser('repasse', 'SELLER', {
+      stripeAccountId: `acct_fake_${MARKER}`,
+      stripeAccountStatus: 'READY',
+    });
+    const home = await buyerWithHome('compradora');
+    buyerId = home.buyer.id;
+    addressId = home.addressId;
+  });
+
+  it('CA7, CA5 e CA9: libera o vencido e a falha registrada, e deixa o que está no prazo, o relatado e o excluído', async () => {
+    const ids = {
+      due: await deliveredOrder({ deliveredAt: daysAgo(8) }),
+      onTime: await deliveredOrder({ deliveredAt: daysAgo(6) }),
+      failed: await deliveredOrder({ deliveredAt: daysAgo(1), releaseFailedAt: daysAgo(0.5) }),
+      reported: await deliveredOrder({ deliveredAt: daysAgo(9), problemReportedAt: daysAgo(8) }),
+      deleted: await deliveredOrder({ deliveredAt: daysAgo(9), deletedAt: daysAgo(1) }),
+    };
+
+    await paymentReleaseService.releaseDue();
+
+    const due = await orderOf(ids.due);
+    expect(due).toMatchObject({ status: 'COMPLETED', releaseFailedAt: null });
+    expect(due.platformFee?.toFixed(2)).toBe('0.54');
+    expect(due.stripeTransferId).toMatch(/^tr_fake_/);
+    expect(await orderOf(ids.failed)).toMatchObject({ status: 'COMPLETED', releaseFailedAt: null });
+    expect(await orderOf(ids.onTime)).toMatchObject({
+      status: 'DELIVERED',
+      stripeTransferId: null,
+    });
+    expect(await orderOf(ids.reported)).toMatchObject({
+      status: 'DELIVERED',
+      stripeTransferId: null,
+    });
+    expect(await orderOf(ids.deleted)).toMatchObject({
+      status: 'DELIVERED',
+      stripeTransferId: null,
+    });
   });
 });
