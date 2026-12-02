@@ -7,7 +7,11 @@ import { signAccessToken } from '@/lib/jwt';
 import { prisma } from '@/lib/prisma';
 
 const app = createApp();
-const MARKER = `elementos-${crypto.randomUUID().slice(0, 8)}`;
+const LETTER_FOR_DIGIT = 'ghijklmnop';
+const MARKER = `elementos-${crypto
+  .randomUUID()
+  .slice(0, 8)
+  .replace(/\d/g, (digit) => LETTER_FOR_DIGIT.charAt(Number(digit)))}`;
 
 interface TestUser {
   id: string;
