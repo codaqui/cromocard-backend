@@ -32,7 +32,6 @@ import { adminOrdersModule } from '@/domains/admin/orders/admin-orders.module';
 import { reportsModule } from '@/domains/admin/reports/reports.module';
 import { publicSettingsModule, settingsModule } from '@/domains/admin/settings/settings.module';
 import { communityAdminModule } from '@/domains/community/community.module';
-import { groupsModule } from '@/domains/community/groups/groups.module';
 import { sellerListingsModule } from '@/domains/marketplace/listings/seller-listings.module';
 import { salesModule, shippingWebhookModule } from '@/domains/marketplace/sales/sales.module';
 import { sellerMetricsModule } from '@/domains/marketplace/seller-metrics/seller-metrics.module';
@@ -87,7 +86,6 @@ const sharedModules: DomainModule[] = [
   publicSettingsModule,
   auditLogsModule,
   communityAdminModule,
-  groupsModule,
   globalNotificationsModule,
   notificationsModule,
   notificationPreferencesModule,

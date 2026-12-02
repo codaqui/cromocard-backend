@@ -2,7 +2,8 @@ import type { OpenAPIRegistry, RouteConfig } from '@asteasolutions/zod-to-openap
 
 import { z } from '@/lib/zod';
 
-import { groupParamsSchema, muteGroupBodySchema } from './group-mute.validator';
+import { muteGroupBodySchema } from './group-mute.validator';
+import { groupParamsSchema } from './groups.validator';
 
 const PATH = '/groups/{id}/mute';
 const tags = ['Comunidade - Grupos'];
@@ -19,8 +20,10 @@ const params = { params: groupParamsSchema };
 const errors = {
   400: { description: 'VALIDATION_ERROR: identificador ou período inválido' },
   401: { description: 'Autenticação necessária' },
-  403: { description: 'NOT_GROUP_MEMBER: quem chamou não é membro do grupo' },
-  404: { description: 'GROUP_NOT_FOUND: o grupo não existe ou foi excluído' },
+  403: {
+    description: 'NOT_GROUP_MEMBER: quem chamou não é membro do grupo; FORBIDDEN: administrador',
+  },
+  404: { description: 'GROUP_NOT_FOUND: o grupo não existe, foi excluído ou está suspenso' },
 };
 
 const paths: RouteConfig[] = [
@@ -56,6 +59,6 @@ const paths: RouteConfig[] = [
   },
 ];
 
-export function registerGroupsDocs(registry: OpenAPIRegistry): void {
+export function registerGroupMuteDocs(registry: OpenAPIRegistry): void {
   paths.forEach((path) => registry.registerPath(path));
 }

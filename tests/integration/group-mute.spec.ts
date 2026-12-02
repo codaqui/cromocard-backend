@@ -2,7 +2,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createApp } from '@/app';
-import { groupsService } from '@/domains/community/groups/groups.module';
+import { groupMuteService } from '@/domains/community/groups/groups.module';
 import { signAccessToken } from '@/lib/jwt';
 import { prisma } from '@/lib/prisma';
 
@@ -11,7 +11,10 @@ const MARKER = `silenciar-${crypto.randomUUID().slice(0, 8)}`;
 const UNKNOWN_ID = '0199a000-0000-7000-8000-000000000099';
 const HOUR = 60 * 60 * 1000;
 
-const ids = {} as Record<'member' | 'outsider' | 'group', string>;
+const ids = {} as Record<
+  'member' | 'outsider' | 'group' | 'otherGroup' | 'deletedGroup' | 'suspendedGroup',
+  string
+>;
 const tokens = {} as Record<'member' | 'outsider', string>;
 
 interface MuteState {
@@ -45,7 +48,29 @@ beforeAll(async () => {
     data: { creatorId: member, name: MARKER, accessType: 'OPEN' },
   });
   await prisma.groupMember.create({ data: { groupId: group.id, userId: member } });
-  Object.assign(ids, { member, outsider, group: group.id });
+  const [otherGroup, deletedGroup, suspendedGroup] = await Promise.all(
+    [{}, { deletedAt: new Date() }, { status: 'SUSPENDED' as const }].map((extra) =>
+      prisma.group.create({
+        data: { creatorId: member, name: MARKER, accessType: 'OPEN', ...extra },
+      }),
+    ),
+  );
+  await prisma.groupMember.createMany({
+    data: [
+      { groupId: otherGroup!.id, userId: outsider },
+      { groupId: otherGroup!.id, userId: member, deletedAt: new Date() },
+      { groupId: deletedGroup!.id, userId: member },
+      { groupId: suspendedGroup!.id, userId: member },
+    ],
+  });
+  Object.assign(ids, {
+    member,
+    outsider,
+    group: group.id,
+    otherGroup: otherGroup!.id,
+    deletedGroup: deletedGroup!.id,
+    suspendedGroup: suspendedGroup!.id,
+  });
   Object.assign(tokens, {
     member: signAccessToken({ id: member, role: 'CUSTOMER' }),
     outsider: signAccessToken({ id: outsider, role: 'CUSTOMER' }),
@@ -53,8 +78,9 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await prisma.groupMember.deleteMany({ where: { groupId: ids.group } });
-  await prisma.group.deleteMany({ where: { id: ids.group } });
+  const groupIds = { in: [ids.group, ids.otherGroup, ids.deletedGroup, ids.suspendedGroup] };
+  await prisma.groupMember.deleteMany({ where: { groupId: groupIds } });
+  await prisma.group.deleteMany({ where: { id: groupIds } });
   await prisma.user.deleteMany({ where: { email: { startsWith: MARKER } } });
 });
 
@@ -76,6 +102,37 @@ describe('Silenciar notificações de grupo (CCD041)', () => {
     expect(errorOf(res)).toBe('NOT_GROUP_MEMBER');
   });
 
+  it('R1: membro de outro grupo recebe 403 nas três rotas', async () => {
+    const responses = await Promise.all([
+      request(app).get(muteUrl()).set(as(tokens.outsider)),
+      request(app).put(muteUrl()).set(as(tokens.outsider)).send({ period: 'ONE_HOUR' }),
+      request(app).delete(muteUrl()).set(as(tokens.outsider)),
+    ]);
+
+    expect(responses.map(({ status }) => status)).toEqual([403, 403, 403]);
+  });
+
+  it('R1: quem saiu do grupo recebe 403 e o silêncio antigo não muda', async () => {
+    const res = await mute('ONE_HOUR');
+    const left = await request(app)
+      .put(muteUrl(ids.otherGroup))
+      .set(as(tokens.member))
+      .send({ period: 'ONE_HOUR' });
+
+    expect(res.status).toBe(200);
+    expect([left.status, errorOf(left)]).toEqual([403, 'NOT_GROUP_MEMBER']);
+  });
+
+  it('grupo excluído ou suspenso responde 404 GROUP_NOT_FOUND', async () => {
+    const responses = await Promise.all(
+      [ids.deletedGroup, ids.suspendedGroup].map((groupId) =>
+        request(app).get(muteUrl(groupId)).set(as(tokens.member)),
+      ),
+    );
+
+    expect(responses.map(({ status }) => status)).toEqual([404, 404]);
+  });
+
   it('grupo inexistente responde 404 GROUP_NOT_FOUND', async () => {
     const res = await request(app).get(muteUrl(UNKNOWN_ID)).set(as(tokens.member));
 
@@ -95,7 +152,7 @@ describe('Silenciar notificações de grupo (CCD041)', () => {
     const until = (await storedMutedUntil())?.getTime() ?? 0;
     expect(until - before).toBeGreaterThanOrEqual(8 * HOUR);
     expect(until - before).toBeLessThan(8 * HOUR + 60_000);
-    expect(await groupsService.notifiableMembers(ids.group, [ids.member])).toEqual([]);
+    expect(await groupMuteService.notifiableMembers(ids.group, [ids.member])).toEqual([]);
   });
 
   it('CA2: "até eu reativar" grava a data distante e o GET mostra o estado', async () => {
@@ -114,7 +171,7 @@ describe('Silenciar notificações de grupo (CCD041)', () => {
     const res = await request(app).get(muteUrl()).set(as(tokens.member));
 
     expect(dataOf(res).mutedUntil).toBeNull();
-    expect(await groupsService.notifiableMembers(ids.group, [ids.member])).toEqual([ids.member]);
+    expect(await groupMuteService.notifiableMembers(ids.group, [ids.member])).toEqual([ids.member]);
   });
 
   it('CA4: reativar responde 204 e zera muted_until', async () => {
@@ -124,6 +181,6 @@ describe('Silenciar notificações de grupo (CCD041)', () => {
 
     expect(res.status).toBe(204);
     expect(await storedMutedUntil()).toBeNull();
-    expect(await groupsService.notifiableMembers(ids.group, [ids.member])).toEqual([ids.member]);
+    expect(await groupMuteService.notifiableMembers(ids.group, [ids.member])).toEqual([ids.member]);
   });
 });
