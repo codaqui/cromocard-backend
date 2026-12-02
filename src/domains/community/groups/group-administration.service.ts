@@ -97,6 +97,15 @@ export class GroupAdministrationService {
     });
   }
 
+  async leave(ref: MembershipRef): Promise<void> {
+    const target = { admin: ref, userId: ref.userId };
+    await this.deps.runInTransaction(async (tx) => {
+      const member = await this.lockedMember(target, tx);
+      if (member.role === 'ADMIN') await this.assertAnotherAdmin(ref.groupId, tx);
+      await this.deps.repository.removeMember(ref, this.deps.now(), tx);
+    });
+  }
+
   async setPin(ref: MembershipRef, messageId: string, pinned: boolean): Promise<PinnedMessage> {
     await this.deps.guard.assertAdmin(ref);
     if (!(await this.deps.repository.hasMessage(ref.groupId, messageId)))

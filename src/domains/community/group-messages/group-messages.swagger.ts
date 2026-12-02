@@ -1,0 +1,85 @@
+import type { OpenAPIRegistry, RouteConfig } from '@asteasolutions/zod-to-openapi';
+
+import { z } from '@/lib/zod';
+
+import { groupParamsSchema } from '@/domains/community/groups/groups.validator';
+import { groupMessagesQuerySchema } from './group-messages.validator';
+
+const tags = ['Comunidade - Chat do grupo'];
+const security = [{ bearerAuth: [] }];
+const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
+const errors = {
+  400: { description: 'VALIDATION_ERROR' },
+  401: { description: 'Autenticação necessária' },
+  403: { description: 'NOT_GROUP_MEMBER' },
+  404: { description: 'GROUP_NOT_FOUND' },
+};
+
+const author = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  username: z.string().nullable(),
+  avatarUrl: z.string().nullable(),
+});
+const message = z.object({
+  id: z.uuid(),
+  groupId: z.uuid(),
+  contentType: z.literal('TEXT'),
+  content: z.string().nullable(),
+  pinned: z.boolean(),
+  createdAt: z.iso.datetime(),
+  author,
+});
+const header = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  description: z.string().nullable(),
+  status: z.enum(['ACTIVE', 'SUSPENDED']),
+  memberCount: z.number().int(),
+  myRole: z.enum(['MEMBER', 'ADMIN']),
+  pinnedMessage: z
+    .object({
+      id: z.uuid(),
+      content: z.string().nullable(),
+      author: z.object({ name: z.string(), username: z.string().nullable() }),
+    })
+    .nullable(),
+});
+
+const paths: RouteConfig[] = [
+  {
+    method: 'get',
+    path: '/groups/{id}/chat',
+    tags,
+    security,
+    summary:
+      'Cabeçalho do chat do grupo, com a mensagem fixada; vale com o grupo suspenso (CCD044)',
+    request: { params: groupParamsSchema },
+    responses: {
+      200: { description: 'Cabeçalho', ...json(z.object({ data: header })) },
+      ...errors,
+    },
+  },
+  {
+    method: 'get',
+    path: '/groups/{id}/messages',
+    tags,
+    security,
+    summary:
+      'Histórico em ordem cronológica: cursor traz as anteriores e after as posteriores (CCD044). O envio é pelo Socket.IO: group:join, group-message:send e group-message:new',
+    request: { params: groupParamsSchema, query: groupMessagesQuerySchema },
+    responses: {
+      200: {
+        description: 'Mensagens',
+        ...json(
+          z.object({ data: z.array(message), meta: z.object({ nextCursor: z.uuid().nullable() }) }),
+        ),
+      },
+      ...errors,
+    },
+  },
+];
+
+export function registerGroupMessagesDocs(registry: OpenAPIRegistry): void {
+  paths.forEach((path) => registry.registerPath(path));
+}
