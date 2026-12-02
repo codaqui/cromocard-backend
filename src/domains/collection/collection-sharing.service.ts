@@ -4,7 +4,7 @@ import type {
 } from './collection-sharing.repository';
 import { CollectionPrivateError, UsernameRequiredError } from './collection.errors';
 import type { CollectionRepository } from './collection.repository';
-import type { UpdateCollectionInput } from './collection.validator';
+import type { UpdateCollectionPrivacyInput } from './collection.validator';
 
 export interface CollectionSharingServiceDeps {
   collections: Pick<CollectionRepository, 'findOrCreateByUserId'>;
@@ -21,7 +21,7 @@ export class CollectionSharingService {
 
   async updateSharing(
     userId: string,
-    { isPublic }: UpdateCollectionInput,
+    { isPublic }: UpdateCollectionPrivacyInput,
   ): Promise<CollectionSharing> {
     return this.deps.sharing.setPublic(await this.collectionIdOf(userId), isPublic);
   }
