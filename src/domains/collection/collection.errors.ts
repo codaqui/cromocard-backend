@@ -47,3 +47,9 @@ export class CardNotOwnedError extends BusinessRuleError {
     super('Marque a carta como possuída antes de mudar a quantidade', 'CARD_NOT_OWNED');
   }
 }
+
+export class AlbumNotInCollectionError extends NotFoundError {
+  constructor() {
+    super('Álbum não encontrado na sua coleção', 'ALBUM_NOT_FOUND');
+  }
+}
