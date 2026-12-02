@@ -1,6 +1,7 @@
 import type { OpenAPIRegistry, RouteConfig } from '@asteasolutions/zod-to-openapi';
 
 import {
+  changePasswordSchema,
   forgotPasswordSchema,
   googleLoginSchema,
   loginSchema,
@@ -120,6 +121,37 @@ const authPaths: RouteConfig[] = [
     responses: {
       204: { description: 'Senha alterada' },
       400: { description: 'VALIDATION_ERROR (senha fora da regra) ou INVALID_RESET_TOKEN' },
+      429: { description: 'TOO_MANY_REQUESTS: passou de 10 tentativas em 15 minutos' },
+    },
+  },
+  {
+    method: 'get',
+    path: '/auth/password',
+    tags,
+    security: [{ bearerAuth: [] }],
+    summary: 'Diz se a conta tem senha: a conta só Google não tem (CCD051, L7)',
+    responses: {
+      200: { description: '{ data: { hasPassword } }' },
+      401: { description: 'Autenticação necessária' },
+      403: { description: 'Só clientes e vendedores' },
+    },
+  },
+  {
+    method: 'post',
+    path: '/auth/password/change',
+    tags,
+    security: [{ bearerAuth: [] }],
+    summary: 'Troca a senha do usuário logado e encerra as outras sessões (CCD051)',
+    request: jsonBody(changePasswordSchema),
+    responses: {
+      204: { description: 'Senha alterada; a sessão atual continua' },
+      400: { description: 'VALIDATION_ERROR: nova senha fora da regra ou confirmação diferente' },
+      401: { description: 'Autenticação necessária' },
+      403: { description: 'Só clientes e vendedores' },
+      422: {
+        description:
+          'CURRENT_PASSWORD_INCORRECT, NEW_PASSWORD_SAME_AS_CURRENT ou PASSWORD_NOT_SET (conta só Google)',
+      },
       429: { description: 'TOO_MANY_REQUESTS: passou de 10 tentativas em 15 minutos' },
     },
   },
