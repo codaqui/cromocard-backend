@@ -8,6 +8,8 @@ export function createAuditLogsRoutes(controller: AuditLogsController): Router {
 
   router.use(authenticate, authorize('ADMIN'));
   router.get('/', controller.list);
+  router.get('/summary', controller.summary);
+  router.get('/export', controller.export);
   router.get('/:id', controller.getById);
 
   return router;
