@@ -107,7 +107,11 @@ describe('/api/v1/me/addresses/:id (CCD048)', () => {
     const res = await asUser(ana, request(app).post(`${ADDRESSES}/${home}/make-primary`));
 
     expect(res.status).toBe(200);
-    expect(labelsAndPrimary((res.body as { data: AddressBody[] }).data)[0]).toEqual(['Casa', true]);
+    expect(labelsAndPrimary((res.body as { data: AddressBody[] }).data)).toEqual([
+      ['Casa', true],
+      ['Studio Campinas', false],
+      ['Escritório', false],
+    ]);
   });
 
   it('CA7: o endereço sem número responde 400 e não muda nada', async () => {
@@ -177,6 +181,21 @@ describe('/api/v1/me/addresses/:id (CCD048)', () => {
     await expect(prisma.address.findUnique({ where: { id: studio } })).resolves.toMatchObject({
       deletedAt: expect.any(Date) as Date,
     });
+  });
+
+  it('CA12: editar, tornar padrão e remover exigem login e recusam o ADMIN', async () => {
+    const admin = await fixtures.createUser('admin-rotas', 'ADMIN');
+    const routes = [
+      () => request(app).patch(`${ADDRESSES}/${home}`).send({ number: '1' }),
+      () => request(app).post(`${ADDRESSES}/${home}/make-primary`),
+      () => request(app).delete(`${ADDRESSES}/${home}`),
+    ];
+
+    const anonymous = await Promise.all(routes.map((route) => route()));
+    const asAdmin = await Promise.all(routes.map((route) => asUser(admin, route())));
+
+    expect(anonymous.map(({ status }) => status)).toEqual([401, 401, 401]);
+    expect(asAdmin.map(({ status }) => status)).toEqual([403, 403, 403]);
   });
 
   it('CA12: o endereço de outra conta responde 404 e o ADMIN recebe 403', async () => {
