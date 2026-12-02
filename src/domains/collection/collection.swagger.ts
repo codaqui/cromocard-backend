@@ -5,7 +5,6 @@ import { z } from '@/lib/zod';
 
 import {
   albumCategoriesQuerySchema,
-  albumCategoriesQuerySchema,
   listCollectionAlbumsQuerySchema,
   listCollectionCardsQuerySchema,
   updateCollectionPrivacySchema,
