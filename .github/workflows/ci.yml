@@ -173,6 +173,8 @@ jobs:
           tags: ${{ steps.meta.outputs.tag }}
           # Liga o pacote do GHCR a este repositório (herda as permissões dele).
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          # Refaz o apk upgrade do Dockerfile a cada build, para as correções novas do Alpine entrarem.
+          build-args: APK_UPGRADE_RUN=${{ github.run_id }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
