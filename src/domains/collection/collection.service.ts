@@ -1,6 +1,7 @@
 import { buildPaginationMeta, type PaginationMeta, toSkipTake } from '@/shared/utils/pagination';
 import { BRASILIA_TIME_ZONE, type DateRange, daysBefore } from '@/shared/utils/time-zone';
 
+import type { AlbumProgress, AlbumProgressReader } from './collection.contract';
 import type {
   CardStatusCounts,
   CollectionCardsRepository,
@@ -23,6 +24,9 @@ import type { ListCollectionCardsQuery } from './collection.validator';
 
 export const PRICE_WINDOW_DAYS = 30;
 const CENTS_PER_REAL = 100;
+const MAX_PERCENTAGE = 100;
+const PERCENT_SCALE = 100;
+const PERCENTAGE_DECIMALS = 2;
 
 export interface CollectionServiceDeps {
   collections: CollectionRepository;
@@ -91,12 +95,6 @@ function collectorOf({ name, createdAt }: CollectionOwner) {
   return { firstName, memberSince: memberSinceFormat.format(createdAt) };
 }
 
-function averageProgressOf(albums: ActiveAlbum[]): number {
-  if (albums.length === 0) return 0;
-  const progress = albums.map(({ progressPercentage }) => progressPercentage.toNumber());
-  return roundTo(sum(progress) / albums.length, 2);
-}
-
 function cardTotalsOf(albums: ActiveAlbum[], marks: AlbumMarks[]): CardTotals {
   const total = sum(albums.map(({ album }) => album.totalCards));
   const owned = sum(marks.map((mark) => mark.owned));
@@ -120,17 +118,36 @@ function pickFeatured(albums: ActiveAlbum[], marks: AlbumMarks[]): ActiveAlbum |
   );
 }
 
+function cappedOwnedPercentage(ownedCards: number, totalCards: number): number {
+  if (totalCards <= 0) return 0;
+  const percentage = (ownedCards / totalCards) * PERCENT_SCALE;
+  return roundTo(Math.min(percentage, MAX_PERCENTAGE), PERCENTAGE_DECIMALS);
+}
+
+function progressOf({ albumId, album }: ActiveAlbum, marks: AlbumMarks[]): AlbumProgress {
+  const ownedCards = marks.find((mark) => mark.albumId === albumId)?.owned ?? 0;
+  const { totalCards } = album;
+  return { ownedCards, totalCards, percentage: cappedOwnedPercentage(ownedCards, totalCards) };
+}
+
+function averageProgressOf(albums: ActiveAlbum[], marks: AlbumMarks[]): number {
+  if (albums.length === 0) return 0;
+  const percentages = albums.map((album) => progressOf(album, marks).percentage);
+  return roundTo(sum(percentages) / albums.length, PERCENTAGE_DECIMALS);
+}
+
 function featuredAlbumOf(albums: ActiveAlbum[], marks: AlbumMarks[]): FeaturedAlbum | null {
   const featured = pickFeatured(albums, marks);
   if (!featured) return null;
-  const { albumId, album, progressPercentage } = featured;
+  const { ownedCards, totalCards, percentage } = progressOf(featured, marks);
+  const { albumId, album } = featured;
   return {
     albumId,
     title: album.title,
     coverUrl: album.coverUrl,
-    ownedCards: marks.find((mark) => mark.albumId === albumId)?.owned ?? 0,
-    totalCards: album.totalCards,
-    progressPercentage: progressPercentage.toNumber(),
+    ownedCards,
+    totalCards,
+    progressPercentage: percentage,
   };
 }
 
@@ -150,7 +167,7 @@ function toItem({ averageCents, lowestListingCents, ...row }: PricedCardRow): Co
   };
 }
 
-export class CollectionService {
+export class CollectionService implements AlbumProgressReader {
   constructor(private readonly deps: CollectionServiceDeps) {}
 
   async getSummary(userId: string): Promise<CollectionSummary> {
@@ -164,7 +181,7 @@ export class CollectionService {
     return {
       collector: collectorOf(owner),
       activeAlbums: albums.length,
-      averageProgress: averageProgressOf(albums),
+      averageProgress: averageProgressOf(albums, marks),
       cards: cardTotalsOf(albums, marks),
       estimatedValue,
       featuredAlbum: featuredAlbumOf(albums, marks),
@@ -188,6 +205,23 @@ export class CollectionService {
       items: page.rows.map(toItem),
       meta: { ...buildPaginationMeta(query, page.total), counts, categories },
     };
+  }
+
+  async progressByAlbums(userId: string, albumIds: string[]): Promise<Map<string, AlbumProgress>> {
+    const { collections } = this.deps;
+    const collectionId =
+      albumIds.length > 0 ? await collections.findActiveIdByUserId(userId) : null;
+    if (!collectionId) return new Map();
+    const [albums, marks] = await Promise.all([
+      collections.findActiveAlbums(collectionId),
+      collections.countMarksByAlbum(collectionId),
+    ]);
+    const wanted = new Set(albumIds);
+    return new Map(
+      albums
+        .filter(({ albumId }) => wanted.has(albumId))
+        .map((album) => [album.albumId, progressOf(album, marks)]),
+    );
   }
 
   async listAlbumCategories(userId: string, albumId: string): Promise<AlbumCategoryOption[]> {

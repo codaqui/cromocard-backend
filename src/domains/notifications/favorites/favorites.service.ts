@@ -1,30 +1,20 @@
-import type { CardPricesReader } from '@/domains/marketplace/listings/listings.contract';
-import { buildPaginationMeta, toSkipTake, type Paginated } from '@/shared/utils/pagination';
+import type { Paginated } from '@/shared/utils/pagination';
 
-import { type FavoriteTargetKey, favoriteTargets } from './favorite-targets';
+import type { FavoritesListers } from './favorite-listers';
+import { favoriteTargets, type FavoriteTargetKey } from './favorite-targets';
 import type { FavoritesRepository } from './favorites.repository';
 import type {
-  FavoriteCardItem,
+  FavoriteItems,
   FavoriteRef,
   FavoriteState,
   FavoritesSummary,
 } from './favorites.types';
 import type { ListFavoritesQuery } from './favorites.validator';
 
-type FavoritesLister = (
-  userId: string,
-  query: ListFavoritesQuery,
-) => Promise<Paginated<FavoriteCardItem>>;
-
 export class FavoritesService {
-  /** Uma listagem por tipo: um tipo novo em `FAVORITE_TARGET_KEYS` sem a listagem dele não compila. */
-  private readonly listers: Record<FavoriteTargetKey, FavoritesLister> = {
-    cards: (userId, query) => this.listCards(userId, query),
-  };
-
   constructor(
     private readonly repository: FavoritesRepository,
-    private readonly prices: CardPricesReader,
+    private readonly listers: FavoritesListers,
   ) {}
 
   async status(userId: string, ref: FavoriteRef): Promise<FavoriteState> {
@@ -42,22 +32,12 @@ export class FavoritesService {
     await this.repository.remove(userId, ref);
   }
 
-  list(
+  list<Type extends FavoriteTargetKey>(
     userId: string,
-    type: FavoriteTargetKey,
+    type: Type,
     query: ListFavoritesQuery,
-  ): Promise<Paginated<FavoriteCardItem>> {
-    return this.listers[type](userId, query);
-  }
-
-  async listCards(userId: string, query: ListFavoritesQuery): Promise<Paginated<FavoriteCardItem>> {
-    const page = await this.repository.findCardsPage(userId, { q: query.q, ...toSkipTake(query) });
-    const prices = await this.prices.lowestPricesByCards(page.items.map(({ card }) => card.id));
-    const items = page.items.map((item) => ({
-      ...item,
-      lowestListingPrice: prices.get(item.card.id) ?? null,
-    }));
-    return { items, meta: buildPaginationMeta(query, page.total) };
+  ): Promise<Paginated<FavoriteItems[Type]>> {
+    return this.listers[type].list(userId, query);
   }
 
   summary(userId: string): Promise<FavoritesSummary> {
