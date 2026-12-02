@@ -228,3 +228,40 @@ describe('CollectionCardMarkingService.update (CCD017)', () => {
     ).rejects.toMatchObject({ statusCode: 404, code: 'COLLECTION_CARD_NOT_FOUND' });
   });
 });
+
+describe('CollectionCardMarkingService.decrement e remove (CCD018)', () => {
+  it('CA2: o "−" na possuída com 1 de 44 possuídas grava MISSING com 0 e o progresso cai para 79,63', async () => {
+    await service.mark({ userId: ANA, cardId: cardId(9) }, 'OWNED');
+
+    const result = await service.decrement({ userId: ANA, cardId: cardId(9) });
+
+    expect(result.card).toEqual({ cardId: cardId(9), status: 'MISSING', quantity: 0 });
+    expect(result.album.progressPercentage).toBe(79.63);
+    expect(repository.markings.get('colecao-ana:carta-9')).toEqual({
+      status: 'MISSING',
+      quantity: 0,
+      deletedAt: null,
+    });
+  });
+
+  it('CA3: a lixeira na repetida de 3 deixa a carta faltante com 0, sem excluir a linha', async () => {
+    const result = await service.remove({ userId: ANA, cardId: cardId(44) });
+
+    expect(result.card).toEqual({ cardId: cardId(44), status: 'MISSING', quantity: 0 });
+    expect(repository.markings.get('colecao-ana:carta-44')?.deletedAt).toBeNull();
+  });
+
+  it('CA4: as duas ações na carta nunca marcada respondem 422 QUANTITY_ALREADY_ZERO', async () => {
+    const key = { userId: ANA, cardId: cardId(50) };
+
+    await expect(service.decrement(key)).rejects.toMatchObject({ code: 'QUANTITY_ALREADY_ZERO' });
+    await expect(service.remove(key)).rejects.toMatchObject({ code: 'QUANTITY_ALREADY_ZERO' });
+    expect(repository.markings.has('colecao-ana:carta-50')).toBe(false);
+  });
+
+  it('CA5: a carta de álbum fora da coleção responde 404', async () => {
+    await expect(
+      service.remove({ userId: ANA, cardId: 'carta-de-outro-album' }),
+    ).rejects.toMatchObject({ statusCode: 404, code: 'COLLECTION_CARD_NOT_FOUND' });
+  });
+});
