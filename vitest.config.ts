@@ -16,6 +16,7 @@ const testEnv = {
   GOOGLE_CLIENT_ID: 'cliente-de-teste.apps.googleusercontent.com',
   COOKIE_SECURE: 'false',
   MAIL_DRIVER: 'memory',
+  ZIP_CODE_DRIVER: 'fake',
   DATABASE_URL: process.env.DATABASE_URL ?? 'postgresql://teste:teste@localhost:5432/teste',
   STORAGE_LOCAL_DIR: path.join(os.tmpdir(), 'cromocard-test-uploads'),
   STORAGE_LOCAL_PRIVATE_DIR: path.join(os.tmpdir(), 'cromocard-test-private'),

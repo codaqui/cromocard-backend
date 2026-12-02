@@ -7,6 +7,7 @@ const REAL_MARKETPLACE = {
   SHIPPING_DRIVER: 'melhor-envio',
   MELHOR_ENVIO_TOKEN: 'token-exemplo',
   MELHOR_ENVIO_WEBHOOK_SECRET: 'segredo-exemplo',
+  ZIP_CODE_DRIVER: 'viacep',
 };
 
 async function loadEnv(overrides: Record<string, string>) {
@@ -195,5 +196,37 @@ describe('env: pagamento e frete (CCD072 R22)', () => {
 
     expect(env.PAYMENT_DRIVER).toBe('stripe');
     expect(env.MELHOR_ENVIO_BASE_URL).toBe('https://melhorenvio.com.br');
+  });
+});
+
+describe('env: busca de CEP (ADR-009, CCD048 L25)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('usa o ViaCEP por padrão, também no PC', async () => {
+    vi.stubEnv('ZIP_CODE_DRIVER', undefined);
+
+    const { env } = await loadEnv({});
+
+    expect(env.ZIP_CODE_DRIVER).toBe('viacep');
+  });
+
+  it.each(['homolog', 'production'])('recusa o CEP falso com APP_ENV=%s', async (appEnv) => {
+    await expect(
+      loadEnv({
+        ...REAL_MARKETPLACE,
+        APP_ENV: appEnv,
+        ZIP_CODE_DRIVER: 'fake',
+        MAIL_DRIVER: 'smtp',
+        MAIL_HOST: 'smtp.exemplo.com',
+      }),
+    ).rejects.toThrow(/ZIP_CODE_DRIVER/);
+  });
+
+  it('aceita o CEP falso nos testes', async () => {
+    const { env } = await loadEnv({ APP_ENV: 'test', ZIP_CODE_DRIVER: 'fake' });
+
+    expect(env.ZIP_CODE_DRIVER).toBe('fake');
   });
 });
