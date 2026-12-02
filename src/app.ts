@@ -9,6 +9,7 @@ import {
   PAYMENTS_WEBHOOK_PATH,
   rawJsonBody,
 } from '@/domains/marketplace/payments/payments-webhook.routes';
+import { SHIPPING_WEBHOOK_PATH } from '@/domains/marketplace/sales/shipping-webhook.routes';
 import { createRoutes } from '@/routes';
 import { errorHandler, notFoundHandler } from '@/shared/errors/error-handler';
 import { createHealthRoutes, type PingDatabase } from '@/shared/health/health.routes';
@@ -30,6 +31,7 @@ export function createApp(deps: AppDeps = {}): Express {
   app.use(helmet());
   app.use(cors({ origin: env.CORS_ORIGIN, credentials: true, exposedHeaders: ['X-Total-Count'] }));
   app.use(PAYMENTS_WEBHOOK_PATH, rawJsonBody);
+  app.use(SHIPPING_WEBHOOK_PATH, rawJsonBody);
   app.use(express.json());
   app.use(httpLogger);
   app.use(createHealthRoutes(deps.pingDatabase));
