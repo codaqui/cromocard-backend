@@ -59,5 +59,11 @@
     "group": "mestres-pokemon",
     "author": "fabio",
     "content": "Tenho uma repetida, posso trocar."
+  },
+  {
+    "key": "mestres-pokemon-acento",
+    "group": "mestres-pokemon",
+    "author": "elisa",
+    "content": "Procuro cartas de Pokémon em português"
   }
 ]
