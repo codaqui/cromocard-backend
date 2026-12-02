@@ -23,6 +23,7 @@ const groupsSchema = z.array(
     accessType: z.enum(GroupAccessType),
     status: z.enum(GroupStatus).optional(),
     members: z.array(z.object({ user: seedKey, role: z.enum(MemberRole).optional() })),
+    joinRequests: z.array(z.object({ user: seedKey })).default([]),
   }),
 );
 
@@ -70,6 +71,13 @@ const toGroupMembers = ({ key, members }: (typeof groups)[number]) =>
     role,
   }));
 
+const toJoinRequests = ({ key, joinRequests }: (typeof groups)[number]) =>
+  joinRequests.map(({ user }) => ({
+    id: seedId(SeedNamespace.groupJoinRequests, `${key}:${user}`),
+    groupId: groupIdOf(key),
+    userId: userIdOf(user),
+  }));
+
 const toGroupData = ({
   key,
   creator,
@@ -92,6 +100,13 @@ async function seedGroups(prisma: PrismaClient) {
   }
   for (const member of groups.flatMap(toGroupMembers)) {
     await prisma.groupMember.upsert({ where: { id: member.id }, create: member, update: member });
+  }
+  for (const request of groups.flatMap(toJoinRequests)) {
+    await prisma.groupJoinRequest.upsert({
+      where: { id: request.id },
+      create: request,
+      update: {},
+    });
   }
 }
 
