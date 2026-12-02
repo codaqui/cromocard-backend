@@ -1,0 +1,48 @@
+{
+  "achievements": [
+    {
+      "key": "primeiro-album",
+      "name": "Primeiro álbum",
+      "description": "Adicionou o primeiro álbum",
+      "icon": "🏁",
+      "criteria": "Ter ao menos 1 álbum na coleção"
+    },
+    {
+      "key": "album-completo",
+      "name": "Álbum completo",
+      "description": "Completou um álbum",
+      "icon": "🏆",
+      "criteria": "Ter ao menos 1 álbum da coleção com 100% de progresso"
+    },
+    {
+      "key": "100-cartas",
+      "name": "100 cartas",
+      "description": "Marcou 100 cartas como possuo",
+      "icon": "🃏",
+      "criteria": "Ter ao menos 100 cartas diferentes marcadas como possuo ou repetida"
+    },
+    {
+      "key": "primeiro-grupo",
+      "name": "Primeiro grupo",
+      "description": "Entrou num grupo da comunidade",
+      "icon": "👥",
+      "criteria": "Participar de ao menos 1 grupo da comunidade"
+    },
+    {
+      "key": "veterano",
+      "name": "Veterano",
+      "description": "1 ano na CromoCard",
+      "icon": "⭐",
+      "criteria": "Ter a conta criada há 1 ano ou mais"
+    }
+  ],
+  "earned": [
+    { "owner": "ana", "achievement": "primeiro-album", "daysAgo": 40 },
+    { "owner": "ana", "achievement": "album-completo", "daysAgo": 21 },
+    { "owner": "ana", "achievement": "100-cartas", "daysAgo": 9 },
+    { "owner": "ana", "achievement": "primeiro-grupo", "daysAgo": 5, "removed": true },
+    { "owner": "elisa", "achievement": "primeiro-album", "daysAgo": 34 },
+    { "owner": "elisa", "achievement": "album-completo", "daysAgo": 30 },
+    { "owner": "elisa", "achievement": "100-cartas", "daysAgo": 12 }
+  ]
+}
