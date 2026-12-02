@@ -2,6 +2,7 @@ import { visibleCardSql } from '@/domains/catalog/card-options/card-options.modu
 import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 import type { CollectionCardStatus } from '@/generated/prisma/enums';
 import { notDeleted } from '@/shared/utils/soft-delete';
+import { escapeLikePattern } from '@/shared/utils/text-search';
 import type { DateRange } from '@/shared/utils/time-zone';
 
 import { activeCardsOf, OWNED_STATUSES } from './collection.repository';
@@ -82,10 +83,7 @@ const statusCondition: Record<CollectionCardStatus, Prisma.Sql> = {
   MISSING: Prisma.sql`(m.status IS NULL OR NOT m.status = ANY(${ownedStatuses}))`,
 };
 
-const escapeLike = (text: string) => text.replace(/[\\%_]/g, (char) => `\\${char}`);
-
-const withinCategory = (categoryId: string) => Prisma.sql`
-      COALESCE(c.category_id, a.category_id) IN (
+export const categorySubtree = (categoryId: string) => Prisma.sql`
         WITH RECURSIVE subtree AS (
           SELECT id FROM categories WHERE id = ${categoryId}::uuid AND deleted_at IS NULL
           UNION ALL
@@ -93,13 +91,15 @@ const withinCategory = (categoryId: string) => Prisma.sql`
             JOIN subtree ON child.parent_category_id = subtree.id
            WHERE child.deleted_at IS NULL
         )
-        SELECT id FROM subtree
-      )`;
+        SELECT id FROM subtree`;
+
+const withinCategory = (categoryId: string) =>
+  Prisma.sql`COALESCE(c.category_id, a.category_id) IN (${categorySubtree(categoryId)})`;
 
 function filterConditions({ status, q, categoryId, albumId }: CollectionCardsFilter): Prisma.Sql[] {
   return [
     ...(status ? [statusCondition[status]] : []),
-    ...(q ? [Prisma.sql`c.name ILIKE ${`%${escapeLike(q)}%`}`] : []),
+    ...(q ? [Prisma.sql`c.name ILIKE ${`%${escapeLikePattern(q)}%`}`] : []),
     ...(categoryId ? [withinCategory(categoryId)] : []),
     ...(albumId ? [Prisma.sql`a.id = ${albumId}::uuid`] : []),
   ];

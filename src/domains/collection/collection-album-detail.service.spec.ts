@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CollectionCardStatus } from '@/generated/prisma/enums';
-
 import { CollectionAlbumNotFoundError } from './collection.errors';
 import type {
   AlbumCardRow,
+  AlbumCardsFilter,
   AlbumCardsPageQuery,
   CollectionAlbumDetailRepository,
   AlbumScope,
@@ -77,7 +76,7 @@ function pricesFrom(sales: Sale[]) {
 
 interface PageCall {
   scope: AlbumScope;
-  status?: CollectionCardStatus;
+  filter: AlbumCardsFilter;
   page: AlbumCardsPageQuery;
 }
 
@@ -104,8 +103,8 @@ function serviceWith(rows: AlbumCardRow[], total = rows.length, ownedCardIds = C
             ]
           : [],
       ),
-    findCardsPage: (scope, status, page) => {
-      pageCalls.push({ scope, status, page });
+    findCardsPage: (scope, filter, page) => {
+      pageCalls.push({ scope, filter, page });
       return Promise.resolve({ rows, total });
     },
   };
@@ -205,7 +204,7 @@ describe('CollectionAlbumDetailService.listCards', () => {
     expect(pageCalls).toEqual([
       {
         scope: { collectionId: 'colecao-elisa', albumId: 'copa' },
-        status: 'MISSING',
+        filter: { status: 'MISSING', categoryId: undefined },
         page: {
           skip: 24,
           take: 24,
@@ -214,6 +213,40 @@ describe('CollectionAlbumDetailService.listCards', () => {
       },
     ]);
     expect(meta).toEqual({ page: 2, pageSize: 24, total: 54, totalPages: 3 });
+  });
+
+  it('CCD034 R4: repassa a seleção escolhida junto com a aba', async () => {
+    const { service, pageCalls } = serviceWith([card({})]);
+
+    await service.listCards(ELISA, 'copa', { page: 1, pageSize: 24, categoryId: 'brasil' });
+
+    expect(pageCalls.map(({ filter }) => filter)).toEqual([
+      { status: undefined, categoryId: 'brasil' },
+    ]);
+  });
+
+  it('CCD037 R4: repassa os elementos da carta junto com a aba e a seleção', async () => {
+    const { service, pageCalls } = serviceWith([card({})]);
+
+    await service.listCards(ELISA, 'copa', {
+      page: 1,
+      pageSize: 24,
+      status: 'OWNED',
+      categoryId: 'brasil',
+      q: 'mess',
+      number: '10',
+      rarityId: 'rara',
+      languageId: 'pt',
+    });
+
+    expect(pageCalls[0]?.filter).toEqual({
+      status: 'OWNED',
+      categoryId: 'brasil',
+      q: 'mess',
+      number: '10',
+      rarityId: 'rara',
+      languageId: 'pt',
+    });
   });
 
   it('CA5: álbum sem cartas publicadas devolve a lista vazia', async () => {
