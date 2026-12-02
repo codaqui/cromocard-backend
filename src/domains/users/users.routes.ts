@@ -9,7 +9,8 @@ import type { AccountDeletionController } from './account-deletion.controller';
 import type { ProfileController } from './profile/profile.controller';
 import type { UsersController } from './users.controller';
 
-const ownAccountDeletion = [authorize('CUSTOMER', 'SELLER'), rateLimitRequests({ limit: 5 })];
+const member = authorize('CUSTOMER', 'SELLER');
+const ownAccountDeletion = [member, rateLimitRequests({ limit: 5 })];
 
 export function createUsersRoutes(
   controller: UsersController,
@@ -17,7 +18,6 @@ export function createUsersRoutes(
   accountDeletion: AccountDeletionController,
 ): Router {
   const router = Router();
-  const member = authorize('CUSTOMER', 'SELLER');
 
   router.use(authenticate);
   router.get('/me', profile.getMe);
