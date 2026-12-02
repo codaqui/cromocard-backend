@@ -85,6 +85,8 @@ export const AUDIT_LOG_PRESETS = {
   ROLE_CHANGES: ['USER_ROLE_UPDATED'],
 } as const satisfies Record<string, readonly AuditAction[]>;
 
+export type AuditLogPreset = keyof typeof AUDIT_LOG_PRESETS;
+
 export const auditLogFiltersSchema = z.object({
   adminId: z.uuid().optional(),
   action: z.enum(AUDIT_ACTIONS).optional(),

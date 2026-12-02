@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from '@/generated/prisma/client';
 import type { Transaction } from '@/lib/transaction';
 import { toSkipTake } from '@/shared/utils/pagination';
+import { notDeleted } from '@/shared/utils/soft-delete';
 
 import {
   AUDIT_LOG_PRESETS,
@@ -11,6 +12,7 @@ import type {
   AuditAction,
   AuditLogDetails,
   AuditLogFilters,
+  AuditLogPreset,
   ListAuditLogsQuery,
 } from './audit-logs.validator';
 
@@ -67,15 +69,26 @@ const ORDER_BY = [
   { id: 'desc' },
 ] satisfies Prisma.AuditLogOrderByWithRelationInput[];
 
+const ROLE_CHANGED_IN_USER_UPDATE: Prisma.AuditLogWhereInput = {
+  action: 'USER_UPDATED',
+  details: { path: ['changedFields'], array_contains: ['role'] },
+};
+
+function presetClause(preset: AuditLogPreset): Prisma.AuditLogWhereInput {
+  const byAction = { action: { in: [...AUDIT_LOG_PRESETS[preset]] } };
+  return preset === 'ROLE_CHANGES' ? { OR: [byAction, ROLE_CHANGED_IN_USER_UPDATE] } : byAction;
+}
+
 function buildActionClause(filters: AuditLogFilters): Prisma.AuditLogWhereInput[] {
   const clauses: Prisma.AuditLogWhereInput[] = [];
   if (filters.action) clauses.push({ action: filters.action });
-  if (filters.preset) clauses.push({ action: { in: [...AUDIT_LOG_PRESETS[filters.preset]] } });
+  if (filters.preset) clauses.push(presetClause(filters.preset));
   return clauses;
 }
 
 function buildWhereClause(filters: AuditLogFilters): Prisma.AuditLogWhereInput {
   return {
+    ...notDeleted,
     AND: buildActionClause(filters),
     ...(filters.adminId && { adminId: filters.adminId }),
     ...(filters.entityType && { entityType: filters.entityType }),
@@ -129,13 +142,13 @@ export class PrismaAuditLogRepository implements AuditLogRepository {
 
   countSince(since: Date): Promise<number> {
     return this.prisma.auditLog.count({
-      where: { createdAt: { gte: since } },
+      where: { createdAt: { gte: since }, ...notDeleted },
     });
   }
 
   countBetween({ from, to }: AuditLogPeriod): Promise<number> {
     return this.prisma.auditLog.count({
-      where: { createdAt: { gte: from, lt: to } },
+      where: { createdAt: { gte: from, lt: to }, ...notDeleted },
     });
   }
 
