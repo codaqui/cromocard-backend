@@ -15,6 +15,11 @@ import {
   recentPriceWindow,
 } from './collection-prices';
 import type {
+  AlbumCategoryOption,
+  CollectionCategoriesRepository,
+} from './collection-categories.repository';
+import { AlbumNotInCollectionError } from './collection.errors';
+import type {
   ActiveAlbum,
   AlbumMarks,
   CollectionOwner,
@@ -31,6 +36,7 @@ const PERCENTAGE_DECIMALS = 2;
 export interface CollectionServiceDeps {
   collections: CollectionRepository;
   cards: CollectionCardsRepository;
+  categories: CollectionCategoriesRepository;
   prices: CollectionPrices;
   now: () => Date;
 }
@@ -193,11 +199,11 @@ export class CollectionService implements AlbumProgressReader {
   async listCards(userId: string, query: ListCollectionCardsQuery): Promise<CollectionCardsList> {
     const { id } = await this.deps.collections.findOrCreateByUserId(userId);
     const { cards } = this.deps;
-    const { status, q, categoryId } = query;
+    const { status, q, categoryId, albumId } = query;
     const [page, counts, categories] = await Promise.all([
       cards.findPage(
         id,
-        { status, q, categoryId },
+        { status, q, categoryId, albumId },
         { ...toSkipTake(query), priceWindow: this.priceWindows()[0] },
       ),
       cards.countByStatus(id),
@@ -224,6 +230,14 @@ export class CollectionService implements AlbumProgressReader {
         .filter(({ albumId }) => wanted.has(albumId))
         .map((album) => [album.albumId, progressOf(album, marks)]),
     );
+  }
+
+  async listAlbumCategories(userId: string, albumId: string): Promise<AlbumCategoryOption[]> {
+    const { id } = await this.deps.collections.findOrCreateByUserId(userId);
+    const target = { collectionId: id, albumId };
+    const { categories } = this.deps;
+    if (!(await categories.isAlbumInCollection(target))) throw new AlbumNotInCollectionError();
+    return categories.listAlbumOptions(target);
   }
 
   cardIdsInCollections(cardIds: string[]): Promise<string[]> {
