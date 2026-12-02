@@ -55,7 +55,8 @@ export class CollectionAlbumDetailService {
     query: ListAlbumCardsQuery,
   ): Promise<Paginated<AlbumCardItem>> {
     const { collectionId } = await this.albumInCollection(userId, albumId);
-    const page = await this.deps.albums.findCardsPage({ collectionId, albumId }, query.status, {
+    const filter = { status: query.status, categoryId: query.categoryId };
+    const page = await this.deps.albums.findCardsPage({ collectionId, albumId }, filter, {
       ...toSkipTake(query),
       priceWindow: this.priceWindow(),
     });

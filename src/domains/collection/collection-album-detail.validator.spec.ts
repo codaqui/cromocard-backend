@@ -17,6 +17,21 @@ describe('listAlbumCardsQuerySchema', () => {
     });
   });
 
+  it('CCD034 R2: aceita a seleção junto com a aba', () => {
+    const categoryId = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+
+    expect(parse({ status: 'OWNED', categoryId }).data).toMatchObject({
+      status: 'OWNED',
+      categoryId,
+    });
+  });
+
+  it('CCD034 VALIDATION_ERROR: recusa uma seleção que não é uuid', () => {
+    expect(parse({ categoryId: 'brasil' }).error?.issues[0]?.message).toBe(
+      'Informe uma categoria válida.',
+    );
+  });
+
   it('VALIDATION_ERROR: recusa uma aba que não existe', () => {
     expect(parse({ status: 'VENDIDA' }).error?.issues[0]?.message).toBe(
       'Escolha possuo, faltante ou repetida.',

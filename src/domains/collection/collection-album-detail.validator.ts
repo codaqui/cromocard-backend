@@ -19,6 +19,7 @@ export const listAlbumCardsQuerySchema = paginationQuerySchema.extend({
   status: z
     .enum(CollectionCardStatus, { error: 'Escolha possuo, faltante ou repetida.' })
     .optional(),
+  categoryId: z.uuid({ error: 'Informe uma categoria válida.' }).optional(),
 });
 
 export type ListAlbumCardsQuery = z.infer<typeof listAlbumCardsQuerySchema>;

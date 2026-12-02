@@ -84,8 +84,7 @@ const statusCondition: Record<CollectionCardStatus, Prisma.Sql> = {
 
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, (char) => `\\${char}`);
 
-const withinCategory = (categoryId: string) => Prisma.sql`
-      COALESCE(c.category_id, a.category_id) IN (
+export const categorySubtree = (categoryId: string) => Prisma.sql`
         WITH RECURSIVE subtree AS (
           SELECT id FROM categories WHERE id = ${categoryId}::uuid AND deleted_at IS NULL
           UNION ALL
@@ -93,8 +92,10 @@ const withinCategory = (categoryId: string) => Prisma.sql`
             JOIN subtree ON child.parent_category_id = subtree.id
            WHERE child.deleted_at IS NULL
         )
-        SELECT id FROM subtree
-      )`;
+        SELECT id FROM subtree`;
+
+const withinCategory = (categoryId: string) =>
+  Prisma.sql`COALESCE(c.category_id, a.category_id) IN (${categorySubtree(categoryId)})`;
 
 function filterConditions({ status, q, categoryId, albumId }: CollectionCardsFilter): Prisma.Sql[] {
   return [
