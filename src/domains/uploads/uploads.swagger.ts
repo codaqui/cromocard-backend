@@ -13,7 +13,7 @@ const uploadsPaths: RouteConfig[] = [
     tags: ['Uploads'],
     security: [{ bearerAuth: [] }],
     summary:
-      'Envia uma imagem de carta, capa de álbum, banner (administrador) ou foto de anúncio (vendedor)',
+      'Envia uma imagem de carta, capa de álbum, banner (administrador), foto de anúncio (vendedor) ou foto de solicitação de catálogo (cliente e vendedor, pasta requests)',
     request: { body: { content: { 'multipart/form-data': { schema: uploadImageFormSchema } } } },
     responses: {
       201: { description: 'Imagem guardada; devolve `{ data: { url, key } }`' },
@@ -21,7 +21,10 @@ const uploadsPaths: RouteConfig[] = [
         description: `Tipo de arquivo, pasta ou arquivo ausente; IMAGE_TOO_SMALL: imagem de carta abaixo de ${CARD_IMAGE_MIN_SIZE.width}×${CARD_IMAGE_MIN_SIZE.height} px (CCD106)`,
       },
       401: { description: 'Autenticação necessária' },
-      403: { description: 'Apenas administradores; o vendedor só envia para a pasta listings' },
+      403: {
+        description:
+          'FORBIDDEN: o vendedor só envia para listings e requests, e o cliente só para requests',
+      },
       413: { description: `Arquivo acima de ${MAX_UPLOAD_SIZE_IN_MEGABYTES} MB` },
     },
   },

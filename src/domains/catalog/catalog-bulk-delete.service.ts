@@ -49,7 +49,7 @@ export class CardsBulkDeleteService {
       await this.deps.cards.softDeleteMany(removal.cardIds, tx);
       await this.audit(removal, tx);
     });
-    this.deps.cardCountsCache.clear();
+    this.deps.cardCountsCache.invalidate();
   }
 
   private async audit({ adminId, cardIds, reason }: CardsRemoval, tx: Transaction) {
