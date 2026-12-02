@@ -291,6 +291,7 @@ model Card {
   @@index([code(ops: raw("gin_trgm_ops"))], map: "idx_cards_code_trgm", type: Gin, where: raw("deleted_at IS NULL"))
   @@index([categoryId], map: "idx_cards_category_id", where: raw("deleted_at IS NULL"))
   @@index([rarityId], map: "idx_cards_rarity_id", where: raw("deleted_at IS NULL"))
+  @@index([status, createdAt], map: "idx_cards_status_created_at", where: raw("deleted_at IS NULL"))
   @@map("cards")
 }
 
@@ -877,6 +878,7 @@ model Order {
   shippedAt          DateTime?   @map("shipped_at") @db.Timestamptz(6)
   deliveredAt        DateTime?   @map("delivered_at") @db.Timestamptz(6)
   releasedAt         DateTime?   @map("released_at") @db.Timestamptz(6)
+  releaseFailedAt    DateTime?   @map("release_failed_at") @db.Timestamptz(6)
   createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt          DateTime?   @map("deleted_at") @db.Timestamptz(6)
