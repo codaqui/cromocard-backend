@@ -3,7 +3,11 @@ import type { OpenAPIRegistry, RouteConfig } from '@asteasolutions/zod-to-openap
 import { CollectionCardStatus } from '@/generated/prisma/enums';
 import { z } from '@/lib/zod';
 
-import { albumCategoriesQuerySchema, listCollectionCardsQuerySchema } from './collection.validator';
+import {
+  albumCategoriesQuerySchema,
+  listCollectionCardsQuerySchema,
+  updateCollectionPrivacySchema,
+} from './collection.validator';
 
 const tags = ['Coleção'];
 const security = [{ bearerAuth: [] }];
@@ -92,6 +96,12 @@ const cardsMeta = z.object({
   categories: z.array(reference).openapi({ description: 'Categorias dos álbuns ativos' }),
 });
 
+const privacy = z.object({
+  isPublic: z
+    .boolean()
+    .openapi({ description: 'false: só o dono vê os álbuns e as cartas (CCD012, L5)' }),
+});
+
 const albumCategory = z.object({
   id: z.uuid(),
   name: z.string().openapi({ example: 'Brasil' }),
@@ -130,6 +140,32 @@ const paths: RouteConfig[] = [
       400: { description: 'VALIDATION_ERROR: aba, busca, categoria, álbum ou paginação inválida' },
       ...accessErrors,
       404: notFound,
+    },
+  },
+  {
+    method: 'get',
+    path: '/collections/me/privacy',
+    tags,
+    security,
+    summary: 'Privacidade da coleção do cliente (CCD051)',
+    description: 'Sem coleção, vale o default do DER: privada.',
+    responses: {
+      200: { description: 'Privacidade atual', ...json(z.object({ data: privacy })) },
+      ...accessErrors,
+    },
+  },
+  {
+    method: 'patch',
+    path: '/collections/me/privacy',
+    tags,
+    security,
+    summary: 'Liga ou desliga "Coleção pública" (CCD051)',
+    description: 'Grava na hora (L5); cria a coleção se ela ainda não existir.',
+    request: { body: json(updateCollectionPrivacySchema) },
+    responses: {
+      200: { description: 'Privacidade gravada', ...json(z.object({ data: privacy })) },
+      400: { description: 'VALIDATION_ERROR: isPublic precisa ser booleano' },
+      ...accessErrors,
     },
   },
   {
