@@ -69,7 +69,8 @@ model User {
   groupMemberships                GroupMember[]
   groupJoinRequests               GroupJoinRequest[]        @relation("GroupJoinRequestRequester")
   reviewedGroupJoinRequests       GroupJoinRequest[]        @relation("GroupJoinRequestReviewer")
-  authoredGroupMessages           GroupMessage[]
+  authoredGroupMessages           GroupMessage[]            @relation("GroupMessageAuthor")
+  pinnedGroupMessages             GroupMessage[]            @relation("GroupMessagePinnedBy")
   reportsFiled                    Report[]                  @relation("ReportReporter")
   reportsModerated                Report[]                  @relation("ReportModerator")
   reportsReceived                 Report[]                  @relation("ReportTargetUser")
@@ -410,17 +411,20 @@ model GroupMessage {
   content       String?
   attachmentUrl String?            @map("attachment_url") @db.VarChar(255)
   pinned        Boolean            @default(false)
+  pinnedById    String?            @map("pinned_by_id") @db.Uuid
+  pinnedAt      DateTime?          @map("pinned_at") @db.Timestamptz(6)
   createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt     DateTime?          @map("deleted_at") @db.Timestamptz(6)
 
-  group   Group          @relation(fields: [groupId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_group_messages_group_id")
-  author  User           @relation(fields: [authorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_group_messages_author_id")
-  replyTo GroupMessage?  @relation("GroupMessageReplies", fields: [replyToId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_group_messages_reply_to_id")
-  replies GroupMessage[] @relation("GroupMessageReplies")
-  card    Card?          @relation(fields: [cardId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_group_messages_card_id")
-  listing Listing?       @relation(fields: [listingId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_group_messages_listing_id")
-  reports Report[]
+  group    Group          @relation(fields: [groupId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_group_messages_group_id")
+  author   User           @relation("GroupMessageAuthor", fields: [authorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_group_messages_author_id")
+  pinnedBy User?          @relation("GroupMessagePinnedBy", fields: [pinnedById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_group_messages_pinned_by_id")
+  replyTo  GroupMessage?  @relation("GroupMessageReplies", fields: [replyToId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_group_messages_reply_to_id")
+  replies  GroupMessage[] @relation("GroupMessageReplies")
+  card     Card?          @relation(fields: [cardId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_group_messages_card_id")
+  listing  Listing?       @relation(fields: [listingId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_group_messages_listing_id")
+  reports  Report[]
 
   @@map("group_messages")
 }
