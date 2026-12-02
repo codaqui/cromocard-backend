@@ -27,6 +27,7 @@ export const NOTIFICATION_TYPES = {
   GROUP_JOIN_APPROVED: { category: 'GROUPS', event: 'GROUP_INVITES' },
   GROUP_JOIN_REJECTED: { category: 'GROUPS', event: 'GROUP_INVITES' },
   GROUP_MEMBER_REMOVED: { category: 'GROUPS' },
+  GROUP_MESSAGE: { category: 'GROUPS' },
 } as const satisfies Record<string, NotificationTypeRule>;
 
 export type NotificationType = keyof typeof NOTIFICATION_TYPES;
