@@ -103,7 +103,7 @@ describe('POST /api/v1/uploads', () => {
 
   it('recusa pasta fora da lista com 400', async () => {
     const res = await postUpload(adminToken)
-      .field('folder', 'avatars')
+      .field('folder', 'documents')
       .attach('file', pngImage(), 'carta.png');
 
     expect(res.status).toBe(400);
