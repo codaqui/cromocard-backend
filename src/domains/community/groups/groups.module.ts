@@ -4,6 +4,10 @@ import { runInTransaction } from '@/lib/transaction';
 import type { DomainModule } from '@/shared/types/domain-module';
 
 import { GroupAccess } from './group-access';
+import { GroupMuteController } from './group-mute.controller';
+import { PrismaGroupMuteRepository } from './group-mute.repository';
+import { GroupMuteService } from './group-mute.service';
+import { registerGroupMuteDocs } from './group-mute.swagger';
 import { GroupsController } from './groups.controller';
 import { PrismaGroupsRepository } from './groups.repository';
 import { createGroupsRoutes } from './groups.routes';
@@ -21,8 +25,20 @@ export const groupsService = new GroupsService({
 
 export const groupAccess = new GroupAccess(repository);
 
+export const groupMuteService = new GroupMuteService({
+  groups: repository,
+  repository: new PrismaGroupMuteRepository(prisma),
+  now: () => new Date(),
+});
+
 export const groupsModule: DomainModule = {
   basePath: '/groups',
-  router: createGroupsRoutes(new GroupsController(groupsService)),
-  registerDocs: registerGroupsDocs,
+  router: createGroupsRoutes(
+    new GroupsController(groupsService),
+    new GroupMuteController(groupMuteService),
+  ),
+  registerDocs: (registry) => {
+    registerGroupsDocs(registry);
+    registerGroupMuteDocs(registry);
+  },
 };
