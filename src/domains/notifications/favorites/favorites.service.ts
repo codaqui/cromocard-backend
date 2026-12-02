@@ -22,8 +22,8 @@ export class FavoritesService {
   }
 
   async add(userId: string, ref: FavoriteRef): Promise<FavoriteState> {
-    if (!(await this.repository.isTargetAvailable(ref)))
-      throw favoriteTargets[ref.target].notFound();
+    const availability = await this.repository.targetAvailability(userId, ref);
+    if (availability !== 'AVAILABLE') throw favoriteTargets[ref.target].reject(availability);
     await this.repository.add(userId, ref);
     return { favorited: true };
   }

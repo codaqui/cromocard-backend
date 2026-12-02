@@ -41,6 +41,10 @@
       },
       {
         "user": "fabio"
+      },
+      {
+        "user": "ana",
+        "mutedDays": 7
       }
     ],
     "joinRequests": [
@@ -68,6 +72,9 @@
       {
         "user": "diego",
         "role": "ADMIN"
+      },
+      {
+        "user": "ana"
       }
     ]
   }

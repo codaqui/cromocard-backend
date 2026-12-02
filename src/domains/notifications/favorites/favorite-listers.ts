@@ -6,9 +6,15 @@ import type { FavoriteTargetKey } from './favorite-targets';
 import type {
   FavoriteAlbumsPages,
   FavoriteCardsPages,
+  FavoriteGroupsPages,
   FavoritesPageQuery,
 } from './favorites.repository';
-import type { FavoriteAlbumItem, FavoriteCardItem, FavoriteItems } from './favorites.types';
+import type {
+  FavoriteAlbumItem,
+  FavoriteCardItem,
+  FavoriteGroupItem,
+  FavoriteItems,
+} from './favorites.types';
 import type { ListFavoritesQuery } from './favorites.validator';
 
 export interface FavoritesLister<Item> {
@@ -56,5 +62,14 @@ export class FavoriteAlbumsLister implements FavoritesLister<FavoriteAlbumItem> 
       progress: progress.get(item.album.id) ?? null,
     }));
     return { items, meta: buildPaginationMeta(query, page.total) };
+  }
+}
+
+export class FavoriteGroupsLister implements FavoritesLister<FavoriteGroupItem> {
+  constructor(private readonly pages: FavoriteGroupsPages) {}
+
+  async list(userId: string, query: ListFavoritesQuery): Promise<Paginated<FavoriteGroupItem>> {
+    const page = await this.pages.findGroupsPage(userId, pageQueryOf(query));
+    return { items: page.items, meta: buildPaginationMeta(query, page.total) };
   }
 }

@@ -9,5 +9,10 @@
     { "user": "elisa", "album": "brasileirao-2026", "daysAgo": 2 },
     { "user": "ana", "album": "destinos-brilhantes", "daysAgo": 4 },
     { "user": "ana", "album": "copa-2026", "daysAgo": 1 }
+  ],
+  "groups": [
+    { "user": "ana", "group": "trocas-copa-2026", "daysAgo": 5 },
+    { "user": "ana", "group": "mestres-pokemon", "daysAgo": 3 },
+    { "user": "ana", "group": "veteranos-magic", "daysAgo": 1 }
   ]
 }

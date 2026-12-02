@@ -4,7 +4,13 @@ import type { PrismaClient } from '@/generated/prisma/client';
 import { z } from '@/lib/zod';
 
 import { albumIdOf, cardIdOf } from './catalog.seed';
-import { favoriteAlbumsSeed, favoriteCardsSeed, seedFavorites } from './favorites.seed';
+import { groupIdOf, groupMembersSeed } from './community.seed';
+import {
+  favoriteAlbumsSeed,
+  favoriteCardsSeed,
+  favoriteGroupsSeed,
+  seedFavorites,
+} from './favorites.seed';
 import { loadSeedData } from './load-seed-data';
 import { userIdOf } from './users.seed';
 
@@ -33,7 +39,15 @@ const inactiveAlbumIds = new Set(
   albums.filter(({ status }) => status === 'INACTIVE').map(({ key }) => albumIdOf(key)),
 );
 
-describe('seed dos favoritos (CCD055 e CCD056)', () => {
+const groups = loadSeedData(
+  'groups.json',
+  z.array(z.object({ key: z.string(), status: z.string().optional() })),
+);
+const suspendedGroupIds = new Set(
+  groups.filter(({ status }) => status === 'SUSPENDED').map(({ key }) => groupIdOf(key)),
+);
+
+describe('seed dos favoritos (CCD055, CCD056 e CCD057)', () => {
   it('CA6: a Ana tem 3 cartas favoritas em dias diferentes, uma delas sem anúncio ativo', () => {
     expect(favoriteCardsSeed).toHaveLength(3);
     expect(new Set(favoriteCardsSeed.map(({ userId }) => userId))).toEqual(
@@ -62,7 +76,30 @@ describe('seed dos favoritos (CCD055 e CCD056)', () => {
     expect(albumIds.filter((albumId) => !collectionAlbumIds.has(albumId))).not.toHaveLength(0);
   });
 
-  it('grava cartas e álbuns com upsert, sem reativar um favorito que o usuário removeu', async () => {
+  it('CCD057: a Ana favorita 3 grupos de que é membro, em dias diferentes, um silenciado e um suspenso', () => {
+    const anaId = userIdOf('ana');
+    const memberships = new Map(
+      groupMembersSeed
+        .filter(({ userId }) => userId === anaId)
+        .map((member) => [member.groupId, member]),
+    );
+    const groupIds = favoriteGroupsSeed.map(({ groupId }) => groupId);
+
+    expect(new Set(favoriteGroupsSeed.map(({ userId }) => userId))).toEqual(new Set([anaId]));
+    expect(groupIds.filter((groupId) => memberships.has(groupId))).toHaveLength(3);
+    expect(new Set(favoriteGroupsSeed.map(({ createdAt }) => createdAt.toDateString())).size).toBe(
+      3,
+    );
+    const muted = groupIds.filter(
+      (groupId) => (memberships.get(groupId)?.mutedUntil?.getTime() ?? 0) > Date.now(),
+    );
+    expect(muted).toEqual([groupIdOf('mestres-pokemon')]);
+    expect(groupIds.filter((groupId) => suspendedGroupIds.has(groupId))).toEqual([
+      groupIdOf('veteranos-magic'),
+    ]);
+  });
+
+  it('grava cartas, álbuns e grupos com upsert, sem reativar um favorito que o usuário removeu', async () => {
     const calls: unknown[] = [];
     const prisma = {
       favorite: { upsert: (args: unknown) => Promise.resolve(calls.push(args)) },
@@ -70,8 +107,10 @@ describe('seed dos favoritos (CCD055 e CCD056)', () => {
 
     await seedFavorites(prisma);
 
-    expect(calls).toHaveLength(favoriteCardsSeed.length + favoriteAlbumsSeed.length);
+    expect(calls).toHaveLength(
+      favoriteCardsSeed.length + favoriteAlbumsSeed.length + favoriteGroupsSeed.length,
+    );
     expect(calls[0]).toMatchObject({ create: { type: 'CARD' }, update: {} });
-    expect(calls.at(-1)).toMatchObject({ create: { type: 'ALBUM' }, update: {} });
+    expect(calls.at(-1)).toMatchObject({ create: { type: 'GROUP' }, update: {} });
   });
 });

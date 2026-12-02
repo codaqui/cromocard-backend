@@ -10,7 +10,7 @@ import {
 import { z } from '@/lib/zod';
 
 import { cardIdOf } from './catalog.seed';
-import { loadSeedData, seedKey } from './load-seed-data';
+import { daysFromNow, loadSeedData, seedKey } from './load-seed-data';
 import { keyResolver, optional, SeedNamespace, seedId } from './seed-id';
 import { userIdOf } from './users.seed';
 
@@ -22,7 +22,13 @@ const groupsSchema = z.array(
     description: z.string().optional(),
     accessType: z.enum(GroupAccessType),
     status: z.enum(GroupStatus).optional(),
-    members: z.array(z.object({ user: seedKey, role: z.enum(MemberRole).optional() })),
+    members: z.array(
+      z.object({
+        user: seedKey,
+        role: z.enum(MemberRole).optional(),
+        mutedDays: z.number().int().min(1).optional(),
+      }),
+    ),
     joinRequests: z.array(z.object({ user: seedKey })).default([]),
   }),
 );
@@ -63,13 +69,15 @@ export const groupIdOf = keyResolver(SeedNamespace.groups, groups, 'groups.json'
 const messageIdOf = keyResolver(SeedNamespace.groupMessages, messages, 'group-messages.json');
 export const reportIdOf = keyResolver(SeedNamespace.reports, reports, 'reports.json');
 
-const toGroupMembers = ({ key, members }: (typeof groups)[number]) =>
-  members.map(({ user, role }) => ({
+export const groupMembersSeed = groups.flatMap(({ key, members }) =>
+  members.map(({ user, role, mutedDays }) => ({
     id: seedId(SeedNamespace.groupMembers, `${key}:${user}`),
     groupId: groupIdOf(key),
     userId: userIdOf(user),
     role,
-  }));
+    mutedUntil: mutedDays ? daysFromNow(mutedDays) : undefined,
+  })),
+);
 
 const toJoinRequests = ({ key, joinRequests }: (typeof groups)[number]) =>
   joinRequests.map(({ user }) => ({
@@ -98,7 +106,7 @@ async function seedGroups(prisma: PrismaClient) {
   for (const data of groups.map(toGroupData)) {
     await prisma.group.upsert({ where: { id: data.id }, create: data, update: data });
   }
-  for (const member of groups.flatMap(toGroupMembers)) {
+  for (const member of groupMembersSeed) {
     await prisma.groupMember.upsert({ where: { id: member.id }, create: member, update: member });
   }
   for (const request of groups.flatMap(toJoinRequests)) {
