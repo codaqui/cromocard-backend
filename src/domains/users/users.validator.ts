@@ -19,13 +19,9 @@ export const listUsersQuerySchema = paginationQuerySchema.extend({
   sort: userSortSchema.optional(),
 });
 
-export const updateUserSchema = z.object({
-  name: z.string().trim().min(2).max(120),
-});
-
 const emailSchema = z.string().trim().toLowerCase().max(160).pipe(z.email());
 
-const usernameSchema = z
+export const usernameSchema = z
   .string()
   .trim()
   .refine(isValidUsername, { error: 'Use de 3 a 30 letras minúsculas, números, ponto ou _' })
@@ -37,7 +33,7 @@ const cpfSchema = z
   .refine(isValidCpf, { error: 'CPF inválido' })
   .transform(normalizeCpf);
 
-const phoneSchema = z
+export const phoneSchema = z
   .string()
   .trim()
   .refine(isValidPhone, { error: 'Telefone inválido, informe o DDD' })
@@ -88,7 +84,6 @@ export const userIdParamSchema = z.object({
 });
 
 export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
-export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type AdminUpdateUserInput = z.infer<typeof adminUpdateUserSchema>;
 export type ReasonInput = z.infer<typeof reasonSchema>;

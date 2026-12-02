@@ -29,4 +29,15 @@ export const createAddressSchema = z.object({
     .transform((value) => value.toUpperCase()),
 });
 
-export type CreateAddressInput = z.infer<typeof createAddressSchema>;
+export const createAddressBodySchema = createAddressSchema.extend({
+  isPrimary: z.boolean().optional(),
+});
+
+export const updateAddressSchema = createAddressSchema.partial().extend({
+  isPrimary: z.literal(true).optional(),
+});
+
+export const addressIdParamSchema = z.object({ id: z.uuid() });
+
+export type CreateAddressInput = z.infer<typeof createAddressBodySchema>;
+export type UpdateAddressInput = z.infer<typeof updateAddressSchema>;
