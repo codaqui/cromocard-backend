@@ -98,6 +98,40 @@ describe('UploadsService', () => {
     expect(result.key).toMatch(/^listings\/seller-1\/[0-9a-f-]{36}\.png$/);
   });
 
+  it('CCD023 R6: o cliente guarda a foto da solicitação na própria pasta, sem o mínimo das cartas', async () => {
+    const result = await service.uploadImage({
+      folder: 'requests',
+      content: pngImage(800, 1000),
+      uploaderId: 'customer-1',
+      uploaderRole: 'CUSTOMER',
+    });
+
+    expect(result.key).toMatch(/^requests\/customer-1\/[0-9a-f-]{36}\.png$/);
+  });
+
+  it('CCD023 L13: o vendedor também envia foto de solicitação', async () => {
+    const result = await service.uploadImage({
+      folder: 'requests',
+      content: pngImage(),
+      uploaderId: 'seller-1',
+      uploaderRole: 'SELLER',
+    });
+
+    expect(result.key).toMatch(/^requests\/seller-1\//);
+  });
+
+  it('recusa o cliente fora da pasta requests sem guardar o arquivo', async () => {
+    const upload = {
+      folder: 'listings' as const,
+      content: pngImage(),
+      uploaderId: 'customer-1',
+      uploaderRole: 'CUSTOMER' as const,
+    };
+
+    await expect(service.uploadImage(upload)).rejects.toThrow(UploadFolderForbiddenError);
+    expect(storage.files).toHaveLength(0);
+  });
+
   it('CCD091 CA3: o vendedor guarda o logo da loja na própria pasta, dentro de avatars', async () => {
     const result = await service.uploadImage({
       folder: 'avatars',

@@ -13,12 +13,23 @@ export const UPLOAD_FOLDERS = [
   'listings',
   'avatars',
   'groups',
+  'requests',
 ] as const;
 export const AVATAR_FOLDER = 'avatars';
 
-export const CUSTOMER_UPLOAD_FOLDERS: readonly UploadFolder[] = ['groups'];
-export const SELLER_UPLOAD_FOLDERS: readonly UploadFolder[] = ['listings', 'avatars', 'groups'];
-export const OWNER_SCOPED_FOLDERS: readonly UploadFolder[] = ['listings', 'avatars', 'groups'];
+export const CUSTOMER_UPLOAD_FOLDERS: readonly UploadFolder[] = ['groups', 'requests'];
+export const SELLER_UPLOAD_FOLDERS: readonly UploadFolder[] = [
+  'listings',
+  'avatars',
+  'groups',
+  'requests',
+];
+export const OWNER_SCOPED_FOLDERS: readonly UploadFolder[] = [
+  'listings',
+  'avatars',
+  'groups',
+  'requests',
+];
 
 export const uploadImageBodySchema = z.object({
   folder: z.enum(UPLOAD_FOLDERS),
