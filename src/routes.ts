@@ -16,6 +16,9 @@ import { listingDetailModule } from '@/domains/marketplace/listings/listing-deta
 import { publicListingsModule } from '@/domains/marketplace/listings/public-listings.module';
 import { publicSellersModule } from '@/domains/marketplace/listings/public-sellers.module';
 import { addressesModule } from '@/domains/users/addresses/addresses.module';
+import { publicProfileModule } from '@/domains/users/public-profile/public-profile.module';
+import { profileReportsModule } from '@/domains/users/profile-reports/profile-reports.module';
+import { sellerProfileModule } from '@/domains/users/seller-profile.module';
 import { zipCodesModule } from '@/domains/zip-codes/zip-codes.module';
 import { checkoutModule, ordersModule } from '@/domains/marketplace/orders/orders.module';
 import { catalogModule } from '@/domains/catalog/catalog.module';
@@ -33,6 +36,7 @@ import { adminOrdersModule } from '@/domains/admin/orders/admin-orders.module';
 import { reportsModule } from '@/domains/admin/reports/reports.module';
 import { publicSettingsModule, settingsModule } from '@/domains/admin/settings/settings.module';
 import { communityAdminModule } from '@/domains/community/community.module';
+import { groupsModule } from '@/domains/community/groups/groups.module';
 import { sellerListingsModule } from '@/domains/marketplace/listings/seller-listings.module';
 import { salesModule, shippingWebhookModule } from '@/domains/marketplace/sales/sales.module';
 import { sellerMetricsModule } from '@/domains/marketplace/seller-metrics/seller-metrics.module';
@@ -75,6 +79,9 @@ const sharedModules: DomainModule[] = [
   languagesModule,
   listingDetailModule,
   addressesModule,
+  publicProfileModule,
+  profileReportsModule,
+  sellerProfileModule,
   zipCodesModule,
   checkoutModule,
   ordersModule,
@@ -88,6 +95,7 @@ const sharedModules: DomainModule[] = [
   publicSettingsModule,
   auditLogsModule,
   communityAdminModule,
+  groupsModule,
   globalNotificationsModule,
   notificationsModule,
   notificationPreferencesModule,
