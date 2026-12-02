@@ -6,6 +6,7 @@ import { noContent, ok, okWithMeta } from '@/shared/utils/http-response';
 import type { CollectionAlbumsService } from './collection-albums.service';
 import type { CollectionService } from './collection.service';
 import {
+  albumCategoriesQuerySchema,
   collectionAlbumParamsSchema,
   listCollectionAlbumsQuerySchema,
   listCollectionCardsQuerySchema,
@@ -36,5 +37,10 @@ export class CollectionController {
     const { albumId } = collectionAlbumParamsSchema.parse(req.params);
     await this.albums.removeAlbum(getAuthenticatedUser(req).id, albumId);
     noContent(res);
+  };
+
+  listAlbumCategories = async (req: Request, res: Response): Promise<void> => {
+    const { albumId } = albumCategoriesQuerySchema.parse(req.query);
+    ok(res, await this.service.listAlbumCategories(getAuthenticatedUser(req).id, albumId));
   };
 }
