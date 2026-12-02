@@ -161,7 +161,6 @@ jobs:
           # O GHCR exige nome em minúsculas.
           OWNER="${GITHUB_REPOSITORY_OWNER,,}"
           echo "tag=ghcr.io/${OWNER}/${IMAGE_NAME}:${SHA}" >> "$GITHUB_OUTPUT"
-          echo "apk_upgrade_date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v3
 
@@ -174,8 +173,8 @@ jobs:
           tags: ${{ steps.meta.outputs.tag }}
           # Liga o pacote do GHCR a este repositório (herda as permissões dele).
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-          # Refaz o apk upgrade do Dockerfile uma vez por dia, para as correções novas do Alpine entrarem.
-          build-args: APK_UPGRADE_DATE=${{ steps.meta.outputs.apk_upgrade_date }}
+          # Refaz o apk upgrade do Dockerfile a cada build, para as correções novas do Alpine entrarem.
+          build-args: APK_UPGRADE_RUN=${{ github.run_id }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
