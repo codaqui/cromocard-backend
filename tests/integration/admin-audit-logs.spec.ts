@@ -203,6 +203,41 @@ describe('CCD102 — exportar, resumo e busca por IP (PostgreSQL real)', () => {
     });
   });
 
+  it('CA4: os filtros rápidos trazem os banimentos e as trocas de papel', async () => {
+    const presetEntity = `PRESET_${RUN_ID}`;
+    const entry = (action: string, details?: { changedFields: string[] }) => ({
+      adminId,
+      action,
+      entityType: presetEntity,
+      entityId: crypto.randomUUID(),
+      ...(details && { details }),
+    });
+    await prisma.auditLog.createMany({
+      data: [
+        entry('USER_SUSPENDED'),
+        entry('USER_BLOCKED'),
+        entry('GROUP_DELETED'),
+        entry('USER_UPDATED', { changedFields: ['name', 'role'] }),
+        entry('USER_UPDATED', { changedFields: ['name'] }),
+      ],
+    });
+    const actionsOf = async (preset: string) => {
+      const res = await getAsAdmin('/api/v1/admin/audit-logs', {
+        preset,
+        entityType: presetEntity,
+      });
+      return (res.body as ListResponse).data.map(({ action }) => action).sort();
+    };
+
+    try {
+      expect(await actionsOf('BANS')).toEqual(['USER_BLOCKED', 'USER_SUSPENDED']);
+      expect(await actionsOf('GROUP_REMOVALS')).toEqual(['GROUP_DELETED']);
+      expect(await actionsOf('ROLE_CHANGES')).toEqual(['USER_UPDATED']);
+    } finally {
+      await prisma.auditLog.deleteMany({ where: { entityType: presetEntity } });
+    }
+  });
+
   it('CA5: grava o IP de quem fez a ação e encontra pela busca por IP', async () => {
     await getAsAdmin('/api/v1/admin/audit-logs/export', { entityType: ENTITY_TYPE });
     const exported = await prisma.auditLog.findFirst({
