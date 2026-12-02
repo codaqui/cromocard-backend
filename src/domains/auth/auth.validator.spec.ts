@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { registerSchema } from './auth.validator';
+import { changePasswordSchema, registerSchema } from './auth.validator';
 
 const validInput = {
   name: '  Ana Colecionadora ',
@@ -51,6 +51,43 @@ describe('registerSchema', () => {
     expect(errorsOf({ ...validInput, email: 'nao-e-email', name: ' ' })).toEqual([
       'O nome precisa ter pelo menos 2 caracteres',
       'Informe um e-mail válido',
+    ]);
+  });
+});
+
+describe('changePasswordSchema', () => {
+  const change = {
+    currentPassword: 'Senha@Atual1',
+    newPassword: 'Senha@Nova12',
+    confirmPassword: 'Senha@Nova12',
+  };
+
+  function issuesOf(input: object) {
+    const result = changePasswordSchema.safeParse(input);
+    return result.success
+      ? []
+      : result.error.issues.map(({ path, message }) => ({ path, message }));
+  }
+
+  it('aceita a senha atual e a nova senha igual à confirmação', () => {
+    expect(changePasswordSchema.parse(change)).toEqual(change);
+  });
+
+  it('CA5: recusa "abc12345", sem símbolo', () => {
+    expect(issuesOf({ ...change, newPassword: 'abc12345', confirmPassword: 'abc12345' })).toEqual([
+      { path: ['newPassword'], message: 'A senha precisa ter pelo menos um símbolo' },
+    ]);
+  });
+
+  it('CA5: recusa a confirmação diferente da nova senha', () => {
+    expect(issuesOf({ ...change, confirmPassword: 'Outra@Senha1' })).toEqual([
+      { path: ['confirmPassword'], message: 'A confirmação precisa ser igual à nova senha' },
+    ]);
+  });
+
+  it('pede a senha atual', () => {
+    expect(issuesOf({ ...change, currentPassword: '' })).toEqual([
+      { path: ['currentPassword'], message: 'Informe a senha atual' },
     ]);
   });
 });
