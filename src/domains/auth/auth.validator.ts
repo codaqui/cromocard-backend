@@ -63,6 +63,8 @@ export const resetPasswordSchema = z.object({
   password: passwordSchema,
 });
 
+export const restoreSchema = z.union([loginSchema, googleLoginSchema]);
+
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, { error: 'Informe a senha atual' }),
@@ -79,3 +81,4 @@ export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type GoogleLoginInput = z.infer<typeof googleLoginSchema>;
+export type RestoreInput = z.infer<typeof restoreSchema>;

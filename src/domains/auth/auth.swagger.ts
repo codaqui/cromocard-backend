@@ -8,6 +8,7 @@ import {
   registerSchema,
   resendVerificationSchema,
   resetPasswordSchema,
+  restoreSchema,
   verifyEmailSchema,
 } from './auth.validator';
 
@@ -45,6 +46,22 @@ const authPaths: RouteConfig[] = [
       200: { description: sessionDescription },
       401: { description: 'INVALID_GOOGLE_TOKEN: id_token inválido ou expirado' },
       403: { description: 'ACCOUNT_SUSPENDED ou ACCOUNT_DELETED' },
+      429: tooManyRequests,
+    },
+  },
+  {
+    method: 'post',
+    path: '/auth/restore',
+    tags,
+    summary:
+      'Reativa a conta excluída com as mesmas credenciais do login (senha ou id_token do Google) e já inicia a sessão (CCD052)',
+    request: jsonBody(restoreSchema),
+    responses: {
+      200: { description: sessionDescription },
+      400: { description: 'VALIDATION_ERROR: corpo inválido' },
+      401: { description: 'INVALID_CREDENTIALS ou INVALID_GOOGLE_TOKEN' },
+      403: { description: 'EMAIL_NOT_VERIFIED ou ACCOUNT_SUSPENDED' },
+      409: { description: 'ACCOUNT_NOT_DELETED: a conta não está excluída' },
       429: tooManyRequests,
     },
   },
