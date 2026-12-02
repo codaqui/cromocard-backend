@@ -3,7 +3,10 @@ import type { OpenAPIRegistry, RouteConfig } from '@asteasolutions/zod-to-openap
 import { CollectionCardStatus } from '@/generated/prisma/enums';
 import { z } from '@/lib/zod';
 
-import { cardIdParamSchema, markCardBodySchema } from './collection-card-marking.validator';
+import {
+  cardIdParamSchema,
+  updateCollectionCardBodySchema,
+} from './collection-card-marking.validator';
 
 const count = z.number().int().min(0);
 const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
@@ -29,23 +32,30 @@ const paths: RouteConfig[] = [
     path: '/collections/me/cards/{cardId}',
     tags: ['Coleção'],
     security: [{ bearerAuth: [] }],
-    summary: 'Marca a carta como Possuo, Falta ou Repetida na coleção do cliente (CCD014)',
+    summary: 'Marca a carta (CCD014) ou muda a quantidade dela (CCD017) na coleção do cliente',
     description:
-      'Possuo grava 1 unidade, Falta zera e Repetida leva a 2; recalcula o progresso do álbum na mesma transação.',
+      'Envie status ou quantity. Possuo grava 1 unidade, Falta zera e Repetida leva a 2; a quantidade, de 1 a 999, ' +
+      'deixa a carta possuída (1) ou repetida (2 ou mais). Recalcula o progresso do álbum na mesma transação.',
     request: {
       params: cardIdParamSchema,
-      body: { content: { 'application/json': { schema: markCardBodySchema } } },
+      body: { content: { 'application/json': { schema: updateCollectionCardBodySchema } } },
     },
     responses: {
       200: { description: 'Carta e álbum atualizados', ...json(z.object({ data: marking })) },
-      400: { description: 'VALIDATION_ERROR: carta ou status inválido' },
+      400: {
+        description:
+          'VALIDATION_ERROR: carta inválida, status fora do enum, quantidade fora de 1 a 999 ou os dois campos juntos',
+      },
       401: { description: 'Autenticação necessária' },
       403: { description: 'Só clientes e vendedores marcam cartas (L1)' },
       404: {
         description:
           'COLLECTION_CARD_NOT_FOUND: carta inexistente, não publicada, avulsa ou de álbum fora da coleção (L11)',
       },
-      422: { description: 'CARD_STATUS_UNCHANGED: a carta já está no status pedido' },
+      422: {
+        description:
+          'CARD_STATUS_UNCHANGED: a carta já está no status pedido; CARD_NOT_OWNED: quantidade numa carta faltante',
+      },
     },
   },
 ];

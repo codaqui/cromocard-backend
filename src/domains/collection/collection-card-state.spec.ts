@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import type { CollectionCardStatus } from '@/generated/prisma/enums';
 
-import { type CardHolding, holdingOf, markAs, NOT_HELD } from './collection-card-state';
+import {
+  type CardHolding,
+  holdingOf,
+  markAs,
+  NOT_HELD,
+  withQuantity,
+} from './collection-card-state';
 
 const MISSING: CardHolding = { status: 'MISSING', quantity: 0 };
 const OWNED: CardHolding = { status: 'OWNED', quantity: 1 };
@@ -83,6 +89,27 @@ describe('markAs', () => {
   ])('%s responde 422 CARD_STATUS_UNCHANGED', (_name, current, status) => {
     expect(() => markAs(current, status)).toThrow(
       expect.objectContaining({ statusCode: 422, code: 'CARD_STATUS_UNCHANGED' }),
+    );
+  });
+});
+
+describe('withQuantity', () => {
+  it('CCD017 CA1 e CA6: de 1 para 2 unidades, a possuída vira repetida', () => {
+    expect(withQuantity(OWNED, 2)).toEqual({ status: 'DUPLICATE', quantity: 2 });
+  });
+
+  it('CCD017 R3: a repetida volta a possuída com 1 unidade e guarda o valor digitado', () => {
+    expect(withQuantity(DUPLICATE, 1)).toEqual(OWNED);
+    expect(withQuantity(DUPLICATE, 999)).toEqual({ status: 'DUPLICATE', quantity: 999 });
+  });
+
+  it('CCD017 R3: a mesma quantidade grava de novo, sem erro', () => {
+    expect(withQuantity(OWNED, 1)).toEqual(OWNED);
+  });
+
+  it('CCD017 CA7: na carta faltante responde 422 CARD_NOT_OWNED', () => {
+    expect(() => withQuantity(MISSING, 2)).toThrow(
+      expect.objectContaining({ statusCode: 422, code: 'CARD_NOT_OWNED' }),
     );
   });
 });
