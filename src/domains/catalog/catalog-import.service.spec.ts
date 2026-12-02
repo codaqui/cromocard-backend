@@ -230,7 +230,7 @@ describe('CatalogImportService', () => {
     expect(result).toEqual({ created: 1 });
   });
 
-  it('ADR-093: aceita a subcategoria da franquia do álbum', async () => {
+  it('ADR-095: aceita a subcategoria da franquia do álbum', async () => {
     const result = await service.importCards(ADMIN_ID, csv('Pokémon Base;3;Bulbasaur;;;Kanto'));
 
     expect(result).toEqual({ created: 1 });
