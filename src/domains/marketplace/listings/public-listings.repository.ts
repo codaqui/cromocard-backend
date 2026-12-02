@@ -1,13 +1,10 @@
-import {
-  visibleCardSql,
-  visibleCardWhere,
-} from '@/domains/catalog/card-options/card-options.module';
+import { visibleCardSql } from '@/domains/catalog/card-options/card-options.module';
 import type { Prisma, PrismaClient } from '@/generated/prisma/client';
-import { ListingStatus, UserStatus } from '@/generated/prisma/enums';
 import { toSkipTake } from '@/shared/utils/pagination';
 import { notDeleted } from '@/shared/utils/soft-delete';
 import { containsInsensitive } from '@/shared/utils/text-search';
 
+import { publicListingWhere } from './public-listing-visibility';
 import type { ListPublicListingsQuery, PublicListingsSort } from './public-listings.validator';
 
 const LISTING_ORDER = {
@@ -15,14 +12,6 @@ const LISTING_ORDER = {
   price: [{ price: 'asc' }, { id: 'asc' }],
   '-price': [{ price: 'desc' }, { id: 'desc' }],
 } satisfies Record<PublicListingsSort, Prisma.ListingOrderByWithRelationInput[]>;
-
-export const publicListingWhere: Prisma.ListingWhereInput = {
-  ...notDeleted,
-  status: ListingStatus.ACTIVE,
-  availableQuantity: { gt: 0 },
-  seller: { is: { ...notDeleted, status: UserStatus.ACTIVE } },
-  card: { is: visibleCardWhere },
-};
 
 export type PublicListingsFilter = Omit<ListPublicListingsQuery, 'categoryId'> & {
   categoryIds?: string[];
