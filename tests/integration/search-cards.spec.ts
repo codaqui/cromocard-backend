@@ -5,7 +5,11 @@ import { createApp } from '@/app';
 import type { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/lib/prisma';
 
-const RUN_ID = crypto.randomUUID().slice(0, 8);
+const DIGITS_AS_LETTERS = 'ghijklmnop';
+const RUN_ID = crypto
+  .randomUUID()
+  .slice(0, 8)
+  .replace(/\d/g, (digit) => DIGITS_AS_LETTERS.charAt(Number(digit)));
 const created = {
   cards: [] as string[],
   albums: [] as string[],
