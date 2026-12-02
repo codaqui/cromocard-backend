@@ -2,14 +2,18 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { DateRange } from '@/shared/utils/time-zone';
 
-import type { DeliveredTotals, FinanceRepository, LedgerPage } from './finance.repository';
+import type { FinanceRepository, LedgerPage, OrderTotals } from './finance.repository';
 import { FinanceService, guaranteeWindow } from './finance.service';
 
 const NOW = new Date('2026-11-18T18:00:00Z');
 const TODAY_START = new Date('2026-11-18T03:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
+const NO_ORDERS: OrderTotals = { cents: 0, orders: 0 };
 
-function setup(delivered: (range: DateRange) => DeliveredTotals = () => ({ cents: 0, orders: 0 })) {
+function setup(
+  delivered: (range: DateRange) => OrderTotals = () => NO_ORDERS,
+  released: (range: DateRange) => OrderTotals = () => NO_ORDERS,
+) {
   const ledgerPage: LedgerPage = {
     entries: [],
     total: 12,
@@ -19,6 +23,7 @@ function setup(delivered: (range: DateRange) => DeliveredTotals = () => ({ cents
   const spies = {
     custodyCents: vi.fn(() => Promise.resolve(15000)),
     deliveredTotals: vi.fn((range: DateRange) => Promise.resolve(delivered(range))),
+    releasedTotals: vi.fn((range: DateRange) => Promise.resolve(released(range))),
     ledger: vi.fn(() => Promise.resolve(ledgerPage)),
     sellerStats: vi.fn(() => Promise.resolve([])),
     cardStats: vi.fn((ids: string[]) =>
@@ -34,11 +39,10 @@ function setup(delivered: (range: DateRange) => DeliveredTotals = () => ({ cents
 
 describe('FinanceService', () => {
   describe('getSummary', () => {
-    it('CA1 e CA2: custódia atual, liquidado do período e retido dos últimos 7 dias', async () => {
-      const { service, spies } = setup((range) =>
-        range.from.getTime() === TODAY_START.getTime()
-          ? { cents: 8000, orders: 1 }
-          : { cents: 3000, orders: 1 },
+    it('CA1, CA2 e CCD110 CA25: custódia atual, liquidado pela liberação no período e retido dos últimos 7 dias', async () => {
+      const { service, spies } = setup(
+        () => ({ cents: 3000, orders: 1 }),
+        () => ({ cents: 8000, orders: 1 }),
       );
 
       const summary = await service.getSummary({ period: 'today' });
@@ -48,9 +52,10 @@ describe('FinanceService', () => {
         custodyCents: 15000,
         settledCents: 8000,
         settledOrders: 1,
-        retainedCents: 8000,
+        retainedCents: 3000,
         hasMovement: true,
       });
+      expect(spies.releasedTotals).toHaveBeenCalledWith({ from: TODAY_START, to: NOW });
       expect(spies.deliveredTotals).toHaveBeenCalledWith({ from: TODAY_START, to: NOW });
     });
 
@@ -65,15 +70,15 @@ describe('FinanceService', () => {
       });
     });
 
-    it('CA4: sem entregas no período, não há movimentação', async () => {
-      const { service } = setup();
+    it('CA4: sem liberações no período, não há movimentação', async () => {
+      const { service } = setup(() => ({ cents: 5000, orders: 1 }));
 
       const summary = await service.getSummary({
         from: '1990-01-01T03:00:00Z',
         to: '1990-02-01T02:59:59Z',
       });
 
-      expect(summary).toMatchObject({ settledCents: 0, retainedCents: 0, hasMovement: false });
+      expect(summary).toMatchObject({ settledCents: 0, settledOrders: 0, hasMovement: false });
     });
   });
 

@@ -27,7 +27,9 @@
     "name": "Bruno Figurinhas",
     "email": "bruno@cromocard.dev",
     "role": "CUSTOMER",
-    "createdDaysAgo": 120
+    "createdDaysAgo": 120,
+    "cpf": "52998224725",
+    "phone": "11976543210"
   },
   {
     "key": "carla",
@@ -112,6 +114,8 @@
       "bio": "Monto álbuns de figurinhas com a família. Portfólio só para mim.",
       "city": "Curitiba",
       "portfolioPrivacy": "PRIVATE"
-    }
+    },
+    "cpf": "15350946056",
+    "phone": "31988776655"
   }
 ]
