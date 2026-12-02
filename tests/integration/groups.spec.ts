@@ -100,6 +100,20 @@ describe('GET /groups', () => {
     expect(namesOf(await list({ sort: 'NAME' }))[0]).toBe(`Aberto ${MARKER}`);
   });
 
+  it('CA6, R6: sem busca, pagina os grupos visíveis com o total', async () => {
+    const page = (pageNumber: number) =>
+      request(app)
+        .get(GROUPS)
+        .set(as(tokens.bruno))
+        .query({ tab: 'ADMIN', sort: 'NAME', pageSize: 1, page: pageNumber });
+    const [first, second] = await Promise.all([page(1), page(2)]);
+
+    expect(first.status).toBe(200);
+    expect(namesOf(first)).toEqual([`Aberto ${MARKER}`]);
+    expect(namesOf(second)).toEqual([`Fechado ${MARKER}`]);
+    expect((second.body as { meta: { total: number } }).meta).toMatchObject({ total: 3 });
+  });
+
   it('L3: a aba Que Administro traz os grupos do administrador', async () => {
     expect(namesOf(await list({ tab: 'ADMIN' }, tokens.bruno))).toHaveLength(3);
     expect(namesOf(await list({ tab: 'ADMIN' }))).toEqual([]);
@@ -115,6 +129,10 @@ describe('GET /groups', () => {
 });
 
 describe('POST /groups/:id/join', () => {
+  it('CA7: exige login', async () => {
+    expect((await request(app).post(`${GROUPS}/${ids.open}/join`)).status).toBe(401);
+  });
+
   it('CA2: grupo aberto grava o membro', async () => {
     const res = await join(ids.open);
     expect(res.status).toBe(200);
@@ -142,6 +160,17 @@ describe('POST /groups/:id/join', () => {
     expect(notice?.referenceLink).toBe(`/comunidades/${ids.closed}/administrar`);
     const mine = dataOf<GroupCardBody[]>(await list({ tab: 'MINE' }));
     expect(mine.find(({ id }) => id === ids.closed)?.myJoinRequest?.status).toBe('PENDING');
+  });
+
+  it('L15: dois pedidos ao mesmo tempo gravam uma solicitação só', async () => {
+    const racer = await createUser('pedidos-simultaneos');
+    const token = signAccessToken({ id: racer, role: 'CUSTOMER' });
+    const responses = await Promise.all([join(ids.closed, token), join(ids.closed, token)]);
+
+    expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
+    expect(
+      await prisma.groupJoinRequest.count({ where: { groupId: ids.closed, userId: racer } }),
+    ).toBe(1);
   });
 
   it('L15: recusada permite pedir de novo', async () => {
