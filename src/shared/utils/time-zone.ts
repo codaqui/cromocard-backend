@@ -8,7 +8,9 @@ export interface DateRange {
 export const DAY_IN_MS = 24 * 60 * 60 * 1000;
 const MAX_MONTHS = 120;
 
-function zonedParts(instant: Date, timeZone: string): Record<string, number> {
+type ZonedParts = Record<'year' | 'month' | 'day' | 'hour' | 'minute' | 'second', number>;
+
+function zonedParts(instant: Date, timeZone: string): ZonedParts {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
     hourCycle: 'h23',
@@ -19,19 +21,34 @@ function zonedParts(instant: Date, timeZone: string): Record<string, number> {
     minute: '2-digit',
     second: '2-digit',
   }).formatToParts(instant);
-  return Object.fromEntries(parts.map(({ type, value }) => [type, Number(value)]));
+  return Object.fromEntries(parts.map(({ type, value }) => [type, Number(value)])) as ZonedParts;
 }
 
 function offsetInMs(instant: Date, timeZone: string): number {
   const { year, month, day, hour, minute, second } = zonedParts(instant, timeZone);
-  const zonedAsUtc = Date.UTC(year ?? 0, (month ?? 1) - 1, day, hour, minute, second);
+  const zonedAsUtc = Date.UTC(year, month - 1, day, hour, minute, second);
   return zonedAsUtc - (instant.getTime() - instant.getMilliseconds());
 }
 
 export function startOfDayIn(instant: Date, timeZone: string): Date {
   const { year, month, day } = zonedParts(instant, timeZone);
-  const midnightAsUtc = Date.UTC(year ?? 0, (month ?? 1) - 1, day);
+  const midnightAsUtc = Date.UTC(year, month - 1, day);
   return new Date(midnightAsUtc - offsetInMs(new Date(midnightAsUtc), timeZone));
+}
+
+const OFFSETLESS_DATE_TIME = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?::(\d{2}))?$/;
+
+export function offsetlessDateTimeAsUtc(value: string): Date | null {
+  const match = OFFSETLESS_DATE_TIME.exec(value.trim());
+  if (!match) return null;
+  const [, date, time, seconds = '00'] = match;
+  const asUtc = Date.parse(`${date}T${time}:${seconds}Z`);
+  return Number.isNaN(asUtc) ? null : new Date(asUtc);
+}
+
+export function startOfMonthIn(instant: Date, timeZone: string): Date {
+  const { year, month } = zonedParts(instant, timeZone);
+  return startOfDayIn(new Date(Date.UTC(year, month - 1, 1, 12)), timeZone);
 }
 
 export function daysBefore(instant: Date, days: number): Date {
@@ -44,16 +61,18 @@ export function monthIn(instant: Date, timeZone: string): string {
 }
 
 function nextMonth(month: string): string {
-  const [year = 0, monthNumber = 1] = month.split('-').map(Number);
-  const next = new Date(Date.UTC(year, monthNumber, 1));
-  return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}`;
+  const next = new Date(`${month}-01T00:00:00Z`);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  return next.toISOString().slice(0, 7);
 }
 
 export function monthsWithin({ from, to }: DateRange, timeZone: string): string[] {
   const last = monthIn(to, timeZone);
-  const months = [monthIn(from, timeZone)];
-  while (months.at(-1) !== last && months.length < MAX_MONTHS) {
-    months.push(nextMonth(months.at(-1) ?? last));
+  let current = monthIn(from, timeZone);
+  const months = [current];
+  while (current !== last && months.length < MAX_MONTHS) {
+    current = nextMonth(current);
+    months.push(current);
   }
   return months;
 }
