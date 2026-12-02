@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { Prisma } from '@/generated/prisma/client';
 import { FakeShippingProvider } from '@/providers/shipping/fake.shipping-provider';
-import type { ShippingProvider, ShippingQuoteInput } from '@/providers/shipping/shipping.provider';
+import type {
+  ShippingQuoteProvider,
+  ShippingQuoteInput,
+} from '@/providers/shipping/shipping.provider';
 import { ShippingProviderError } from '@/providers/shipping/shipping.errors';
 
 import { ShippingQuoter } from './shipping-quoter';
@@ -14,7 +17,7 @@ const listing = (addresses = [{ zipCode: '04538-132' }]) => ({
 
 function recordingProvider() {
   const calls: ShippingQuoteInput[] = [];
-  const provider: ShippingProvider = {
+  const provider: ShippingQuoteProvider = {
     quote: (input) => {
       calls.push(input);
       return new FakeShippingProvider().quote(input);
@@ -61,7 +64,9 @@ describe('ShippingQuoter', () => {
   });
 
   it('CA23: a falha do provider sobe como SHIPPING_PROVIDER_ERROR', async () => {
-    const failing: ShippingProvider = { quote: () => Promise.reject(new ShippingProviderError()) };
+    const failing: ShippingQuoteProvider = {
+      quote: () => Promise.reject(new ShippingProviderError()),
+    };
 
     await expect(new ShippingQuoter(failing).quote(listing(), '01310-200')).rejects.toMatchObject({
       statusCode: 502,

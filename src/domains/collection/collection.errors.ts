@@ -23,3 +23,9 @@ export class SharedCollectionNotFoundError extends NotFoundError {
     super('Coleção não encontrada', 'COLLECTION_NOT_FOUND');
   }
 }
+
+export class CollectionAlbumNotFoundError extends NotFoundError {
+  constructor() {
+    super('Este álbum não está na sua coleção', 'COLLECTION_ALBUM_NOT_FOUND');
+  }
+}

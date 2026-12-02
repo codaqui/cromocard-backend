@@ -301,10 +301,10 @@ class InMemoryCategoriesRepository implements CategoriesRepository {
 }
 
 class CountsCacheSpy implements CardCountsCache {
-  clears = 0;
+  invalidations = 0;
 
-  clear(): void {
-    this.clears += 1;
+  invalidate(): void {
+    this.invalidations += 1;
   }
 }
 
@@ -821,18 +821,18 @@ describe('CatalogService', () => {
       expect(auditLog.actions()).not.toContain('CARD_PUBLISHED');
     });
 
-    it('I2, ADR-083: limpa o cache da contagem só quando a publicação grava', async () => {
+    it('I2, ADR-083: invalida o cache da contagem só quando a publicação grava', async () => {
       const draft = await completeDraft();
-      cardCountsCache.clears = 0;
+      cardCountsCache.invalidations = 0;
       vi.spyOn(cards, 'publish').mockResolvedValueOnce(null);
 
       await expect(service.publishCard(ADMIN_ID, draft.id)).rejects.toThrow(
         CardAlreadyPublishedError,
       );
-      expect(cardCountsCache.clears).toBe(0);
+      expect(cardCountsCache.invalidations).toBe(0);
 
       await service.publishCard(ADMIN_ID, draft.id);
-      expect(cardCountsCache.clears).toBe(1);
+      expect(cardCountsCache.invalidations).toBe(1);
     });
 
     it('CA4: publicar sem raridade responde 400 no campo e mantém o DRAFT', async () => {
@@ -1264,39 +1264,39 @@ describe('CatalogService', () => {
   });
 
   describe('contagem de cartas em cache (ADR-083)', () => {
-    it('limpa o cache a cada escrita de álbum', async () => {
+    it('invalida o cache a cada escrita de álbum', async () => {
       const album = await newAlbum();
       await service.updateAlbum(ADMIN_ID, album.id, { publisher: 'Panini' });
       await service.deleteAlbum(ADMIN_ID, album.id);
 
-      expect(cardCountsCache.clears).toBe(3);
+      expect(cardCountsCache.invalidations).toBe(3);
     });
 
-    it('limpa o cache a cada escrita de carta', async () => {
+    it('invalida o cache a cada escrita de carta', async () => {
       const card = await newCard();
       await service.updateCard(ADMIN_ID, card.id, { name: 'Raichu' });
       await service.deleteCard(ADMIN_ID, card.id);
 
-      expect(cardCountsCache.clears).toBe(3);
+      expect(cardCountsCache.invalidations).toBe(3);
     });
 
-    it('limpa o cache a cada escrita de categoria', async () => {
+    it('invalida o cache a cada escrita de categoria', async () => {
       const category = await service.createCategory(ADMIN_ID, { name: 'Futebol' });
       await service.updateCategory(ADMIN_ID, category.id, { name: 'Esportes' });
       await service.deleteCategory(ADMIN_ID, category.id);
 
-      expect(cardCountsCache.clears).toBe(3);
+      expect(cardCountsCache.invalidations).toBe(3);
     });
 
-    it('não limpa o cache nas leituras nem na escrita recusada', async () => {
+    it('não invalida o cache nas leituras nem na escrita recusada', async () => {
       const category = await service.createCategory(ADMIN_ID, { name: 'Futebol' });
-      cardCountsCache.clears = 0;
+      cardCountsCache.invalidations = 0;
 
       await service.listCategories(PAGE);
       await service.findCategory(category.id);
       await expect(service.deleteAlbum(ADMIN_ID, crypto.randomUUID())).rejects.toThrow();
 
-      expect(cardCountsCache.clears).toBe(0);
+      expect(cardCountsCache.invalidations).toBe(0);
     });
   });
 });

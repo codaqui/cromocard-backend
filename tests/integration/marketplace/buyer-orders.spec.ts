@@ -208,8 +208,31 @@ describe('GET /api/v1/orders/:id', () => {
       },
       releaseAt: day(27, 13).toISOString(),
       canConfirmReceipt: true,
+      canReportProblem: true,
+      problemReportedAt: null,
       refunded: false,
     });
+  });
+
+  it('CCD110 CA15 e CA17: o enviado deixa relatar problema, e o relatado traz a data e suspende a liberação', async () => {
+    const reported = await createOrder(ana, {
+      status: OrderStatus.DELIVERED,
+      deliveredAt: day(20, 13),
+      problemDescription: 'Chegou dobrada.',
+      problemReportedAt: day(21, 10),
+    });
+
+    const shipped = dataOf(await detail(ana, ids.shipped));
+    const withProblem = dataOf(await detail(ana, reported.id));
+
+    expect(shipped).toMatchObject({ canReportProblem: true, canConfirmReceipt: false });
+    expect(withProblem).toMatchObject({
+      problemReportedAt: day(21, 10).toISOString(),
+      releaseAt: null,
+      canConfirmReceipt: true,
+      canReportProblem: false,
+    });
+    expect(withProblem).not.toHaveProperty('problemDescription');
   });
 
   it('CA7: cancelado por expiração traz o motivo e nenhum reembolso', async () => {

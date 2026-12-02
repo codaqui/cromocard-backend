@@ -29,6 +29,7 @@ type Price = [card: string, price: number, source: PriceSource];
 let collector: TestUser;
 let other: TestUser;
 let admin: TestUser;
+let stranger: TestUser;
 let categoryId: string;
 const albumIds: Record<string, string> = {};
 const cardIds: Record<string, string> = {};
@@ -124,11 +125,13 @@ beforeAll(async () => {
   collector = await createUser('Elisa Cartas', 'SELLER');
   other = await createUser('Lucas Lima', 'CUSTOMER');
   admin = await createUser('Admin', 'ADMIN');
+  stranger = await createUser('Bruna Souza', 'CUSTOMER');
   categoryId = (await prisma.category.create({ data: { name: `${MARKER} Futebol` } })).id;
   await createAlbum('Copa do Mundo', 54, 'Edição Oficial FIFA');
   await createAlbum('Brasileirão', 40, null);
   await createAlbum('Álbum Antigo', 30, null);
   await createAlbum('Removido', 20, null);
+  await createAlbum('Destinos Brilhantes', 120, null);
   await createCards('Copa do Mundo', ['Messi', 'Neymar', 'Vini', 'Alisson', 'Mbappé']);
   await createCards('Brasileirão', ['Hulk']);
   await createDraftCard('Brasileirão', 'Rascunho');
@@ -148,6 +151,7 @@ beforeAll(async () => {
   ]);
   const otherCollectionId = await addAlbums(other, [['Copa do Mundo', 10, 1]]);
   await markCards(otherCollectionId, [['Mbappé', 'OWNED', 1, 1]]);
+  await addAlbums(stranger, [['Destinos Brilhantes', 60, 1]]);
   await addPrices([
     ['Messi', 100, 'SALE'],
     ['Neymar', 50, 'SALE'],
@@ -159,7 +163,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  const userIds = [collector, other, admin].map(({ id }) => id);
+  const userIds = [collector, other, admin, stranger].map(({ id }) => id);
   const ofUsers = { collection: { userId: { in: userIds } } };
   await prisma.collectionCard.deleteMany({ where: ofUsers });
   await prisma.userAlbum.deleteMany({ where: ofUsers });
@@ -261,6 +265,23 @@ describe('GET /api/v1/collections/me/albums', () => {
     const asAdmin = await get(ALBUMS, admin);
 
     expect([anonymous.status, asAdmin.status]).toEqual([401, 403]);
+  });
+});
+
+describe('GET /api/v1/collections/me/albums (CCD009)', () => {
+  it('CA6: o álbum que só está na coleção de outro cliente não volta para a busca', async () => {
+    const { albums } = await albumsOf(collector);
+    const { albums: strangerAlbums } = await albumsOf(stranger);
+
+    expect(titlesOf(albums)).not.toContain('Destinos Brilhantes');
+    expect(titlesOf(strangerAlbums)).toEqual(['Destinos Brilhantes']);
+  });
+
+  it('CA6: sem login a lista que a busca filtra responde 401', async () => {
+    const response = await request(app).get(ALBUMS);
+
+    expect(response.status).toBe(401);
+    expect((response.body as { error: string }).error).toBe('UNAUTHORIZED');
   });
 });
 

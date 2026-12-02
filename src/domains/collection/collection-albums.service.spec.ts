@@ -7,6 +7,7 @@ import type {
   CollectionAlbumsRepository,
 } from './collection-albums.repository';
 import { CollectionAlbumsService } from './collection-albums.service';
+import { CollectionAlbumNotFoundError } from './collection.errors';
 import type { CollectionPrices } from './collection-prices';
 import type { AlbumMarks, CollectionRepository } from './collection.repository';
 
@@ -56,7 +57,10 @@ let collections: {
   findOrCreateByUserId: Mock<CollectionRepository['findOrCreateByUserId']>;
   countMarksByAlbum: Mock<CollectionRepository['countMarksByAlbum']>;
 };
-let albums: { findAlbums: Mock<CollectionAlbumsRepository['findAlbums']> };
+let albums: {
+  findAlbums: Mock<CollectionAlbumsRepository['findAlbums']>;
+  removeAlbum: Mock<CollectionAlbumsRepository['removeAlbum']>;
+};
 let prices: { averagePricesByAlbum: Mock<CollectionPrices['averagePricesByAlbum']> };
 let service: CollectionAlbumsService;
 
@@ -73,6 +77,7 @@ beforeEach(() => {
   };
   albums = {
     findAlbums: vi.fn<CollectionAlbumsRepository['findAlbums']>().mockResolvedValue(ROWS),
+    removeAlbum: vi.fn<CollectionAlbumsRepository['removeAlbum']>().mockResolvedValue(true),
   };
   prices = {
     averagePricesByAlbum: vi
@@ -183,5 +188,30 @@ describe('CollectionAlbumsService.listAlbums', () => {
     prices.averagePricesByAlbum.mockResolvedValue(new Map());
 
     expect(await service.listAlbums('usuario-1', 'recent')).toEqual([]);
+  });
+});
+
+describe('CollectionAlbumsService.removeAlbum (CCD011)', () => {
+  it('CA2: remove o álbum da coleção do próprio cliente, na hora do relógio', async () => {
+    await service.removeAlbum('usuario-1', 'copa');
+
+    expect(collections.findOrCreateByUserId).toHaveBeenCalledWith('usuario-1');
+    expect(albums.removeAlbum).toHaveBeenCalledWith({
+      collectionId: 'colecao-1',
+      albumId: 'copa',
+      removedAt: NOW,
+    });
+  });
+
+  it('CA5: álbum fora da coleção ou já removido responde 404 COLLECTION_ALBUM_NOT_FOUND', async () => {
+    albums.removeAlbum.mockResolvedValue(false);
+
+    const removal = service.removeAlbum('usuario-1', 'fora-da-colecao');
+
+    await expect(removal).rejects.toBeInstanceOf(CollectionAlbumNotFoundError);
+    await expect(removal).rejects.toMatchObject({
+      statusCode: 404,
+      code: 'COLLECTION_ALBUM_NOT_FOUND',
+    });
   });
 });

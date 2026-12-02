@@ -64,3 +64,6 @@ export const sharedAlbumCardsQuerySchema = paginationQuerySchema.extend({
 });
 
 export type SharedAlbumCardsQuery = z.infer<typeof sharedAlbumCardsQuerySchema>;
+export const collectionAlbumParamsSchema = z.object({
+  albumId: z.uuid({ error: 'Informe um álbum válido.' }),
+});
