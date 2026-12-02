@@ -3,7 +3,7 @@ import type { GoogleIdTokenVerifier, GoogleProfile } from '@/lib/google';
 import type { GoogleLink } from '@/domains/users/users.service';
 import { signAccessToken, signPurposeToken, verifyPurposeToken } from '@/lib/jwt';
 import { generateOpaqueToken, hashOpaqueToken } from '@/lib/opaque-token';
-import { hashPassword, verifyPasswordInConstantTime } from '@/lib/password';
+import { hashPassword, verifyPassword, verifyPasswordInConstantTime } from '@/lib/password';
 import type { MailMessage, MailProvider } from '@/providers/mail/mail.provider';
 import { inviteUserMail } from '@/providers/mail/templates/invite-user.mail';
 import { passwordChangedMail } from '@/providers/mail/templates/password-changed.mail';
@@ -17,6 +17,7 @@ import {
   AccountDeletedError,
   AccountNotDeletedError,
   AccountSuspendedError,
+  CurrentPasswordIncorrectError,
   DeletedAccountEmailError,
   EmailAlreadyRegisteredError,
   EmailNotVerifiedError,
@@ -25,7 +26,9 @@ import {
   InvalidRefreshTokenError,
   InvalidResetTokenError,
   InvalidVerificationTokenError,
+  PasswordNotSetError,
   RefreshTokenReusedError,
+  SamePasswordError,
 } from './auth.errors';
 import type {
   AuthRepository,
@@ -33,6 +36,7 @@ import type {
   RefreshTokenRecord,
 } from './auth.repository';
 import type {
+  ChangePasswordInput,
   GoogleLoginInput,
   LoginInput,
   RegisterInput,
@@ -145,6 +149,14 @@ interface PasswordChange {
   tokenId: string;
   userId: string;
   passwordHash: string;
+}
+
+export interface OwnPasswordChange extends ChangePasswordInput {
+  currentRefreshToken?: string;
+}
+
+export interface PasswordStatus {
+  hasPassword: boolean;
 }
 
 const MS_PER_SECOND = 1000;
@@ -267,6 +279,36 @@ export class AuthService {
       account.id,
       'Falha ao avisar a troca de senha',
     );
+  }
+
+  async getPasswordStatus(userId: string): Promise<PasswordStatus> {
+    const account = await this.deps.users.findCredentialsById(userId);
+    return { hasPassword: Boolean(account?.passwordHash) };
+  }
+
+  async changePassword(userId: string, change: OwnPasswordChange): Promise<void> {
+    const passwordHash = await this.hashCheckedNewPassword(userId, change);
+    const keepTokenHash = change.currentRefreshToken
+      ? hashOpaqueToken(change.currentRefreshToken)
+      : undefined;
+    await this.deps.runInTransaction(async (tx) => {
+      await this.deps.users.changePassword(userId, passwordHash, tx);
+      await this.deps.authRepository.revokeAllRefreshTokens(userId, tx, keepTokenHash);
+    });
+  }
+
+  private async hashCheckedNewPassword(
+    userId: string,
+    { currentPassword, newPassword }: ChangePasswordInput,
+  ): Promise<string> {
+    const account = await this.deps.users.findCredentialsById(userId);
+    const currentHash = account?.passwordHash;
+    if (!currentHash) throw new PasswordNotSetError();
+    if (!(await verifyPassword(currentHash, currentPassword))) {
+      throw new CurrentPasswordIncorrectError();
+    }
+    if (await verifyPassword(currentHash, newPassword)) throw new SamePasswordError();
+    return hashPassword(newPassword);
   }
 
   private issuePasswordReset(email: string): Promise<void> {
