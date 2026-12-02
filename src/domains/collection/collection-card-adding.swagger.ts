@@ -21,7 +21,13 @@ const addedCard = z.object({
     .object({
       albumId: z.uuid(),
       progressPercentage: z.number().min(0).max(100).openapi({ example: 81.48 }),
-      counts: z.object({ all: count, owned: count, missing: count, duplicateCards: count }),
+      counts: z.object({
+        all: count,
+        owned: count,
+        missing: count,
+        duplicateCards: count,
+        extraCopies: count,
+      }),
     })
     .nullable()
     .openapi({ description: 'O álbum da carta depois de adicionar; null para a carta avulsa' }),

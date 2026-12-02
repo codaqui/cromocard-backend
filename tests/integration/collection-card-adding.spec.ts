@@ -28,7 +28,13 @@ interface AddedBody {
     album: {
       albumId: string;
       progressPercentage: number;
-      counts: { all: number; owned: number; missing: number; duplicateCards: number };
+      counts: {
+        all: number;
+        owned: number;
+        missing: number;
+        duplicateCards: number;
+        extraCopies: number;
+      };
     } | null;
   };
   error?: string;
@@ -160,7 +166,7 @@ describe('POST /collections/me/cards', () => {
       album: {
         albumId: albums.copa2026,
         progressPercentage: 81.48,
-        counts: { all: 54, owned: 44, missing: 10, duplicateCards: 0 },
+        counts: { all: 54, owned: 44, missing: 10, duplicateCards: 0, extraCopies: 0 },
       },
     });
     expect(await rowsOf(collectorCollectionId, cardOf(50))).toMatchObject([
@@ -222,7 +228,7 @@ describe('POST /collections/me/cards', () => {
     expect(body.data.album).toEqual({
       albumId: albums.copa2022,
       progressPercentage: 1.56,
-      counts: { all: 3, owned: 1, missing: 2, duplicateCards: 0 },
+      counts: { all: 3, owned: 1, missing: 2, duplicateCards: 0, extraCopies: 0 },
     });
     const detail = await request(app)
       .get(`/api/v1/collections/me/albums/${albums.copa2022}`)
@@ -242,7 +248,7 @@ describe('POST /collections/me/cards', () => {
     expect(body.data.album).toMatchObject({
       albumId: albums.removed,
       progressPercentage: 50,
-      counts: { all: 2, owned: 1, missing: 1, duplicateCards: 0 },
+      counts: { all: 2, owned: 1, missing: 1, duplicateCards: 0, extraCopies: 0 },
     });
     expect(await userAlbumOf(albums.removed)).toMatchObject({ deletedAt: null });
     expect(await rowsOf(collectorCollectionId, cardOf('removida-2'))).toMatchObject([
@@ -264,7 +270,13 @@ describe('POST /collections/me/cards', () => {
     const { status, body } = await addCard(users.newcomer, cardOf(51));
 
     expect(status).toBe(201);
-    expect(body.data.album?.counts).toEqual({ all: 54, owned: 1, missing: 53, duplicateCards: 0 });
+    expect(body.data.album?.counts).toEqual({
+      all: 54,
+      owned: 1,
+      missing: 53,
+      duplicateCards: 0,
+      extraCopies: 0,
+    });
     expect(await prisma.collection.count({ where: { userId: users.newcomer.id } })).toBe(1);
   });
 

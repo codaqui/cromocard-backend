@@ -14,7 +14,7 @@ import type {
   CollectionCardKey,
   MarkingScope,
 } from './collection-card-marking.repository';
-import type { CardHolding, StoredMarking } from './collection-card-state';
+import { type CardHolding, NOT_HELD, type StoredMarking } from './collection-card-state';
 
 const TX = {} as Transaction;
 const ANA = 'ana';
@@ -70,17 +70,18 @@ class InMemoryCollections implements CollectionCardAddingRepository {
   }
 
   countAlbumCards({ collectionId, albumId }: AlbumScope): Promise<AlbumCardCounts> {
-    const statuses = [...this.addable]
+    const holdings = [...this.addable]
       .filter(([, cardAlbum]) => cardAlbum === albumId)
       .map(([cardId]) => this.markings.get(keyOf(collectionId, cardId)))
-      .map((marking) => (marking && !marking.deletedAt ? marking.status : 'MISSING'));
-    const owned = statuses.filter((status) => status !== 'MISSING').length;
-    const duplicateCards = statuses.filter((status) => status === 'DUPLICATE').length;
+      .map((marking) => (marking && !marking.deletedAt ? marking : NOT_HELD));
+    const owned = holdings.filter(({ status }) => status !== 'MISSING').length;
+    const duplicates = holdings.filter(({ status }) => status === 'DUPLICATE');
     return Promise.resolve({
-      all: statuses.length,
+      all: holdings.length,
       owned,
-      missing: statuses.length - owned,
-      duplicateCards,
+      missing: holdings.length - owned,
+      duplicateCards: duplicates.length,
+      extraCopies: duplicates.reduce((total, { quantity }) => total + quantity - 1, 0),
     });
   }
 
@@ -162,7 +163,7 @@ describe('CollectionCardAddingService.add', () => {
       album: {
         albumId: COPA_2026,
         progressPercentage: 81.48,
-        counts: { all: 54, owned: 44, missing: 10, duplicateCards: 0 },
+        counts: { all: 54, owned: 44, missing: 10, duplicateCards: 0, extraCopies: 0 },
       },
     });
     expect(markingOf(ANA, copaCard(50))).toEqual({ status: 'OWNED', quantity: 1, deletedAt: null });
@@ -207,7 +208,7 @@ describe('CollectionCardAddingService.add', () => {
     expect(result.album).toEqual({
       albumId: COPA_2022,
       progressPercentage: 1.56,
-      counts: { all: 2, owned: 1, missing: 1, duplicateCards: 0 },
+      counts: { all: 2, owned: 1, missing: 1, duplicateCards: 0, extraCopies: 0 },
     });
     expect(repository.userAlbums.get(keyOf(collectionOf(ANA), COPA_2022))).toEqual({
       deleted: false,
@@ -225,7 +226,13 @@ describe('CollectionCardAddingService.add', () => {
 
     const result = await add(ANA, 'copa-2022-21');
 
-    expect(result.album?.counts).toEqual({ all: 2, owned: 1, missing: 1, duplicateCards: 0 });
+    expect(result.album?.counts).toEqual({
+      all: 2,
+      owned: 1,
+      missing: 1,
+      duplicateCards: 0,
+      extraCopies: 0,
+    });
     expect(markingOf(ANA, 'copa-2022-22')?.deletedAt).toEqual(REMOVED_AT);
   });
 
@@ -258,7 +265,13 @@ describe('CollectionCardAddingService.add', () => {
     const result = await add(BRUNO, copaCard(50));
 
     expect(collectionsCreated).toEqual([BRUNO]);
-    expect(result.album?.counts).toEqual({ all: 54, owned: 1, missing: 53, duplicateCards: 0 });
+    expect(result.album?.counts).toEqual({
+      all: 54,
+      owned: 1,
+      missing: 53,
+      duplicateCards: 0,
+      extraCopies: 0,
+    });
     expect(markingOf(ANA, copaCard(50))).toBeUndefined();
   });
 });
