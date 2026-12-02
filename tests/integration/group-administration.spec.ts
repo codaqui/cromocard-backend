@@ -204,7 +204,9 @@ describe('membros', () => {
 
   it('CA16: lista paginada com função e data de entrada, e a busca por nome ou @', async () => {
     const all = await members();
-    expect(dataOf<{ userId: string; role: string; joinedAt: string }[]>(all)).toHaveLength(3);
+    const listed = dataOf<{ userId: string; role: string; joinedAt: string }[]>(all);
+    expect(listed).toHaveLength(3);
+    expect(listed.map(({ role }) => role)).toEqual(['ADMIN', 'ADMIN', 'MEMBER']);
 
     const found = await members({ search: '@member' });
     expect(dataOf<{ userId: string }[]>(found).map(({ userId }) => userId)).toEqual([ids.member]);

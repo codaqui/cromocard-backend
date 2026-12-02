@@ -3,6 +3,7 @@ import { MemberRole, RequestStatus } from '@/generated/prisma/enums';
 import type { Transaction } from '@/lib/transaction';
 import { type PaginationQuery, toSkipTake } from '@/shared/utils/pagination';
 import { notDeleted } from '@/shared/utils/soft-delete';
+import { containsInsensitive } from '@/shared/utils/text-search';
 
 import type {
   JoinRequestView,
@@ -92,7 +93,7 @@ const pinSelect = {
 function memberSearchWhere({ groupId, search }: MemberSearch): Prisma.GroupMemberWhereInput {
   const where = { groupId, ...notDeleted };
   if (!search) return where;
-  const contains = { contains: search.replace(/^@/, ''), mode: 'insensitive' as const };
+  const contains = containsInsensitive(search.replace(/^@/, ''));
   return { ...where, user: { OR: [{ name: contains }, { username: contains }] } };
 }
 
@@ -137,7 +138,7 @@ export class PrismaGroupAdministrationRepository implements GroupAdministrationR
       this.prisma.groupMember.findMany({
         where,
         select: memberSelect,
-        orderBy: [{ role: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+        orderBy: [{ role: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }],
         ...toSkipTake(search),
       }),
       this.prisma.groupMember.count({ where }),
