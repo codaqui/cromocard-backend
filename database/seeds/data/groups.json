@@ -22,7 +22,8 @@
       { "user": "bruno", "role": "ADMIN" },
       { "user": "elisa" },
       { "user": "ana", "mutedDays": 7 }
-    ]
+    ],
+    "joinRequests": [{ "user": "carla" }]
   },
   {
     "key": "veteranos-magic",
