@@ -13,7 +13,7 @@ jobs:
   compose:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: docker compose config -q (hml e prod, com e sem frontend; ops)
         working-directory: infra
         run: |
