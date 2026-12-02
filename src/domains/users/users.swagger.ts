@@ -7,7 +7,6 @@ import {
   listUsersQuerySchema,
   reasonSchema,
   suspendUserSchema,
-  updateUserSchema,
   warnUserSchema,
 } from './users.validator';
 
@@ -25,26 +24,6 @@ const usersPaths: RouteConfig[] = [
     responses: {
       200: { description: 'Lista paginada de usuários' },
       403: { description: 'Apenas administradores' },
-    },
-  },
-  {
-    method: 'get',
-    path: '/users/me',
-    tags,
-    security,
-    summary: 'Retorna os dados do usuário logado',
-    responses: { 200: { description: 'Dados do usuário' } },
-  },
-  {
-    method: 'patch',
-    path: '/users/me',
-    tags,
-    security,
-    summary: 'Atualiza os dados do usuário logado',
-    request: { body: { content: { 'application/json': { schema: updateUserSchema } } } },
-    responses: {
-      200: { description: 'Usuário atualizado' },
-      400: { description: 'Dados inválidos' },
     },
   },
   {
