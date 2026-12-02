@@ -32,6 +32,7 @@ export interface ImportedCard {
 export interface CatalogImportRepository {
   findAlbumsByTitles(titles: string[]): Promise<AlbumReference[]>;
   findCategoriesByNames(names: string[]): Promise<NamedReference[]>;
+  findCategoryParents(): Promise<Map<string, string | null>>;
   findRarities(): Promise<NamedReference[]>;
   findLanguagesByCode(): Promise<NamedReference[]>;
   findCardNumbersIncludingDeleted(albumIds: string[]): Promise<CardNumberRecord[]>;
@@ -58,6 +59,14 @@ export class PrismaCatalogImportRepository implements CatalogImportRepository {
       where: { ...notDeleted, name: { in: names, mode: 'insensitive' } },
       select: { id: true, name: true },
     });
+  }
+
+  async findCategoryParents(): Promise<Map<string, string | null>> {
+    const categories = await this.prisma.category.findMany({
+      where: notDeleted,
+      select: { id: true, parentCategoryId: true },
+    });
+    return new Map(categories.map(({ id, parentCategoryId }) => [id, parentCategoryId]));
   }
 
   findRarities(): Promise<NamedReference[]> {

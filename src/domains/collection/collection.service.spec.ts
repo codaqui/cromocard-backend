@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import type { CollectionCardsRepository, PricedCardRow } from './collection-cards.repository';
+import type {
+  AlbumCategoryOption,
+  CollectionCategoriesRepository,
+} from './collection-categories.repository';
 import type { CollectionPrices } from './collection-prices';
 import type { ActiveAlbum, AlbumMarks, CollectionRepository } from './collection.repository';
+import { AlbumNotInCollectionError } from './collection.errors';
 import { CollectionService } from './collection.service';
 import { listCollectionCardsQuerySchema } from './collection.validator';
 
@@ -51,6 +56,11 @@ const OWNED_MARKED_AT = [3, 3, 3, 10].map((days) => new Date(NOW.getTime() - day
 const ownedSince = (_collectionId: string, since: Date) =>
   Promise.resolve(OWNED_MARKED_AT.filter((markedAt) => markedAt >= since).length);
 
+const SELECTIONS: AlbumCategoryOption[] = [
+  { id: 'brasil', name: 'Brasil', parentCategoryId: 'copa', ownedCount: 12 },
+  { id: 'argentina', name: 'Argentina', parentCategoryId: 'copa', ownedCount: 0 },
+];
+
 let collections: {
   findOrCreateByUserId: Mock<CollectionRepository['findOrCreateByUserId']>;
   findActiveIdByUserId: Mock<CollectionRepository['findActiveIdByUserId']>;
@@ -68,6 +78,10 @@ let cards: {
   countByStatus: Mock<CollectionCardsRepository['countByStatus']>;
   listCategories: Mock<CollectionCardsRepository['listCategories']>;
   findCardIdsInCollections: Mock<CollectionCardsRepository['findCardIdsInCollections']>;
+};
+let categories: {
+  isAlbumInCollection: Mock<CollectionCategoriesRepository['isAlbumInCollection']>;
+  listAlbumOptions: Mock<CollectionCategoriesRepository['listAlbumOptions']>;
 };
 let service: CollectionService;
 
@@ -115,7 +129,15 @@ beforeEach(() => {
       .fn<CollectionCardsRepository['findCardIdsInCollections']>()
       .mockResolvedValue(['c1']),
   };
-  service = new CollectionService({ collections, cards, prices, now: () => NOW });
+  categories = {
+    isAlbumInCollection: vi
+      .fn<CollectionCategoriesRepository['isAlbumInCollection']>()
+      .mockResolvedValue(true),
+    listAlbumOptions: vi
+      .fn<CollectionCategoriesRepository['listAlbumOptions']>()
+      .mockResolvedValue(SELECTIONS),
+  };
+  service = new CollectionService({ collections, cards, categories, prices, now: () => NOW });
 });
 
 describe('CollectionService.getSummary', () => {
@@ -398,6 +420,25 @@ describe('CollectionService.listCards', () => {
 
     expect([items, meta.total]).toEqual([[], 0]);
     expect(prices.averagePrices).not.toHaveBeenCalled();
+  });
+});
+
+describe('CollectionService.listAlbumCategories', () => {
+  it('R7: devolve as seleções do álbum da coleção do próprio cliente', async () => {
+    await expect(service.listAlbumCategories('usuario-1', 'album-1')).resolves.toEqual(SELECTIONS);
+    expect(categories.listAlbumOptions).toHaveBeenCalledWith({
+      collectionId: 'colecao-1',
+      albumId: 'album-1',
+    });
+  });
+
+  it('R1: álbum fora da coleção responde ALBUM_NOT_FOUND sem listar opções', async () => {
+    categories.isAlbumInCollection.mockResolvedValue(false);
+
+    await expect(service.listAlbumCategories('usuario-1', 'album-2')).rejects.toThrow(
+      AlbumNotInCollectionError,
+    );
+    expect(categories.listAlbumOptions).not.toHaveBeenCalled();
   });
 });
 

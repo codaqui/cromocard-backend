@@ -4,6 +4,7 @@ import type { DomainModule } from '@/shared/types/domain-module';
 import { PrismaCollectionAlbumsRepository } from './collection-albums.repository';
 import { CollectionAlbumsService } from './collection-albums.service';
 import { PrismaCollectionCardsRepository } from './collection-cards.repository';
+import { PrismaCollectionCategoriesRepository } from './collection-categories.repository';
 import { PrismaCollectionPrices } from './collection-prices.repository';
 import { CollectionSharingController } from './collection-sharing.controller';
 import { PrismaCollectionSharingRepository } from './collection-sharing.repository';
@@ -22,7 +23,13 @@ const sharing = new PrismaCollectionSharingRepository(prisma);
 const prices = new PrismaCollectionPrices(prisma);
 const now = () => new Date();
 
-const collectionService = new CollectionService({ collections, cards, prices, now });
+const collectionService = new CollectionService({
+  collections,
+  cards,
+  categories: new PrismaCollectionCategoriesRepository(prisma),
+  prices,
+  now,
+});
 
 const collectionAlbumsService = new CollectionAlbumsService({ collections, albums, prices, now });
 

@@ -23,6 +23,7 @@ export function createCollectionRoutes(
   router.patch('/me', sharing.update);
   router.post('/me/share-link', sharing.generateShareLink);
   router.delete('/me/albums/:albumId', controller.removeAlbum);
+  router.get('/me/categories', controller.listAlbumCategories);
 
   return router;
 }
