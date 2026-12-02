@@ -85,17 +85,35 @@ export function categoriesOfAlbums(albums: AlbumReference[]): AlbumCategories {
   return new Map(albums.map(({ id, categoryId }) => [id, categoryId]));
 }
 
-function checkRowCategory(row: ResolvedRow, albumCategories: AlbumCategories): ResolvedRow {
+export type CategoryParents = Map<string, string | null>;
+
+export interface CategoryTree {
+  albums: AlbumCategories;
+  parents: CategoryParents;
+}
+
+function ancestorsOf(categoryId: string, parents: CategoryParents): string[] {
+  const chain: string[] = [];
+  let currentId: string | null = categoryId;
+  while (currentId && !chain.includes(currentId)) {
+    chain.push(currentId);
+    currentId = parents.get(currentId) ?? null;
+  }
+  return chain;
+}
+
+function checkRowCategory(row: ResolvedRow, { albums, parents }: CategoryTree): ResolvedRow {
   const { albumId, categoryId } = row.card;
-  const albumCategoryId = albumId ? albumCategories.get(albumId) : null;
-  if (!categoryId || !albumCategoryId || albumCategoryId === categoryId) return row;
+  const albumCategoryId = albumId ? albums.get(albumId) : null;
+  if (!categoryId || !albumCategoryId) return row;
+  if (ancestorsOf(categoryId, parents).includes(albumCategoryId)) return row;
 
   const error = { field: `${row.line}.category`, message: CARD_CATEGORY_MISMATCH_MESSAGE };
   return { ...row, errors: [...row.errors, error] };
 }
 
-export function checkCategories(rows: ResolvedRow[], albums: AlbumCategories): ResolvedRow[] {
-  return rows.map((row) => checkRowCategory(row, albums));
+export function checkCategories(rows: ResolvedRow[], tree: CategoryTree): ResolvedRow[] {
+  return rows.map((row) => checkRowCategory(row, tree));
 }
 
 function numberKey(albumId: string, number: string): string {
