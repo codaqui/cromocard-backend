@@ -6,6 +6,7 @@ import { ok, okWithMeta } from '@/shared/utils/http-response';
 import type { CollectionPrivacyService } from './collection-privacy.service';
 import type { CollectionService } from './collection.service';
 import {
+  albumCategoriesQuerySchema,
   listCollectionCardsQuerySchema,
   updateCollectionPrivacySchema,
 } from './collection.validator';
@@ -33,5 +34,10 @@ export class CollectionController {
   updatePrivacy = async (req: Request, res: Response): Promise<void> => {
     const input = updateCollectionPrivacySchema.parse(req.body);
     ok(res, await this.privacy.update(getAuthenticatedUser(req).id, input));
+  };
+
+  listAlbumCategories = async (req: Request, res: Response): Promise<void> => {
+    const { albumId } = albumCategoriesQuerySchema.parse(req.query);
+    ok(res, await this.service.listAlbumCategories(getAuthenticatedUser(req).id, albumId));
   };
 }

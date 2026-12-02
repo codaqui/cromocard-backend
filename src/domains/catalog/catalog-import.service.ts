@@ -3,7 +3,7 @@ import type { CardCountsCache, CatalogAuditLog } from './catalog.ports';
 import { type CardImportRow, parseCardImport } from './catalog-import.parser';
 import type { CatalogImportRepository } from './catalog-import.repository';
 import {
-  type AlbumCategories,
+  type CategoryTree,
   categoriesOfAlbums,
   checkCategories,
   checkNumbers,
@@ -16,7 +16,7 @@ import {
 
 interface LoadedReferences {
   indexes: ReferenceIndexes;
-  albumCategories: AlbumCategories;
+  categoryTree: CategoryTree;
 }
 
 export interface CardImportResult {
@@ -57,20 +57,21 @@ export class CatalogImportService {
   }
 
   private async resolveRows(rows: CardImportRow[]): Promise<ResolvedRow[]> {
-    const { indexes, albumCategories } = await this.loadIndexes(rows);
+    const { indexes, categoryTree } = await this.loadIndexes(rows);
     const withReferences = rows.map((row) => resolveReferences(row, indexes));
     const existing = await this.repository.findCardNumbersIncludingDeleted(
       albumIdsOf(withReferences),
     );
-    return checkNumbers(checkCategories(withReferences, albumCategories), existing);
+    return checkNumbers(checkCategories(withReferences, categoryTree), existing);
   }
 
   private async loadIndexes(rows: CardImportRow[]): Promise<LoadedReferences> {
-    const [albums, categories, rarities, languages] = await Promise.all([
+    const [albums, categories, rarities, languages, parents] = await Promise.all([
       this.repository.findAlbumsByTitles(distinctValues(rows, 'album_title')),
       this.repository.findCategoriesByNames(distinctValues(rows, 'category')),
       this.repository.findRarities(),
       this.repository.findLanguagesByCode(),
+      this.repository.findCategoryParents(),
     ]);
 
     const indexes = {
@@ -79,6 +80,6 @@ export class CatalogImportService {
       rarity: indexByName(rarities),
       language: indexByName(languages),
     };
-    return { indexes, albumCategories: categoriesOfAlbums(albums) };
+    return { indexes, categoryTree: { albums: categoriesOfAlbums(albums), parents } };
   }
 }

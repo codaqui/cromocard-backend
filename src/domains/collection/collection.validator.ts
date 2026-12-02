@@ -23,6 +23,7 @@ export const listCollectionCardsQuerySchema = paginationQuerySchema.extend({
     .optional()
     .transform((value) => value || undefined),
   categoryId: z.uuid({ error: 'Informe uma categoria válida.' }).optional(),
+  albumId: z.uuid({ error: 'Informe um álbum válido.' }).optional(),
 });
 
 export type ListCollectionCardsQuery = z.infer<typeof listCollectionCardsQuerySchema>;
@@ -32,3 +33,9 @@ export const updateCollectionPrivacySchema = z.object({
 });
 
 export type UpdateCollectionPrivacyInput = z.infer<typeof updateCollectionPrivacySchema>;
+
+export const albumCategoriesQuerySchema = z.object({
+  albumId: z.uuid({ error: 'Informe um álbum válido.' }),
+});
+
+export type AlbumCategoriesQuery = z.infer<typeof albumCategoriesQuerySchema>;
