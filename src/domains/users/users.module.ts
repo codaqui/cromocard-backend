@@ -1,14 +1,20 @@
 import { auditLogService } from '@/domains/admin/audit-logs/audit-logs.module';
 import { contactReportResolution } from '@/domains/chat/contact-report-resolution.module';
 import { notificationsService } from '@/domains/notifications/notifications.module';
+import { uploadsService } from '@/domains/uploads/uploads.module';
 import { prisma } from '@/lib/prisma';
 import { runInTransaction } from '@/lib/transaction';
 import type { DomainModule } from '@/shared/types/domain-module';
+import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 
 import type { AdminAuthService } from './admin-users.service';
 import { AdminUsersService } from './admin-users.service';
 import type { SanctionAuthService } from './user-sanctions.service';
 import { UserSanctionsService } from './user-sanctions.service';
+import { ProfileController } from './profile/profile.controller';
+import { PrismaProfileRepository } from './profile/profile.repository';
+import { ProfileService } from './profile/profile.service';
+import { registerProfileDocs } from './profile/profile.swagger';
 import { UsersController } from './users.controller';
 import { PrismaUsersRepository } from './users.repository';
 import { createUsersRoutes } from './users.routes';
@@ -17,6 +23,12 @@ import { registerUsersDocs } from './users.swagger';
 
 const usersRepository = new PrismaUsersRepository(prisma);
 const usersService = new UsersService(usersRepository);
+const profileService = new ProfileService(new PrismaProfileRepository(prisma), uploadsService);
+
+function registerUsersAndProfileDocs(registry: OpenAPIRegistry): void {
+  registerProfileDocs(registry);
+  registerUsersDocs(registry);
+}
 
 /** Para outro domínio conseguir advertir/suspender/banir um usuário sem importar o repository daqui. */
 export function createSanctionsService(authService: SanctionAuthService): UserSanctionsService {
@@ -48,8 +60,8 @@ export function createUsersModule(adminAuthService: AdminAuthService): DomainMod
 
   return {
     basePath: '/users',
-    router: createUsersRoutes(usersController),
-    registerDocs: registerUsersDocs,
+    router: createUsersRoutes(usersController, new ProfileController(profileService)),
+    registerDocs: registerUsersAndProfileDocs,
   };
 }
 
