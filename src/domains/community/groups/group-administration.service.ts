@@ -7,6 +7,7 @@ import {
 } from '@/shared/utils/pagination';
 
 import type { GroupAdminGuard } from './group-admin-guard';
+import type { GroupChatRooms } from './group-chat-rooms';
 import {
   joinReviewNotification,
   memberRemovedNotification,
@@ -40,6 +41,7 @@ export interface GroupAdministrationServiceDeps {
   repository: GroupAdministrationRepository;
   memberships: GroupMembershipWriter;
   guard: GroupAdminGuard;
+  rooms: Pick<GroupChatRooms, 'removeMember'>;
   notifier: GroupNotifier;
   runInTransaction: TransactionRunner;
   now: () => Date;
@@ -101,6 +103,7 @@ export class GroupAdministrationService {
       await this.deps.repository.removeMember(this.refOf(target), this.deps.now(), tx);
       await this.notifyRemoval(group, target.userId, tx);
     });
+    this.deps.rooms.removeMember(target.admin.groupId, target.userId);
   }
 
   async leave(ref: MembershipRef): Promise<void> {
@@ -110,6 +113,7 @@ export class GroupAdministrationService {
       if (member.role === 'ADMIN') await this.assertAnotherAdmin(ref.groupId, tx);
       await this.deps.repository.removeMember(ref, this.deps.now(), tx);
     });
+    this.deps.rooms.removeMember(ref.groupId, ref.userId);
   }
 
   async setPin(ref: MembershipRef, messageId: string, pinned: boolean): Promise<PinnedMessage> {

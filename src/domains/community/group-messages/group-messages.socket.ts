@@ -1,12 +1,11 @@
 import { withAck } from '@/socket/socket-ack';
+import { groupRoom } from '@/socket/socket-rooms';
 import type { AppSocket, AppSocketServer, SocketHandlers } from '@/socket/socket.types';
 
 import type { GroupMessagesService } from './group-messages.service';
 import { groupRoomSchema, sendGroupMessageSchema } from './group-messages.validator';
 
 export type GroupChatSocketService = Pick<GroupMessagesService, 'assertCanRead' | 'send'>;
-
-export const groupRoom = (groupId: string) => `group:${groupId}`;
 
 function registerRooms(socket: AppSocket, service: GroupChatSocketService) {
   const userId = socket.data.user.id;

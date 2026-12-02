@@ -1,5 +1,7 @@
+import { logger } from '@/config/logger';
 import { notificationsService } from '@/domains/notifications/notifications.module';
 import { prisma } from '@/lib/prisma';
+import { socketEmitter } from '@/lib/socket-emitter';
 import { runInTransaction } from '@/lib/transaction';
 import type { DomainModule } from '@/shared/types/domain-module';
 
@@ -9,6 +11,7 @@ import { GroupAdministrationController } from './group-administration.controller
 import { PrismaGroupAdministrationRepository } from './group-administration.repository';
 import { GroupAdministrationService } from './group-administration.service';
 import { registerGroupAdministrationDocs } from './group-administration.swagger';
+import { SocketGroupChatRooms } from './group-chat-rooms';
 import { PrismaGroupManagementRepository } from './group-management.repository';
 import { GroupManagementService } from './group-management.service';
 import { GroupMuteController } from './group-mute.controller';
@@ -40,10 +43,12 @@ export const groupMuteService = new GroupMuteService({
 });
 
 const guard = new GroupAdminGuard(repository, groupAccess);
+const chatRooms = new SocketGroupChatRooms(socketEmitter, logger);
 
 const managementService = new GroupManagementService({
   repository: new PrismaGroupManagementRepository(prisma),
   guard,
+  rooms: chatRooms,
   now,
 });
 
@@ -51,6 +56,7 @@ const administrationService = new GroupAdministrationService({
   repository: new PrismaGroupAdministrationRepository(prisma),
   memberships: repository,
   guard,
+  rooms: chatRooms,
   notifier: notificationsService,
   runInTransaction,
   now,
