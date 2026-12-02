@@ -72,9 +72,16 @@ export const orderDetailSchema = orderListItemSchema.extend({
     releasedAt: instant,
   }),
   releaseAt: instant.openapi({
-    description: 'Só no pedido entregue: entrega + PAYMENT_RELEASE_DAYS',
+    description:
+      'Só no pedido entregue, sem transferência e sem problema relatado: entrega + PAYMENT_RELEASE_DAYS',
   }),
-  canConfirmReceipt: z.boolean(),
+  canConfirmReceipt: z.boolean().openapi({
+    description: 'Entregue e ainda sem transferência, mesmo com problema relatado (CCD110)',
+  }),
+  canReportProblem: z.boolean().openapi({
+    description: 'Enviado ou entregue, sem transferência e sem problema relatado (CCD110)',
+  }),
+  problemReportedAt: instant.openapi({ description: 'Data do relato de problema (CCD110)' }),
   refunded: z.boolean(),
   refundedAt: instant,
 });
