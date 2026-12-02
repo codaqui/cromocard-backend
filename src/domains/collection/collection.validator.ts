@@ -1,6 +1,7 @@
 import { CollectionCardStatus } from '@/generated/prisma/enums';
 import { z } from '@/lib/zod';
 import { paginationQuerySchema } from '@/shared/utils/pagination';
+import { normalizeUsername } from '@/shared/validators/username';
 
 export const DEFAULT_CARDS_PAGE_SIZE = 8;
 export const MAX_CARDS_PAGE_SIZE = 48;
@@ -38,6 +39,26 @@ export const listCollectionAlbumsQuerySchema = z.object({
 
 export type AlbumsSort = (typeof ALBUMS_SORTS)[number];
 
+export const sharedCollectionParamsSchema = z.object({
+  username: z.string().transform(normalizeUsername),
+});
+
+export const sharedAlbumCardsParamsSchema = sharedCollectionParamsSchema.extend({
+  albumId: z.uuid({ error: 'Informe um álbum válido.' }),
+});
+
+export const DEFAULT_SHARED_CARDS_PAGE_SIZE = 24;
+
+export const sharedAlbumCardsQuerySchema = paginationQuerySchema.extend({
+  pageSize: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_CARDS_PAGE_SIZE)
+    .default(DEFAULT_SHARED_CARDS_PAGE_SIZE),
+});
+
+export type SharedAlbumCardsQuery = z.infer<typeof sharedAlbumCardsQuerySchema>;
 export const collectionAlbumParamsSchema = z.object({
   albumId: z.uuid({ error: 'Informe um álbum válido.' }),
 });

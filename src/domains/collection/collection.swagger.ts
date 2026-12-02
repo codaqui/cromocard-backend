@@ -3,6 +3,7 @@ import type { OpenAPIRegistry, RouteConfig } from '@asteasolutions/zod-to-openap
 import { CollectionCardStatus } from '@/generated/prisma/enums';
 import { z } from '@/lib/zod';
 
+import { collectionSharingPaths } from './collection-sharing.swagger';
 import {
   albumCategoriesQuerySchema,
   collectionAlbumParamsSchema,
@@ -249,5 +250,7 @@ const removeAlbumPath: RouteConfig = {
 };
 
 export function registerCollectionDocs(registry: OpenAPIRegistry): void {
-  [...paths, albumsPath, removeAlbumPath].forEach((path) => registry.registerPath(path));
+  [...paths, albumsPath, removeAlbumPath, ...collectionSharingPaths].forEach((path) =>
+    registry.registerPath(path),
+  );
 }
