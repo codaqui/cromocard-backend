@@ -71,7 +71,11 @@ async function addAlbum(userId: string, albumId: string, progressPercentage = 10
   });
 }
 
-async function addOwnedCards(userId: string, count: number) {
+async function addOwnedCards(
+  userId: string,
+  count: number,
+  status: 'OWNED' | 'DUPLICATE' | 'MISSING' = 'OWNED',
+) {
   const collection = await prisma.collection.upsert({
     where: { userId },
     create: { userId },
@@ -86,17 +90,24 @@ async function addOwnedCards(userId: string, count: number) {
     data: cardIds.map((cardId) => ({
       collectionId: collection.id,
       cardId,
-      status: 'OWNED' as const,
+      status,
     })),
   });
 }
 
-async function joinGroup(userId: string) {
+async function joinGroup(userId: string, deleted: { group?: boolean; member?: boolean } = {}) {
   const group = await prisma.group.create({
-    data: { creatorId: userId, name: `${marker} grupo`, accessType: 'OPEN' },
+    data: {
+      creatorId: userId,
+      name: `${marker} grupo`,
+      accessType: 'OPEN',
+      deletedAt: deleted.group ? new Date() : null,
+    },
   });
   ids.groups.push(group.id);
-  await prisma.groupMember.create({ data: { groupId: group.id, userId } });
+  await prisma.groupMember.create({
+    data: { groupId: group.id, userId, deletedAt: deleted.member ? new Date() : null },
+  });
 }
 
 const earn = (userId: string, name: string, data: { deletedAt?: Date } = {}) =>
@@ -353,6 +364,47 @@ describe('concessão diária das conquistas (ADR-091)', () => {
 
     expect(await earnedNames(suspenso.id)).toEqual([]);
     expect(await earnedNames(semAlbumAtivo.id)).toEqual([]);
+  });
+
+  it('R13 (L12): repetidas contam para "100 cartas" e faltantes não', async () => {
+    const comRepetidas = await createUser('repetidas');
+    await addOwnedCards(comRepetidas.id, 50);
+    await addOwnedCards(comRepetidas.id, 50, 'DUPLICATE');
+    const soFaltantes = await createUser('faltantes');
+    await addOwnedCards(soFaltantes.id, 100, 'MISSING');
+
+    await achievementGrantsService.grantEarned();
+
+    expect(await earnedNames(comRepetidas.id)).toContain('100 cartas');
+    expect(await earnedNames(soFaltantes.id)).toEqual([]);
+  });
+
+  it('R13 (L12): álbum removido da coleção, vínculo de grupo excluído e grupo excluído não concedem', async () => {
+    const albumRemovido = await createUser('album-removido');
+    const userAlbum = await addAlbum(albumRemovido.id, await createAlbum());
+    await prisma.userAlbum.update({ where: { id: userAlbum.id }, data: { deletedAt: new Date() } });
+    const saiuDoGrupo = await createUser('saiu-do-grupo');
+    await joinGroup(saiuDoGrupo.id, { member: true });
+    const grupoExcluido = await createUser('grupo-excluido');
+    await joinGroup(grupoExcluido.id, { group: true });
+
+    await achievementGrantsService.grantEarned();
+
+    expect(await earnedNames(albumRemovido.id)).toEqual([]);
+    expect(await earnedNames(saiuDoGrupo.id)).toEqual([]);
+    expect(await earnedNames(grupoExcluido.id)).toEqual([]);
+  });
+
+  it('R13: a conquista com a linha excluída não é concedida de novo', async () => {
+    const removida = await createUser('linha-removida');
+    await addAlbum(removida.id, await createAlbum());
+    await earn(removida.id, 'Primeiro álbum', { deletedAt: new Date() });
+
+    await achievementGrantsService.grantEarned();
+
+    const rows = await prisma.userAchievement.findMany({ where: { userId: removida.id } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.deletedAt).toBeInstanceOf(Date);
   });
 
   it('CA13: 99 cartas não bastam para "100 cartas"', async () => {
