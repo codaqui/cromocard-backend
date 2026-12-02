@@ -61,10 +61,10 @@ class InMemoryAuditLog {
 }
 
 class CountsCacheSpy implements CardCountsCache {
-  clears = 0;
+  invalidations = 0;
 
-  clear(): void {
-    this.clears += 1;
+  invalidate(): void {
+    this.invalidations += 1;
   }
 }
 
@@ -150,15 +150,15 @@ describe('CardsBulkDeleteService', () => {
     expect(auditLog.entries.map(({ tx }) => tx)).toEqual(ids.map(() => TRANSACTION));
   });
 
-  it('ADR-083: limpa a contagem em cache depois da exclusão e não limpa quando nada é excluído', async () => {
+  it('ADR-083: invalida a contagem em cache depois da exclusão e não invalida quando nada é excluído', async () => {
     const used = cards.add('Pikachu');
     cardUsage.usedCardIds.add(used.id);
     await service.deleteCards(ADMIN_ID, { ids: [used.id], reason: REASON });
-    const afterSkip = cardCountsCache.clears;
+    const afterSkip = cardCountsCache.invalidations;
 
     await service.deleteCards(ADMIN_ID, { ids: idsOf(fiveCards()), reason: REASON });
 
-    expect([afterSkip, cardCountsCache.clears]).toEqual([0, 1]);
+    expect([afterSkip, cardCountsCache.invalidations]).toEqual([0, 1]);
   });
 
   it('R10: devolve as cartas na ordem em que foram pedidas', async () => {

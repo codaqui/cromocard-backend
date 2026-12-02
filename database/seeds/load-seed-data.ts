@@ -20,4 +20,6 @@ export const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
 export const daysAgo = (days: number) => new Date(Date.now() - days * DAY_IN_MS);
 
+export const daysFromNow = (days: number) => new Date(Date.now() + days * DAY_IN_MS);
+
 export const seedKey = z.string().regex(/^[a-z0-9][a-z0-9-]*$/i);
