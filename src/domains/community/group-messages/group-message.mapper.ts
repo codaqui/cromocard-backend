@@ -25,6 +25,9 @@ export const toMessage = ({
   author: { ...author, avatarUrl: profile?.avatarUrl ?? null },
 });
 
+export const cursorAfter = (rows: readonly { id: string }[], limit: number): string | null =>
+  rows.length > limit ? (rows[limit - 1] as { id: string }).id : null;
+
 export const visibleMessages = (groupId: string) => ({
   groupId,
   ...notDeleted,

@@ -150,4 +150,15 @@ describe('GET /groups/:id/messages/:messageId/context', () => {
     expect(dataOf<Found[]>(res)[0]?.content).toBe('Alguém tem Charizard?');
     expect(missing.status).toBe(404);
   });
+
+  it('perto da mais recente não tem cursor das posteriores; a removida responde 404', async () => {
+    const newest = messageIds.at(-1) as string;
+
+    const res = await context(newest);
+    const removed = await context(messageIds[3] as string);
+
+    expect(metaOf<{ newerCursor: null }>(res).newerCursor).toBeNull();
+    expect(dataOf<Found[]>(res).at(-1)?.id).toBe(newest);
+    expect(removed.status).toBe(404);
+  });
 });

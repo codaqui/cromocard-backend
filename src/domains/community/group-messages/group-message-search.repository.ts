@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 import { escapeLikePattern } from '@/shared/utils/text-search';
 
-import { messageSelect, toMessage, visibleMessages } from './group-message.mapper';
+import { cursorAfter, messageSelect, toMessage, visibleMessages } from './group-message.mapper';
 import type { GroupMessageSearchQuery } from './group-message-search.validator';
 import { MESSAGE_CONTEXT_SIZE } from './group-message-search.validator';
 import type { GroupChatMessage } from './group-messages.types';
@@ -57,8 +57,11 @@ export class PrismaGroupMessageSearchRepository implements GroupMessageSearchRep
       orderBy: { id: 'desc' },
       select: messageSelect,
     });
-    const nextCursor = idRows.length > query.limit ? (ids.at(-1) ?? null) : null;
-    return { items: rows.map(toMessage), nextCursor, total: countRows[0].total };
+    return {
+      items: rows.map(toMessage),
+      nextCursor: cursorAfter(idRows, query.limit),
+      total: countRows[0].total,
+    };
   }
 
   async hasMessage(groupId: string, messageId: string) {
@@ -88,8 +91,8 @@ export class PrismaGroupMessageSearchRepository implements GroupMessageSearchRep
     const after = newer.slice(0, MESSAGE_CONTEXT_SIZE + 1);
     return {
       items: [...before, ...after].map(toMessage),
-      olderCursor: older.length > MESSAGE_CONTEXT_SIZE ? (before[0]?.id ?? null) : null,
-      newerCursor: newer.length > MESSAGE_CONTEXT_SIZE + 1 ? (after.at(-1)?.id ?? null) : null,
+      olderCursor: cursorAfter(older, MESSAGE_CONTEXT_SIZE),
+      newerCursor: cursorAfter(newer, MESSAGE_CONTEXT_SIZE + 1),
     };
   }
 }

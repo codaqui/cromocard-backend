@@ -1,7 +1,7 @@
 import type { PrismaClient } from '@/generated/prisma/client';
 import { notDeleted } from '@/shared/utils/soft-delete';
 
-import { messageSelect, toMessage, visibleMessages } from './group-message.mapper';
+import { cursorAfter, messageSelect, toMessage, visibleMessages } from './group-message.mapper';
 import type {
   ChatGroup,
   GroupChatMessage,
@@ -64,9 +64,8 @@ export class PrismaGroupMessagesRepository implements GroupMessagesRepository {
       take: limit + 1,
       select: messageSelect,
     });
-    const page = rows.slice(0, limit);
-    const nextCursor = rows.length > limit ? (page.at(-1)?.id ?? null) : null;
-    return { items: page.reverse().map(toMessage), nextCursor };
+    const page = rows.slice(0, limit).reverse();
+    return { items: page.map(toMessage), nextCursor: cursorAfter(rows, limit) };
   }
 
   private async listAfter(groupId: string, { after, limit }: GroupMessagesQuery) {
