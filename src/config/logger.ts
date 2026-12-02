@@ -12,6 +12,9 @@ const prettyTransport = { target: 'pino-pretty', options: { colorize: true } };
 const SENSITIVE_KEYS = [
   'password',
   'passwordHash',
+  'currentPassword',
+  'newPassword',
+  'confirmPassword',
   'token',
   'tokenHash',
   'accessToken',
