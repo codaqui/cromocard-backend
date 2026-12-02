@@ -110,6 +110,8 @@ async function seedGroups(prisma: PrismaClient) {
   }
 }
 
+const SEED_PINNED_AT = new Date('2026-11-30T12:00:00Z');
+
 const toMessageData = ({
   key,
   group,
@@ -124,6 +126,8 @@ const toMessageData = ({
   authorId: userIdOf(author),
   replyToId: optional(messageIdOf)(replyTo),
   cardId: optional(cardIdOf)(card),
+  pinnedById: message.pinned ? userIdOf(author) : null,
+  pinnedAt: message.pinned ? SEED_PINNED_AT : null,
 });
 
 const toReportData = ({

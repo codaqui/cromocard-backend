@@ -76,6 +76,11 @@ export class GroupAdministrationController {
     noContent(res);
   };
 
+  leave = async (req: Request, res: Response): Promise<void> => {
+    await this.administration.leave(adminOf(req));
+    noContent(res);
+  };
+
   pin = async (req: Request, res: Response): Promise<void> => {
     const { messageId } = messageParamsSchema.parse(req.params);
     const { pinned } = pinMessageSchema.parse(req.body);

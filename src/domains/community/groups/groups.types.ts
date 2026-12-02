@@ -56,7 +56,11 @@ export type JoinResult =
   { groupId: string; result: 'MEMBER' } | { groupId: string; result: 'PENDING'; requestId: string };
 
 export type GroupNotificationType =
-  'GROUP_JOIN_REQUEST' | 'GROUP_JOIN_APPROVED' | 'GROUP_JOIN_REJECTED' | 'GROUP_MEMBER_REMOVED';
+  | 'GROUP_JOIN_REQUEST'
+  | 'GROUP_JOIN_APPROVED'
+  | 'GROUP_JOIN_REJECTED'
+  | 'GROUP_MEMBER_REMOVED'
+  | 'GROUP_MESSAGE_REPORTED';
 
 export interface GroupNotification {
   userId: string;

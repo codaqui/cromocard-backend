@@ -17,6 +17,7 @@ function addAdministrationRoutes(router: Router, admin: GroupAdministrationContr
   router.patch('/:id/members/:userId', admin.changeRole);
   router.delete('/:id/members/:userId', admin.removeMember);
   router.put('/:id/messages/:messageId/pin', admin.pin);
+  router.post('/:id/leave', admin.leave);
 }
 
 export function createGroupsRoutes(

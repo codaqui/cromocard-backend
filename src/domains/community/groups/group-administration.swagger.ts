@@ -163,6 +163,17 @@ const paths: RouteConfig[] = [
     request: { params: messageParamsSchema, ...body(pinMessageSchema) },
     responses: { 200: { description: 'Mensagem atualizada', ...data(pinned) } },
   }),
+  route({
+    method: 'post',
+    path: `${PATH}/{id}/leave`,
+    summary: 'Sai do grupo; o último administrador não sai (CCD044)',
+    request: { params: groupParamsSchema },
+    responses: {
+      204: { description: 'Saiu do grupo' },
+      404: { description: 'MEMBER_NOT_FOUND' },
+      422: { description: 'LAST_GROUP_ADMIN' },
+    },
+  }),
 ];
 
 export function registerGroupAdministrationDocs(registry: OpenAPIRegistry): void {
