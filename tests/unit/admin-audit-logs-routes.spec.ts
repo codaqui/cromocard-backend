@@ -9,6 +9,8 @@ import { signAccessToken } from '@/lib/jwt';
 
 const auditLogsPaths = [
   '/api/v1/admin/audit-logs',
+  '/api/v1/admin/audit-logs/summary',
+  '/api/v1/admin/audit-logs/export',
   `/api/v1/admin/audit-logs/${crypto.randomUUID()}`,
 ];
 
@@ -52,11 +54,13 @@ describe('validação de logs de auditoria', () => {
 });
 
 describe('documentação de logs de auditoria', () => {
-  it('lista as duas rotas no Swagger', () => {
+  it('lista as quatro rotas no Swagger', () => {
     const document = buildOpenApiDocument([auditLogsModule]);
 
     expect(Object.keys(document.paths ?? {})).toEqual([
       '/admin/audit-logs',
+      '/admin/audit-logs/summary',
+      '/admin/audit-logs/export',
       '/admin/audit-logs/{id}',
     ]);
   });

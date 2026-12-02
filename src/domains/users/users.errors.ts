@@ -1,3 +1,4 @@
+import { AppError } from '@/shared/errors/app-error';
 import { BusinessRuleError, ConflictError, NotFoundError } from '@/shared/errors/http-errors';
 
 export class UserNotFoundError extends NotFoundError {
@@ -81,3 +82,38 @@ export const USERS_UNIQUE_INDEXES = {
   users_cpf_key: ['cpf'],
   users_oauth_provider_oauth_id_key: ['oauthProvider', 'oauthId'],
 } satisfies Record<string, string[]>;
+
+export class ConfirmationRequiredError extends AppError {
+  constructor() {
+    super({
+      statusCode: 400,
+      code: 'CONFIRMATION_REQUIRED',
+      message: 'Confirme a exclusão com a sua senha atual ou digitando EXCLUIR',
+    });
+  }
+}
+
+/** `422` e não `401`: o frontend tenta renovar a sessão em todo `401` (CCD052, R7). */
+export class CurrentPasswordIncorrectError extends BusinessRuleError {
+  constructor() {
+    super('A senha atual não confere', 'CURRENT_PASSWORD_INCORRECT');
+  }
+}
+
+export class OrdersInProgressError extends BusinessRuleError {
+  constructor() {
+    super(
+      'Você tem pedidos em andamento. Conclua-os antes de excluir a conta.',
+      'ORDERS_IN_PROGRESS',
+    );
+  }
+}
+
+export class SoleGroupAdminError extends BusinessRuleError {
+  constructor(groupNames: string[]) {
+    super(
+      `Passe a administração antes de excluir a conta: ${groupNames.join(', ')}`,
+      'SOLE_GROUP_ADMIN',
+    );
+  }
+}
