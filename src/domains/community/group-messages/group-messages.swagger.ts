@@ -3,6 +3,14 @@ import type { OpenAPIRegistry, RouteConfig } from '@asteasolutions/zod-to-openap
 import { z } from '@/lib/zod';
 
 import { groupParamsSchema } from '@/domains/community/groups/groups.validator';
+import {
+  groupMessageReportSchema,
+  messageReportParamsSchema,
+} from './group-message-reports.validator';
+import {
+  groupMessageSearchQuerySchema,
+  messageContextParamsSchema,
+} from './group-message-search.validator';
 import { groupMessagesQuerySchema } from './group-messages.validator';
 
 const tags = ['Comunidade - Chat do grupo'];
@@ -76,6 +84,65 @@ const paths: RouteConfig[] = [
         ),
       },
       ...errors,
+    },
+  },
+  {
+    method: 'post',
+    path: '/groups/{id}/messages/{messageId}/reports',
+    tags,
+    security,
+    summary: 'Denuncia a mensagem do grupo e avisa os administradores do grupo (CCD040)',
+    request: { params: messageReportParamsSchema, body: json(groupMessageReportSchema) },
+    responses: {
+      201: {
+        description: 'Denúncia registrada',
+        ...json(z.object({ data: z.object({ id: z.uuid(), status: z.literal('PENDING') }) })),
+      },
+      ...errors,
+      409: { description: 'ALREADY_REPORTED' },
+      422: { description: 'CANNOT_REPORT_OWN_MESSAGE' },
+    },
+  },
+  {
+    method: 'get',
+    path: '/groups/{id}/messages/search',
+    tags,
+    security,
+    summary:
+      'Busca no texto das mensagens, sem diferenciar maiúsculas nem acentos, da mais recente à mais antiga (CCD042)',
+    request: { params: groupParamsSchema, query: groupMessageSearchQuerySchema },
+    responses: {
+      200: {
+        description: 'Resultados',
+        ...json(
+          z.object({
+            data: z.array(message),
+            meta: z.object({ nextCursor: z.uuid().nullable(), total: z.number().int() }),
+          }),
+        ),
+      },
+      ...errors,
+    },
+  },
+  {
+    method: 'get',
+    path: '/groups/{id}/messages/{messageId}/context',
+    tags,
+    security,
+    summary: 'As 25 mensagens antes e as 25 depois da mensagem, para rolar até ela (CCD042)',
+    request: { params: messageContextParamsSchema },
+    responses: {
+      200: {
+        description: 'Mensagens ao redor',
+        ...json(
+          z.object({
+            data: z.array(message),
+            meta: z.object({ olderCursor: z.uuid().nullable(), newerCursor: z.uuid().nullable() }),
+          }),
+        ),
+      },
+      ...errors,
+      404: { description: 'GROUP_NOT_FOUND ou GROUP_MESSAGE_NOT_FOUND' },
     },
   },
 ];

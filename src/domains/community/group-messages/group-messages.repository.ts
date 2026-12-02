@@ -1,6 +1,7 @@
-import type { Prisma, PrismaClient } from '@/generated/prisma/client';
+import type { PrismaClient } from '@/generated/prisma/client';
 import { notDeleted } from '@/shared/utils/soft-delete';
 
+import { cursorAfter, messageSelect, toMessage, visibleMessages } from './group-message.mapper';
 import type {
   ChatGroup,
   GroupChatMessage,
@@ -23,30 +24,6 @@ export interface HeaderData {
   memberCount: number;
   pinnedMessage: PinnedSummary | null;
 }
-
-const messageSelect = {
-  id: true,
-  groupId: true,
-  contentType: true,
-  content: true,
-  pinned: true,
-  createdAt: true,
-  author: {
-    select: { id: true, name: true, username: true, profile: { select: { avatarUrl: true } } },
-  },
-} satisfies Prisma.GroupMessageSelect;
-
-type MessageRow = Prisma.GroupMessageGetPayload<{ select: typeof messageSelect }>;
-
-const toMessage = ({
-  author: { profile, ...author },
-  ...message
-}: MessageRow): GroupChatMessage => ({
-  ...message,
-  author: { ...author, avatarUrl: profile?.avatarUrl ?? null },
-});
-
-const visibleMessages = (groupId: string) => ({ groupId, ...notDeleted, author: notDeleted });
 
 export class PrismaGroupMessagesRepository implements GroupMessagesRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -87,9 +64,8 @@ export class PrismaGroupMessagesRepository implements GroupMessagesRepository {
       take: limit + 1,
       select: messageSelect,
     });
-    const page = rows.slice(0, limit);
-    const nextCursor = rows.length > limit ? (page.at(-1)?.id ?? null) : null;
-    return { items: page.reverse().map(toMessage), nextCursor };
+    const page = rows.slice(0, limit).reverse();
+    return { items: page.map(toMessage), nextCursor: cursorAfter(rows, limit) };
   }
 
   private async listAfter(groupId: string, { after, limit }: GroupMessagesQuery) {

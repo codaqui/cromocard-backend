@@ -85,13 +85,14 @@ describe('POST /groups — criar grupo', () => {
   });
 
   it('CA2: sem nome ou sem tipo de acesso responde 400 e não grava nada', async () => {
-    const before = await prisma.group.count();
+    const mine = { where: { creatorId: ids.outsider } };
+    const before = await prisma.group.count(mine);
     const noName = await request(app).post(GROUPS).set(as('outsider')).send({ accessType: 'OPEN' });
     const noAccess = await request(app).post(GROUPS).set(as('outsider')).send({ name: 'Sem tipo' });
 
     expect([noName.status, noAccess.status]).toEqual([400, 400]);
     expect(errorOf(noName)).toBe('VALIDATION_ERROR');
-    expect(await prisma.group.count()).toBe(before);
+    expect(await prisma.group.count(mine)).toBe(before);
   });
 
   it('CA10: sem login responde 401', async () => {

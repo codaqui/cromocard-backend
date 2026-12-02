@@ -237,7 +237,10 @@ describe('GroupsService.join', () => {
 
 describe('GroupAccess', () => {
   const access = (role: MemberRole | null) =>
-    new GroupAccess({ findActiveRole: () => Promise.resolve(role) });
+    new GroupAccess({
+      findActiveRole: () => Promise.resolve(role),
+      findAdminIds: () => Promise.resolve([]),
+    });
   const ref = { groupId: 'g', userId: 'u' };
 
   it('devolve o papel do membro', async () => {
