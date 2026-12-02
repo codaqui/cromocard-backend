@@ -108,6 +108,10 @@ class InMemoryUsersRepository implements UsersRepository {
     return Promise.resolve(this.users.find((user) => user.id === id) as UserSummary);
   }
 
+  restore(): Promise<void> {
+    return Promise.resolve();
+  }
+
   softDelete(): Promise<void> {
     return Promise.reject(new Error('não usado neste teste'));
   }
