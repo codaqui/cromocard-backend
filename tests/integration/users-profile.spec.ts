@@ -172,6 +172,19 @@ describe('/api/v1/users/me/avatar (CCD048)', () => {
     });
   });
 
+  it('CA5: enviar sem arquivo responde 400 com o campo file e não grava nada', async () => {
+    const ana = await createUser();
+
+    const res = await request(app)
+      .post(`${ME}/avatar`)
+      .set('Authorization', bearer(ana))
+      .field('nome', 'sem arquivo');
+
+    expect(res.status).toBe(400);
+    expect((res.body as ErrorBody).details?.map(({ field }) => field)).toEqual(['file']);
+    await expect(prisma.profile.findUnique({ where: { userId: ana.id } })).resolves.toBeNull();
+  });
+
   it('CA21: remover a foto deixa o avatar nulo', async () => {
     const ana = await createUser();
     await upload(ana, jpeg(10), 'foto.jpg');
