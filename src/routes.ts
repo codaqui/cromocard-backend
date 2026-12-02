@@ -39,6 +39,7 @@ import {
 } from '@/domains/catalog/requests/customer-catalog-requests.module';
 import { collectionModule } from '@/domains/collection/collection.module';
 import { collectionAlbumDetailModule } from '@/domains/collection/collection-album-detail.module';
+import { collectionCardMarkingModule } from '@/domains/collection/collection-card-marking.module';
 import { dashboardModule } from '@/domains/admin/dashboard/dashboard.module';
 import { financeModule } from '@/domains/admin/finance/finance.module';
 import { adminOrdersModule } from '@/domains/admin/orders/admin-orders.module';
@@ -105,6 +106,7 @@ const sharedModules: DomainModule[] = [
   myCatalogRequestsModule,
   collectionModule,
   collectionAlbumDetailModule,
+  collectionCardMarkingModule,
   reportsModule,
   settingsModule,
   publicSettingsModule,

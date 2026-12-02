@@ -1,6 +1,7 @@
 import { visibleCardSql } from '@/domains/catalog/card-options/card-options.module';
 import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 import type { CollectionCardStatus } from '@/generated/prisma/enums';
+import type { Transaction } from '@/lib/transaction';
 import { notDeleted } from '@/shared/utils/soft-delete';
 import type { DateRange } from '@/shared/utils/time-zone';
 
@@ -161,6 +162,22 @@ const toCardRow = ({ averageCents, ...row }: RawCardRow): AlbumCardRow => ({
   averageCents: averageCents === null ? null : Number(averageCents),
 });
 
+type RawQueryClient = Pick<Transaction, '$queryRaw'>;
+
+/** A mesma contagem das abas serve ao cabeçalho e, dentro da transação, ao recálculo do progresso (CCD014). */
+export async function countAlbumCards(
+  client: RawQueryClient,
+  { collectionId, albumId }: AlbumScope,
+): Promise<AlbumCardCounts> {
+  const [counts] = await client.$queryRaw<[Omit<AlbumCardCounts, 'missing'>]>`
+      SELECT count(*)::int AS "all",
+             count(*) FILTER (WHERE m.status = ANY(${ownedStatuses}))::int AS owned,
+             count(*) FILTER (WHERE m.status = 'DUPLICATE')::int AS "duplicateCards"
+        ${markingJoin(collectionId)}
+        ${cardsWhere(albumId)}`;
+  return { ...counts, missing: counts.all - counts.owned };
+}
+
 export class PrismaCollectionAlbumDetailRepository implements CollectionAlbumDetailRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -172,14 +189,8 @@ export class PrismaCollectionAlbumDetailRepository implements CollectionAlbumDet
     return found && toAlbumRecord(found);
   }
 
-  async countByStatus({ collectionId, albumId }: AlbumScope): Promise<AlbumCardCounts> {
-    const [counts] = await this.prisma.$queryRaw<[Omit<AlbumCardCounts, 'missing'>]>`
-      SELECT count(*)::int AS "all",
-             count(*) FILTER (WHERE m.status = ANY(${ownedStatuses}))::int AS owned,
-             count(*) FILTER (WHERE m.status = 'DUPLICATE')::int AS "duplicateCards"
-        ${markingJoin(collectionId)}
-        ${cardsWhere(albumId)}`;
-    return { ...counts, missing: counts.all - counts.owned };
+  countByStatus(scope: AlbumScope): Promise<AlbumCardCounts> {
+    return countAlbumCards(this.prisma, scope);
   }
 
   async findCollectionAlbums(collectionId: string): Promise<CollectionAlbumOption[]> {

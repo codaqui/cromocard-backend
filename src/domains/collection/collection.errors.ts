@@ -30,6 +30,18 @@ export class CollectionAlbumNotFoundError extends NotFoundError {
   }
 }
 
+export class CollectionCardNotFoundError extends NotFoundError {
+  constructor() {
+    super('Carta não encontrada nos álbuns da sua coleção', 'COLLECTION_CARD_NOT_FOUND');
+  }
+}
+
+export class CardStatusUnchangedError extends BusinessRuleError {
+  constructor() {
+    super('A carta já está com este status na sua coleção', 'CARD_STATUS_UNCHANGED');
+  }
+}
+
 export class AlbumNotInCollectionError extends NotFoundError {
   constructor() {
     super('Álbum não encontrado na sua coleção', 'ALBUM_NOT_FOUND');
