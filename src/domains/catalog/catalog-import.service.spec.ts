@@ -33,7 +33,10 @@ function matchingNames<T extends NamedReference>(references: T[], names: string[
 }
 
 class InMemoryCatalogImportRepository implements CatalogImportRepository {
-  categories = [reference('Futebol'), reference('Pokémon')];
+  categories = [reference('Futebol'), reference('Pokémon'), reference('Kanto')];
+  parents = new Map<string, string | null>([
+    [this.categories[2]?.id ?? '', this.categories[1]?.id ?? null],
+  ]);
   albums: AlbumReference[] = [
     { ...reference('Copa 2026'), categoryId: null },
     { ...reference('Pokémon Base'), categoryId: this.categories[1]?.id ?? null },
@@ -49,6 +52,10 @@ class InMemoryCatalogImportRepository implements CatalogImportRepository {
 
   findCategoriesByNames(names: string[]): Promise<NamedReference[]> {
     return Promise.resolve(matchingNames(this.categories, names));
+  }
+
+  findCategoryParents(): Promise<Map<string, string | null>> {
+    return Promise.resolve(this.parents);
   }
 
   findRarities(): Promise<NamedReference[]> {
@@ -220,6 +227,12 @@ describe('CatalogImportService', () => {
     const result = await service.importCards(ADMIN_ID, csv('Pokémon Base;2;Charizard;;;Pokémon'));
 
     expect(errors).toEqual([{ field: '2.category', message: CARD_CATEGORY_MISMATCH_MESSAGE }]);
+    expect(result).toEqual({ created: 1 });
+  });
+
+  it('ADR-095: aceita a subcategoria da franquia do álbum', async () => {
+    const result = await service.importCards(ADMIN_ID, csv('Pokémon Base;3;Bulbasaur;;;Kanto'));
+
     expect(result).toEqual({ created: 1 });
   });
 
