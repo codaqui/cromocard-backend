@@ -9,6 +9,9 @@ import { createPublicListingsRoutes } from './public-listings.routes';
 import { PublicListingsService } from './public-listings.service';
 import { registerPublicListingsDocs } from './public-listings.swagger';
 
+export { publicListingWhere } from './public-listing-visibility';
+export { locationOf, primaryAddressSelect, type SellerLocation } from './seller-location';
+
 export const publicListingsService = new PublicListingsService({
   repository: new PrismaPublicListingsRepository(prisma),
   prices: listingsService,
