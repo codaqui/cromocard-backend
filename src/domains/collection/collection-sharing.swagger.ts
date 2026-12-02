@@ -7,7 +7,7 @@ import {
   sharedAlbumCardsParamsSchema,
   sharedAlbumCardsQuerySchema,
   sharedCollectionParamsSchema,
-  updateCollectionSchema,
+  updateCollectionPrivacySchema,
 } from './collection.validator';
 
 const tags = ['Coleção'];
@@ -80,7 +80,7 @@ const ownerPaths: RouteConfig[] = [
     tags,
     security,
     summary: 'Liga ou desliga a coleção pública (CCD012 R8, CCD051)',
-    request: { body: json(updateCollectionSchema) },
+    request: { body: json(updateCollectionPrivacySchema) },
     responses: {
       200: sharingResponse,
       400: { description: 'VALIDATION_ERROR: isPublic ausente ou não booleano' },

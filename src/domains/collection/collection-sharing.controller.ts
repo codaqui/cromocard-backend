@@ -8,7 +8,7 @@ import {
   sharedAlbumCardsParamsSchema,
   sharedAlbumCardsQuerySchema,
   sharedCollectionParamsSchema,
-  updateCollectionSchema,
+  updateCollectionPrivacySchema,
 } from './collection.validator';
 import type { SharedCollectionService } from './shared-collection.service';
 
@@ -23,7 +23,7 @@ export class CollectionSharingController {
   };
 
   update = async (req: Request, res: Response): Promise<void> => {
-    const input = updateCollectionSchema.parse(req.body);
+    const input = updateCollectionPrivacySchema.parse(req.body);
     ok(res, await this.sharing.updateSharing(getAuthenticatedUser(req).id, input));
   };
 
