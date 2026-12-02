@@ -121,6 +121,14 @@ describe('collectionSeed', () => {
     }
   });
 
+  it('troca as cartas geradas pelas reais do set, sem passar do total de geradas do álbum', () => {
+    const withPhoto = generatedCards.filter((card) => 'frontImageUrl' in card);
+    const placeholders = generatedCards.filter(({ name }) => name.startsWith('Carta '));
+
+    expect(withPhoto).toHaveLength(221);
+    expect(withPhoto.length + placeholders.length).toBe(generatedCards.length);
+  });
+
   it('CA8: o valor estimado é R$ 34.250 e a variação em 30 dias é +14,2%, como no frame', () => {
     const current = collectionValueIn([0, 30]);
     const previous = collectionValueIn([30, 60]);
