@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
-import { Prisma } from '@/generated/prisma/client';
-
 import type { CollectionCardsRepository, PricedCardRow } from './collection-cards.repository';
 import type { CollectionPrices } from './collection-prices';
 import type { ActiveAlbum, AlbumMarks, CollectionRepository } from './collection.repository';
@@ -15,7 +13,6 @@ function activeAlbum(albumId: string, totalCards: number, extra: Partial<ActiveA
   return {
     albumId,
     isFavorite: false,
-    progressPercentage: new Prisma.Decimal(0),
     createdAt: NOW,
     album: { title: `Álbum ${albumId}`, coverUrl: null, totalCards },
     ...extra,
@@ -35,13 +32,11 @@ function marks(
   };
 }
 
-const progress = (value: number) => ({ progressPercentage: new Prisma.Decimal(value) });
-
 const FRAME_ALBUMS = [
-  activeAlbum('copa', 54, { isFavorite: true, ...progress(81.48) }),
-  activeAlbum('destinos', 73, progress(68.49)),
-  activeAlbum('vintage', 60, progress(70)),
-  activeAlbum('classico', 77, progress(62.34)),
+  activeAlbum('copa', 54, { isFavorite: true }),
+  activeAlbum('destinos', 73),
+  activeAlbum('vintage', 60),
+  activeAlbum('classico', 77),
 ];
 const FRAME_MARKS = [
   marks('copa', [44, 7], 30),
@@ -54,6 +49,7 @@ const COUNTS = { all: 10, owned: 8, missing: 2, duplicateCards: 1 };
 
 let collections: {
   findOrCreateByUserId: Mock<CollectionRepository['findOrCreateByUserId']>;
+  findActiveIdByUserId: Mock<CollectionRepository['findActiveIdByUserId']>;
   findActiveAlbums: Mock<CollectionRepository['findActiveAlbums']>;
   countMarksByAlbum: Mock<CollectionRepository['countMarksByAlbum']>;
   findOwnedCardIds: Mock<CollectionRepository['findOwnedCardIds']>;
@@ -79,6 +75,9 @@ beforeEach(() => {
       id: 'colecao-1',
       owner: { name: '  Daniel Andrade ', createdAt: new Date('2026-10-01T02:00:00.000Z') },
     }),
+    findActiveIdByUserId: vi
+      .fn<CollectionRepository['findActiveIdByUserId']>()
+      .mockResolvedValue('colecao-1'),
     findActiveAlbums: vi
       .fn<CollectionRepository['findActiveAlbums']>()
       .mockResolvedValue(FRAME_ALBUMS),
@@ -106,7 +105,7 @@ beforeEach(() => {
 });
 
 describe('CollectionService.getSummary', () => {
-  it('CA1: soma os álbuns ativos do frame e a média do progresso', async () => {
+  it('CA1: soma os álbuns ativos do frame e a média das porcentagens das cartas marcadas', async () => {
     const summary = await service.getSummary('usuario-1');
 
     expect(collections.findOrCreateByUserId).toHaveBeenCalledWith('usuario-1');
@@ -134,14 +133,59 @@ describe('CollectionService.getSummary', () => {
     expect(summary.cards).toEqual({ total: 210, owned: 140, missing: 70, extraCopies: 21 });
   });
 
-  it('R4: faltantes nunca ficam negativas', async () => {
+  it('R4: faltantes nunca ficam negativas e a porcentagem não passa de 100', async () => {
     collections.findActiveAlbums.mockResolvedValue([activeAlbum('copa', 2)]);
     collections.countMarksByAlbum.mockResolvedValue([marks('copa', [5, 0])]);
 
-    expect((await service.getSummary('usuario-1')).cards.missing).toBe(0);
+    const summary = await service.getSummary('usuario-1');
+
+    expect(summary.cards.missing).toBe(0);
+    expect(summary.averageProgress).toBe(100);
+    expect(summary.featuredAlbum?.progressPercentage).toBe(100);
   });
 
-  it('R12: o favorito é o álbum em destaque, com o progresso dele', async () => {
+  it('CCD014 R9: marcar mais uma carta sobe a porcentagem do destaque e a média', async () => {
+    const before = await service.getSummary('usuario-1');
+    collections.countMarksByAlbum.mockResolvedValue([
+      marks('copa', [45, 7]),
+      ...FRAME_MARKS.slice(1),
+    ]);
+
+    const after = await service.getSummary('usuario-1');
+
+    expect([before.featuredAlbum?.progressPercentage, before.averageProgress]).toEqual([
+      81.48, 70.58,
+    ]);
+    expect([after.featuredAlbum?.progressPercentage, after.averageProgress]).toEqual([
+      83.33, 71.04,
+    ]);
+  });
+
+  it('CCD014 R9: álbum sem carta marcada entra na média com 0', async () => {
+    collections.findActiveAlbums.mockResolvedValue([
+      activeAlbum('copa', 54),
+      activeAlbum('novo', 10),
+    ]);
+    collections.countMarksByAlbum.mockResolvedValue([marks('copa', [44, 0])]);
+
+    expect((await service.getSummary('usuario-1')).averageProgress).toBe(40.74);
+  });
+
+  it('CCD014 R9: álbum com total 0 tem porcentagem 0, sem dividir por zero', async () => {
+    collections.findActiveAlbums.mockResolvedValue([activeAlbum('vazio', 0)]);
+    collections.countMarksByAlbum.mockResolvedValue([marks('vazio', [3, 0])]);
+
+    const summary = await service.getSummary('usuario-1');
+
+    expect(summary.averageProgress).toBe(0);
+    expect(summary.featuredAlbum).toMatchObject({
+      ownedCards: 3,
+      totalCards: 0,
+      progressPercentage: 0,
+    });
+  });
+
+  it('R12: o favorito é o álbum em destaque, com a porcentagem das cartas possuídas dele', async () => {
     const { featuredAlbum } = await service.getSummary('usuario-1');
 
     expect(featuredAlbum).toEqual({
@@ -171,7 +215,12 @@ describe('CollectionService.getSummary', () => {
 
     const { featuredAlbum } = await service.getSummary('usuario-1');
 
-    expect(featuredAlbum).toMatchObject({ albumId: 'novo', ownedCards: 0, totalCards: 10 });
+    expect(featuredAlbum).toMatchObject({
+      albumId: 'novo',
+      ownedCards: 0,
+      totalCards: 10,
+      progressPercentage: 0,
+    });
   });
 
   it('CA5: coleção nova vem zerada, sem destaque e sem consultar preços', async () => {
@@ -336,5 +385,71 @@ describe('CollectionService.cardIdsInCollections', () => {
   it('CCD061: informa ao catálogo as cartas marcadas em coleções', async () => {
     await expect(service.cardIdsInCollections(['c1', 'c2'])).resolves.toEqual(['c1']);
     expect(cards.findCardIdsInCollections).toHaveBeenCalledWith(['c1', 'c2']);
+  });
+});
+
+describe('CollectionService.progressByAlbums', () => {
+  it('CCD055: devolve possuídas, total e porcentagem só dos álbuns pedidos que estão na coleção', async () => {
+    const progress = await service.progressByAlbums('usuario-1', ['copa', 'classico', 'fora']);
+
+    expect(collections.findActiveIdByUserId).toHaveBeenCalledWith('usuario-1');
+    expect(Object.fromEntries(progress)).toEqual({
+      copa: { ownedCards: 44, totalCards: 54, percentage: 81.48 },
+      classico: { ownedCards: 48, totalCards: 77, percentage: 62.34 },
+    });
+  });
+
+  it('CCD055: álbum da coleção sem carta marcada tem zero possuídas e 0%', async () => {
+    collections.countMarksByAlbum.mockResolvedValue([]);
+
+    const progress = await service.progressByAlbums('usuario-1', ['vintage']);
+
+    expect(progress.get('vintage')).toEqual({ ownedCards: 0, totalCards: 60, percentage: 0 });
+  });
+
+  it('CCD055: a porcentagem acompanha a carta marcada, com 2 casas', async () => {
+    collections.countMarksByAlbum.mockResolvedValue([marks('vintage', [2, 0])]);
+    const before = await service.progressByAlbums('usuario-1', ['vintage']);
+    collections.countMarksByAlbum.mockResolvedValue([marks('vintage', [3, 0])]);
+
+    const after = await service.progressByAlbums('usuario-1', ['vintage']);
+
+    expect(before.get('vintage')).toEqual({ ownedCards: 2, totalCards: 60, percentage: 3.33 });
+    expect(after.get('vintage')).toEqual({ ownedCards: 3, totalCards: 60, percentage: 5 });
+  });
+
+  it('CCD055: álbum com total 0 tem 0% e nunca passa de 100', async () => {
+    collections.findActiveAlbums.mockResolvedValue([
+      activeAlbum('vazio', 0),
+      activeAlbum('copa', 2),
+    ]);
+    collections.countMarksByAlbum.mockResolvedValue([
+      marks('vazio', [1, 0]),
+      marks('copa', [5, 0]),
+    ]);
+
+    const progress = await service.progressByAlbums('usuario-1', ['vazio', 'copa']);
+
+    expect(Object.fromEntries(progress)).toEqual({
+      vazio: { ownedCards: 1, totalCards: 0, percentage: 0 },
+      copa: { ownedCards: 5, totalCards: 2, percentage: 100 },
+    });
+  });
+
+  it('CCD055: sem coleção ativa, nenhum álbum tem progresso e a coleção não é criada', async () => {
+    collections.findActiveIdByUserId.mockResolvedValue(null);
+
+    const progress = await service.progressByAlbums('usuario-1', ['copa']);
+
+    expect(progress.size).toBe(0);
+    expect(collections.findOrCreateByUserId).not.toHaveBeenCalled();
+    expect(collections.findActiveAlbums).not.toHaveBeenCalled();
+  });
+
+  it('CCD055: sem álbuns pedidos, não consulta a coleção', async () => {
+    const progress = await service.progressByAlbums('usuario-1', []);
+
+    expect(progress.size).toBe(0);
+    expect(collections.findActiveIdByUserId).not.toHaveBeenCalled();
   });
 });
