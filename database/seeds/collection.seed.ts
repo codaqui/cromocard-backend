@@ -20,6 +20,7 @@ const collectionSchema = z.object({
       category: seedKey,
       isFavorite: z.boolean().default(false),
       cards: z.array(z.object({ card: seedKey, status: z.enum(CollectionCardStatus) })),
+      unmarked: z.array(seedKey).default([]),
       generated: z.object({ total: count, single: count, duplicates: count, missing: count }),
     }),
   ),
@@ -85,7 +86,8 @@ function markingsOf(album: SeedCollectionAlbum): SeedMarking[] {
   return [...listed, ...generated];
 }
 
-const totalCardsOf = ({ cards, generated }: SeedCollectionAlbum) => cards.length + generated.total;
+const totalCardsOf = ({ cards, unmarked, generated }: SeedCollectionAlbum) =>
+  cards.length + unmarked.length + generated.total;
 
 const isOwned = ({ status }: SeedMarking) => status !== CollectionCardStatus.MISSING;
 

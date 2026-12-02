@@ -65,5 +65,27 @@
     "group": "mestres-pokemon",
     "author": "elisa",
     "content": "Procuro cartas de Pokémon em português"
+  },
+  {
+    "key": "duelistas-boas-vindas",
+    "group": "duelistas-yugioh",
+    "author": "carla",
+    "content": "Bem-vindos, duelistas! Mostrem aqui as cartas da coleção de vocês.",
+    "pinned": true
+  },
+  {
+    "key": "duelistas-blue-eyes",
+    "group": "duelistas-yugioh",
+    "author": "bruno",
+    "contentType": "CARD",
+    "card": "dragao-branco",
+    "content": "Achei o meu Dragão Branco de Olhos Azuis da LOB guardado na casa dos meus pais!"
+  },
+  {
+    "key": "duelistas-exodia",
+    "group": "duelistas-yugioh",
+    "author": "fabio",
+    "replyTo": "duelistas-blue-eyes",
+    "content": "Que relíquia! Estou quase fechando o Exodia, só falta a perna esquerda."
   }
 ]
