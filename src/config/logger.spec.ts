@@ -58,6 +58,20 @@ describe('logger', () => {
     expect(output()).toContain('Login recusado');
   });
 
+  it('CA8 (CCD051): não mostra as senhas da troca de senha', () => {
+    const { logger, output } = captureLogs();
+    const body = {
+      currentPassword: 'Senha@Atual1',
+      newPassword: 'Senha@Nova12',
+      confirmPassword: 'Senha@Nova12',
+    };
+
+    logger.warn({ body }, 'Troca de senha recusada');
+
+    Object.values(body).forEach((secret) => expect(output()).not.toContain(secret));
+    expect(output()).toContain('Troca de senha recusada');
+  });
+
   it('R14 (CCD098): tira o CPF da query da busca de usuários', () => {
     const req = {
       id: '1',
