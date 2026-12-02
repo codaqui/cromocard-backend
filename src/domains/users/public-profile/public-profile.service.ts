@@ -20,13 +20,14 @@ export interface PublicProfile {
 
 function toPublicProfile(record: PublicProfileRecord): PublicProfile {
   const { id, username, location, completedSales, activeListings } = record;
+  const isSeller = record.role === UserRole.SELLER;
   return {
     id,
     username,
     location,
     memberSince: record.createdAt.toISOString(),
-    isSeller: record.role === UserRole.SELLER,
-    payoutVerified: record.stripeAccountStatus === StripeAccountStatus.READY,
+    isSeller,
+    payoutVerified: isSeller && record.stripeAccountStatus === StripeAccountStatus.READY,
     completedSales,
     activeListings,
   };

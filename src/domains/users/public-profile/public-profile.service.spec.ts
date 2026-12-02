@@ -79,6 +79,18 @@ describe('PublicProfileService', () => {
     });
   });
 
+  it('L10: o cliente com conta Stripe pronta continua sem o selo de recebimento verificado', async () => {
+    repository.users.set(
+      SELLER_ID,
+      sellerRecord({ role: 'CUSTOMER', stripeAccountStatus: 'READY' }),
+    );
+
+    await expect(service.get(SELLER_ID)).resolves.toMatchObject({
+      isSeller: false,
+      payoutVerified: false,
+    });
+  });
+
   it('R5: sem endereço principal, a localização vem vazia', async () => {
     repository.users.set(SELLER_ID, sellerRecord({ location: null }));
 
