@@ -1,9 +1,11 @@
 import type { CookieOptions, Request, Response } from 'express';
 
+import { getAuthenticatedUser } from '@/shared/middlewares/authenticate';
 import { accepted, created, noContent, ok } from '@/shared/utils/http-response';
 
 import type { AuthService, AuthSession, SessionContext } from './auth.service';
 import {
+  changePasswordSchema,
   forgotPasswordSchema,
   googleLoginSchema,
   loginSchema,
@@ -88,6 +90,19 @@ export class AuthController {
 
   resetPassword = async (req: Request, res: Response): Promise<void> => {
     await this.authService.resetPassword(resetPasswordSchema.parse(req.body));
+    noContent(res);
+  };
+
+  getPasswordStatus = async (req: Request, res: Response): Promise<void> => {
+    ok(res, await this.authService.getPasswordStatus(getAuthenticatedUser(req).id));
+  };
+
+  changePassword = async (req: Request, res: Response): Promise<void> => {
+    const input = changePasswordSchema.parse(req.body);
+    await this.authService.changePassword(getAuthenticatedUser(req).id, {
+      ...input,
+      currentRefreshToken: readRefreshCookie(req),
+    });
     noContent(res);
   };
 

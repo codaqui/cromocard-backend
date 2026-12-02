@@ -32,7 +32,7 @@ export interface AuthRepository {
   createRefreshToken(token: NewRefreshToken): Promise<void>;
   findRefreshTokenByHash(tokenHash: string): Promise<RefreshTokenRecord | null>;
   revokeRefreshToken(id: string): Promise<boolean>;
-  revokeAllRefreshTokens(userId: string, tx?: Transaction): Promise<void>;
+  revokeAllRefreshTokens(userId: string, tx?: Transaction, keepTokenHash?: string): Promise<void>;
   deleteExpiredRefreshTokens(): Promise<number>;
   replacePasswordResetToken(token: NewPasswordResetToken): Promise<void>;
   findValidPasswordResetToken(tokenHash: string): Promise<PasswordResetTokenRecord | null>;
@@ -64,9 +64,19 @@ export class PrismaAuthRepository implements AuthRepository {
     return count > 0;
   }
 
-  async revokeAllRefreshTokens(userId: string, tx: Transaction = this.prisma): Promise<void> {
+  async revokeAllRefreshTokens(
+    userId: string,
+    tx: Transaction = this.prisma,
+    keepTokenHash?: string,
+  ): Promise<void> {
     await tx.refreshToken.updateMany({
-      where: { userId, revokedAt: null, expiresAt: { gt: new Date() }, ...notDeleted },
+      where: {
+        userId,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+        ...notDeleted,
+        ...(keepTokenHash && { tokenHash: { not: keepTokenHash } }),
+      },
       data: { revokedAt: new Date() },
     });
   }

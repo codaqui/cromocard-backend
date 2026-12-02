@@ -28,6 +28,12 @@ export const listCollectionCardsQuerySchema = paginationQuerySchema.extend({
 
 export type ListCollectionCardsQuery = z.infer<typeof listCollectionCardsQuerySchema>;
 
+export const updateCollectionPrivacySchema = z.object({
+  isPublic: z.boolean({ error: 'Informe se a coleção é pública.' }),
+});
+
+export type UpdateCollectionPrivacyInput = z.infer<typeof updateCollectionPrivacySchema>;
+
 export const albumCategoriesQuerySchema = z.object({
   albumId: z.uuid({ error: 'Informe um álbum válido.' }),
 });

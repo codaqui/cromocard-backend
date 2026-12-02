@@ -26,6 +26,8 @@ function buildController(): AuthController {
     resendVerification: noopHandler,
     forgotPassword: noopHandler,
     resetPassword: noopHandler,
+    getPasswordStatus: noopHandler,
+    changePassword: noopHandler,
   } as unknown as AuthController;
 }
 
