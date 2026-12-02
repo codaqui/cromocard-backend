@@ -1,6 +1,6 @@
 import { env } from '@/config/env';
 import type { PrismaClient } from '@/generated/prisma/client';
-import { StripeAccountStatus, UserRole, UserStatus } from '@/generated/prisma/enums';
+import { Privacy, StripeAccountStatus, UserRole, UserStatus } from '@/generated/prisma/enums';
 import { hashPassword } from '@/lib/password';
 import { z } from '@/lib/zod';
 
@@ -12,6 +12,7 @@ const BIO_MAX_LENGTH = 300;
 const profileSchema = z.object({
   bio: z.string().max(BIO_MAX_LENGTH).optional(),
   city: z.string().max(120).optional(),
+  portfolioPrivacy: z.enum(Privacy).default(Privacy.PUBLIC),
   withAvatar: z.boolean().default(false),
 });
 

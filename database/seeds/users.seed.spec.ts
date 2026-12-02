@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { PrismaClient } from '@/generated/prisma/client';
+import { Privacy } from '@/generated/prisma/enums';
 
 import { SeedNamespace, seedId } from './seed-id';
 import { verifyPassword } from '@/lib/password';
@@ -59,13 +60,16 @@ describe('seedProfiles', () => {
     expect(shared.rowOf('ana')?.avatarUrl).toBeNull();
   });
 
-  it('grava cidade e bio (a privacidade fica em collections.is_public, ADR-094)', async () => {
+  it('grava cidade, bio e a privacidade do portfólio, com PUBLIC por padrão', async () => {
     const { prisma, rowOf } = memoryProfiles();
 
     await seedProfiles(prisma, AVATAR_URL);
 
-    expect(rowOf('ana')).toMatchObject({ city: 'São Paulo' });
-    expect(rowOf('gabriela')).toMatchObject({ city: 'Curitiba' });
+    expect(rowOf('ana')).toMatchObject({ city: 'São Paulo', portfolioPrivacy: Privacy.PUBLIC });
+    expect(rowOf('gabriela')).toMatchObject({
+      city: 'Curitiba',
+      portfolioPrivacy: Privacy.PRIVATE,
+    });
     expect(rowOf('elisa')?.bio).toEqual(expect.any(String));
   });
 

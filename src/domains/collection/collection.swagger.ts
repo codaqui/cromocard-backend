@@ -93,7 +93,7 @@ const cardsMeta = z.object({
 const privacy = z.object({
   isPublic: z
     .boolean()
-    .openapi({ description: 'false: só o dono vê os álbuns e as cartas (ADR-094)' }),
+    .openapi({ description: 'false: só o dono vê os álbuns e as cartas (CCD012, L5)' }),
 });
 
 const paths: RouteConfig[] = [
