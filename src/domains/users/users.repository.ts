@@ -6,21 +6,8 @@ import { notDeleted, softDeleteData } from '@/shared/utils/soft-delete';
 import type { DateRange } from '@/shared/utils/time-zone';
 import { normalizeUsername } from '@/shared/validators/username';
 
+import { userProfileSelect } from './users.select';
 import type { AdminUpdateUserInput, CreateUserInput, ListUsersQuery } from './users.validator';
-
-const userProfileSelect = {
-  id: true,
-  name: true,
-  email: true,
-  role: true,
-  status: true,
-  suspendedUntil: true,
-  emailVerified: true,
-  createdAt: true,
-  username: true,
-  phone: true,
-  lastLoginAt: true,
-} satisfies Prisma.UserSelect;
 
 export type UserProfile = Prisma.UserGetPayload<{ select: typeof userProfileSelect }>;
 

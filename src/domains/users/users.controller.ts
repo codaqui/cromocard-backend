@@ -13,7 +13,6 @@ import {
   listUsersQuerySchema,
   reasonSchema,
   suspendUserSchema,
-  updateUserSchema,
   userIdParamSchema,
   warnUserSchema,
 } from './users.validator';
@@ -28,16 +27,6 @@ export class UsersController {
   list = async (req: Request, res: Response): Promise<void> => {
     const { items, meta } = await this.usersService.list(listUsersQuerySchema.parse(req.query));
     paginated(res, items, meta);
-  };
-
-  getMe = async (req: Request, res: Response): Promise<void> => {
-    const { id } = getAuthenticatedUser(req);
-    ok(res, await this.usersService.findById(id));
-  };
-
-  updateMe = async (req: Request, res: Response): Promise<void> => {
-    const { id } = getAuthenticatedUser(req);
-    ok(res, await this.usersService.update(id, updateUserSchema.parse(req.body)));
   };
 
   getById = async (req: Request, res: Response): Promise<void> => {

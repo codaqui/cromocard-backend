@@ -19,7 +19,7 @@ import type {
   UserSummary,
   UsersRepository,
 } from './users.repository';
-import type { ListUsersQuery, UpdateUserInput } from './users.validator';
+import type { ListUsersQuery } from './users.validator';
 
 export type { MembersByRole, MonthlySignups, SellerSummary, SignupsQuery };
 
@@ -64,11 +64,6 @@ export class UsersService {
     }
 
     return user;
-  }
-
-  async update(id: string, input: UpdateUserInput): Promise<UserSummary> {
-    await this.findById(id);
-    return this.usersRepository.update(id, input);
   }
 
   findCredentialsByEmail(email: string): Promise<UserCredentials | null> {
