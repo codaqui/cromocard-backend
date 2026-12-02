@@ -110,6 +110,11 @@ class InMemoryUsersRepository implements UsersRepository {
     return Promise.resolve(this.users.find((user) => user.id === id) as UserSummary);
   }
 
+  restore(id: string): Promise<void> {
+    this.users = this.users.map((user) => (user.id === id ? { ...user, deletedAt: null } : user));
+    return Promise.resolve();
+  }
+
   softDelete(id: string): Promise<void> {
     this.users = this.users.map((user) =>
       user.id === id ? { ...user, deletedAt: new Date() } : user,
@@ -278,6 +283,7 @@ describe('AdminUsersService', () => {
           entityType: 'user',
           entityId: user.id,
           reason: null,
+          ipAddress: null,
           admin: { id: adminId, name: 'Arthur Valadares' },
           createdAt: new Date(),
         },

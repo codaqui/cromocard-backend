@@ -115,6 +115,16 @@ export class InvalidResetTokenError extends AppError {
   }
 }
 
+export class AccountNotDeletedError extends AppError {
+  constructor() {
+    super({
+      statusCode: 409,
+      code: 'ACCOUNT_NOT_DELETED',
+      message: 'Esta conta não está excluída. Entre normalmente.',
+    });
+  }
+}
+
 export class CurrentPasswordIncorrectError extends AppError {
   constructor() {
     super({
