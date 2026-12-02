@@ -1,6 +1,4 @@
-import type { GroupNotification } from './groups.types';
-
-import type { VisibleGroup } from './groups.types';
+import type { GroupNotification, VisibleGroup } from './groups.types';
 
 export function groupJoinRequestNotification(
   group: Pick<VisibleGroup, 'id' | 'name'>,
