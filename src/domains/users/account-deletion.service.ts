@@ -23,11 +23,9 @@ export interface AccountDeletionServiceDeps {
   runInTransaction: TransactionRunner;
 }
 
-/** `entity_type` e ação no `audit_logs`: quem age é o próprio usuário (CCD052, L8 e L13). */
 const USER_ENTITY = 'user';
 const SELF_DELETED_ACTION = 'USER_SELF_DELETED';
 
-/** O próprio usuário exclui a conta (CCD052): soft delete com reativação, pelo ADR-015. */
 export class AccountDeletionService {
   constructor(private readonly deps: AccountDeletionServiceDeps) {}
 
@@ -63,7 +61,6 @@ export class AccountDeletionService {
   }
 }
 
-/** Conta com senha confirma com a senha atual; conta só Google, digitando "EXCLUIR" (L2). */
 async function assertConfirmed(
   { passwordHash }: DeletableAccount,
   { password, confirmation }: DeleteMeInput,

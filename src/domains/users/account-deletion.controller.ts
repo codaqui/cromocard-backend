@@ -6,7 +6,6 @@ import { noContent } from '@/shared/utils/http-response';
 import type { AccountDeletionService } from './account-deletion.service';
 import { deleteMeSchema } from './users.validator';
 
-/** `DELETE /users/me`: o próprio usuário exclui a conta (CCD052). */
 export class AccountDeletionController {
   constructor(private readonly service: AccountDeletionService) {}
 

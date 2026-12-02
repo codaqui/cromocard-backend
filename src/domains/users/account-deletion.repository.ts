@@ -3,15 +3,16 @@ import { ListingStatus, MemberRole, OrderStatus, type UserRole } from '@/generat
 import type { Transaction } from '@/lib/transaction';
 import { notDeleted, softDeleteData } from '@/shared/utils/soft-delete';
 
-/** Pago, enviado ou entregue sem a confirmação final: a exclusão espera (CCD052, L4 e L9). */
-const ORDERS_IN_PROGRESS: OrderStatus[] = [
+const ORDER_STATUSES_BLOCKING_DELETION: OrderStatus[] = [
   OrderStatus.PAID,
   OrderStatus.SHIPPED,
   OrderStatus.DELIVERED,
 ];
 
-/** Anúncios que ainda não foram encerrados (CCD052, L4 e L11). */
-const OPEN_LISTINGS: ListingStatus[] = [ListingStatus.ACTIVE, ListingStatus.PAUSED];
+const LISTING_STATUSES_CLOSED_ON_DELETION: ListingStatus[] = [
+  ListingStatus.ACTIVE,
+  ListingStatus.PAUSED,
+];
 
 export interface DeletableAccount {
   id: string;
@@ -40,14 +41,13 @@ export class PrismaAccountDeletionRepository implements AccountDeletionRepositor
     const count = await this.prisma.order.count({
       where: {
         ...notDeleted,
-        status: { in: ORDERS_IN_PROGRESS },
+        status: { in: ORDER_STATUSES_BLOCKING_DELETION },
         OR: [{ buyerId: userId }, { sellerId: userId }],
       },
     });
     return count > 0;
   }
 
-  /** Grupos em que a pessoa é a única admin e há outro membro ativo para receber a administração (L10). */
   async findGroupsWhereSoleAdmin(userId: string): Promise<string[]> {
     const otherActiveMember = { userId: { not: userId }, ...notDeleted, user: notDeleted };
     const groups = await this.prisma.group.findMany({
@@ -68,7 +68,11 @@ export class PrismaAccountDeletionRepository implements AccountDeletionRepositor
   async deleteAccount(userId: string, tx: Transaction): Promise<void> {
     await tx.user.update({ where: { id: userId }, data: softDeleteData() });
     await tx.listing.updateMany({
-      where: { sellerId: userId, status: { in: OPEN_LISTINGS }, ...notDeleted },
+      where: {
+        sellerId: userId,
+        status: { in: LISTING_STATUSES_CLOSED_ON_DELETION },
+        ...notDeleted,
+      },
       data: { status: ListingStatus.CLOSED },
     });
   }

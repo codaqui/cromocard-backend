@@ -83,7 +83,6 @@ export const USERS_UNIQUE_INDEXES = {
   users_oauth_provider_oauth_id_key: ['oauthProvider', 'oauthId'],
 } satisfies Record<string, string[]>;
 
-/** Sem a senha atual ou sem "EXCLUIR" na conta sem senha (CCD052, R7). */
 export class ConfirmationRequiredError extends AppError {
   constructor() {
     super({

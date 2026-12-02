@@ -37,7 +37,6 @@ interface SummaryRow {
 
 const authorSelect = { id: true, name: true, username: true, deletedAt: true } as const;
 
-/** O autor que excluiu a conta aparece como "Usuário excluído", sem o @ (CCD052, L4). */
 export const DELETED_AUTHOR_NAME = 'Usuário excluído';
 const messageSelect = {
   id: true,

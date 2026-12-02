@@ -344,7 +344,6 @@ export class AuthService {
     return this.startSession(account, this.refreshExpiry(rememberMe), context);
   }
 
-  /** Reativa a conta excluída e já entra, com as mesmas checagens do login (CCD052, R10 e L7). */
   async restore(input: RestoreInput, context: SessionContext): Promise<AuthSession> {
     const account = await this.findRestorableAccount(input);
     if (!account.deletedAt) throw new AccountNotDeletedError();

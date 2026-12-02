@@ -87,7 +87,6 @@ export const userIdParamSchema = z.object({
   id: z.uuid(),
 });
 
-/** Na conta com senha vale a senha atual; na conta sem senha (Google), "EXCLUIR" (CCD052, L2). */
 export const DELETE_CONFIRMATION_WORD = 'EXCLUIR';
 
 export const deleteMeSchema = z.object({
