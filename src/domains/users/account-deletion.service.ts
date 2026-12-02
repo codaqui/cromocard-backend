@@ -1,4 +1,4 @@
-import type { TransactionRunner } from '@/lib/transaction';
+import type { Transaction, TransactionRunner } from '@/lib/transaction';
 import { verifyPassword } from '@/lib/password';
 
 import type { AccountDeletionRepository, DeletableAccount } from './account-deletion.repository';
@@ -13,7 +13,7 @@ import {
 import { DELETE_CONFIRMATION_WORD, type DeleteMeInput } from './users.validator';
 
 export interface AccountSessions {
-  revokeAllSessions(userId: string): Promise<void>;
+  revokeAllSessions(userId: string, tx?: Transaction): Promise<void>;
 }
 
 export interface AccountDeletionServiceDeps {
@@ -48,8 +48,8 @@ export class AccountDeletionService {
         },
         tx,
       );
+      await sessions.revokeAllSessions(userId, tx);
     });
-    await sessions.revokeAllSessions(userId);
   }
 
   private async assertNothingPending(userId: string): Promise<void> {

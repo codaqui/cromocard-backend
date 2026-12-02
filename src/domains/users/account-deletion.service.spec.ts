@@ -43,7 +43,7 @@ class InMemoryAccountDeletionRepository implements AccountDeletionRepository {
 describe('AccountDeletionService (CCD052)', () => {
   let passwordHash: string;
   let repository: InMemoryAccountDeletionRepository;
-  let revoked: string[];
+  let revoked: { id: string; tx?: Transaction }[];
   let audited: { entry: Record<string, unknown>; tx?: Transaction }[];
   let service: AccountDeletionService;
   const userId = crypto.randomUUID();
@@ -60,8 +60,8 @@ describe('AccountDeletionService (CCD052)', () => {
     service = new AccountDeletionService({
       repository,
       sessions: {
-        revokeAllSessions: (id) => {
-          revoked.push(id);
+        revokeAllSessions: (id, tx) => {
+          revoked.push({ id, tx });
           return Promise.resolve();
         },
       },
@@ -96,7 +96,7 @@ describe('AccountDeletionService (CCD052)', () => {
         tx: TX,
       },
     ]);
-    expect(revoked).toEqual([userId]);
+    expect(revoked).toEqual([{ id: userId, tx: TX }]);
   });
 
   it('L2: a conta sem senha (Google) confirma digitando EXCLUIR', async () => {

@@ -401,8 +401,8 @@ export class AuthService {
     }
   }
 
-  async revokeAllSessions(userId: string): Promise<void> {
-    await this.deps.authRepository.revokeAllRefreshTokens(userId);
+  async revokeAllSessions(userId: string, tx?: Transaction): Promise<void> {
+    await this.deps.authRepository.revokeAllRefreshTokens(userId, tx);
   }
 
   async deleteExpiredTokens(): Promise<number> {
