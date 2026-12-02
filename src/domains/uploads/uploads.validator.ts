@@ -14,6 +14,7 @@ export const UPLOAD_FOLDERS = [
   'avatars',
   'groups',
 ] as const;
+export const AVATAR_FOLDER = 'avatars';
 
 export const CUSTOMER_UPLOAD_FOLDERS: readonly UploadFolder[] = ['groups'];
 export const SELLER_UPLOAD_FOLDERS: readonly UploadFolder[] = ['listings', 'avatars', 'groups'];

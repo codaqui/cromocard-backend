@@ -11,6 +11,7 @@ import {
   UploadFolderForbiddenError,
 } from './uploads.errors';
 import {
+  AVATAR_FOLDER,
   CARD_IMAGE_MIN_SIZE,
   CUSTOMER_UPLOAD_FOLDERS,
   OWNER_SCOPED_FOLDERS,
@@ -44,6 +45,12 @@ const FOLDERS_BY_ROLE: Record<Exclude<UserRole, 'ADMIN'>, readonly UploadFolder[
   CUSTOMER: CUSTOMER_UPLOAD_FOLDERS,
 };
 
+function imageTypeOf(content: Buffer): ImageType {
+  const imageType = detectImageType(content);
+  if (!imageType) throw new InvalidImageTypeError();
+  return imageType;
+}
+
 const canUploadTo = (role: UserRole, folder: UploadFolder) =>
   role === 'ADMIN' || FOLDERS_BY_ROLE[role].includes(folder);
 
@@ -60,16 +67,18 @@ export class UploadsService {
       throw new UploadFolderForbiddenError();
     }
 
-    const imageType = detectImageType(content);
-
-    if (!imageType) {
-      throw new InvalidImageTypeError();
-    }
-
+    const imageType = imageTypeOf(content);
     ensureMinimumSize(folder, content, imageType);
+    return this.store(folderKeyOf(folder, uploaderId), content, imageType);
+  }
 
+  async uploadAvatar(userId: string, content: Buffer): Promise<StoredFile> {
+    return this.store(`${AVATAR_FOLDER}/${userId}`, content, imageTypeOf(content));
+  }
+
+  private store(folderKey: string, content: Buffer, imageType: ImageType): Promise<StoredFile> {
     return this.storageProvider.upload({
-      key: `${folderKeyOf(folder, uploaderId)}/${randomUUID()}.${imageType.extension}`,
+      key: `${folderKey}/${randomUUID()}.${imageType.extension}`,
       content,
       contentType: imageType.mimeType,
     });

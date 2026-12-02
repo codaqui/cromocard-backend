@@ -4,7 +4,20 @@ import { authenticate } from '@/shared/middlewares/authenticate';
 import { authorize } from '@/shared/middlewares/authorize';
 
 import type { GroupAdministrationController } from './group-administration.controller';
+import type { GroupMuteController } from './group-mute.controller';
 import type { GroupsController } from './groups.controller';
+
+export interface GroupsControllers {
+  groups: GroupsController;
+  mute: GroupMuteController;
+  admin: GroupAdministrationController;
+}
+
+function addMuteRoutes(router: Router, mute: GroupMuteController): void {
+  router.get('/:id/mute', mute.muteState);
+  router.put('/:id/mute', mute.mute);
+  router.delete('/:id/mute', mute.unmute);
+}
 
 function addAdministrationRoutes(router: Router, admin: GroupAdministrationController): void {
   router.post('/', admin.create);
@@ -20,16 +33,14 @@ function addAdministrationRoutes(router: Router, admin: GroupAdministrationContr
   router.post('/:id/leave', admin.leave);
 }
 
-export function createGroupsRoutes(
-  controller: GroupsController,
-  admin: GroupAdministrationController,
-): Router {
+export function createGroupsRoutes({ groups, mute, admin }: GroupsControllers): Router {
   const router = Router();
 
   router.use(authenticate, authorize('CUSTOMER', 'SELLER'));
-  router.get('/', controller.list);
-  router.get('/:id', controller.detail);
-  router.post('/:id/join', controller.join);
+  router.get('/', groups.list);
+  router.get('/:id', groups.detail);
+  router.post('/:id/join', groups.join);
+  addMuteRoutes(router, mute);
   addAdministrationRoutes(router, admin);
 
   return router;

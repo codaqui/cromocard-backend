@@ -6,21 +6,8 @@ import { notDeleted, softDeleteData } from '@/shared/utils/soft-delete';
 import type { DateRange } from '@/shared/utils/time-zone';
 import { normalizeUsername } from '@/shared/validators/username';
 
+import { userProfileSelect } from './users.select';
 import type { AdminUpdateUserInput, CreateUserInput, ListUsersQuery } from './users.validator';
-
-const userProfileSelect = {
-  id: true,
-  name: true,
-  email: true,
-  role: true,
-  status: true,
-  suspendedUntil: true,
-  emailVerified: true,
-  createdAt: true,
-  username: true,
-  phone: true,
-  lastLoginAt: true,
-} satisfies Prisma.UserSelect;
 
 export type UserProfile = Prisma.UserGetPayload<{ select: typeof userProfileSelect }>;
 
@@ -175,6 +162,7 @@ export interface UsersRepository {
   update(id: string, changes: UserChanges, tx?: Transaction): Promise<UserSummary>;
   updateStatus(id: string, update: StatusUpdate, tx?: Transaction): Promise<UserSummary>;
   softDelete(id: string, tx?: Transaction): Promise<void>;
+  restore(id: string): Promise<void>;
   createWarning(warning: NewUserWarning, tx?: Transaction): Promise<void>;
   countWarningsByUserId(userId: string): Promise<number>;
   reactivateExpiredSuspensions(now: Date): Promise<number>;
@@ -334,6 +322,10 @@ export class PrismaUsersRepository implements UsersRepository {
 
   async softDelete(id: string, tx: Transaction = this.prisma): Promise<void> {
     await tx.user.update({ where: { id }, data: softDeleteData() });
+  }
+
+  async restore(id: string): Promise<void> {
+    await this.prisma.user.update({ where: { id }, data: { deletedAt: null } });
   }
 
   async createWarning(

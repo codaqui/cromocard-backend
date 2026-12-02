@@ -114,3 +114,43 @@ export class InvalidResetTokenError extends AppError {
     });
   }
 }
+
+export class AccountNotDeletedError extends AppError {
+  constructor() {
+    super({
+      statusCode: 409,
+      code: 'ACCOUNT_NOT_DELETED',
+      message: 'Esta conta não está excluída. Entre normalmente.',
+    });
+  }
+}
+
+export class CurrentPasswordIncorrectError extends AppError {
+  constructor() {
+    super({
+      statusCode: 422,
+      code: 'CURRENT_PASSWORD_INCORRECT',
+      message: 'Senha atual incorreta',
+    });
+  }
+}
+
+export class SamePasswordError extends AppError {
+  constructor() {
+    super({
+      statusCode: 422,
+      code: 'NEW_PASSWORD_SAME_AS_CURRENT',
+      message: 'A nova senha precisa ser diferente da atual',
+    });
+  }
+}
+
+export class PasswordNotSetError extends AppError {
+  constructor() {
+    super({
+      statusCode: 422,
+      code: 'PASSWORD_NOT_SET',
+      message: 'Conta vinculada ao Google: não há senha para alterar',
+    });
+  }
+}

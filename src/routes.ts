@@ -16,9 +16,14 @@ import { listingDetailModule } from '@/domains/marketplace/listings/listing-deta
 import { publicListingsModule } from '@/domains/marketplace/listings/public-listings.module';
 import { publicSellersModule } from '@/domains/marketplace/listings/public-sellers.module';
 import { addressesModule } from '@/domains/users/addresses/addresses.module';
+import {
+  myAchievementsModule,
+  publicAchievementsModule,
+} from '@/domains/users/achievements/achievements.module';
 import { publicProfileModule } from '@/domains/users/public-profile/public-profile.module';
 import { profileReportsModule } from '@/domains/users/profile-reports/profile-reports.module';
 import { sellerProfileModule } from '@/domains/users/seller-profile.module';
+import { zipCodesModule } from '@/domains/zip-codes/zip-codes.module';
 import { checkoutModule, ordersModule } from '@/domains/marketplace/orders/orders.module';
 import { catalogModule } from '@/domains/catalog/catalog.module';
 import { publicCategoriesModule } from '@/domains/catalog/public-categories.module';
@@ -62,6 +67,8 @@ import { sellerVerificationsModule } from '@/domains/admin/seller-verifications/
 
 const sharedModules: DomainModule[] = [
   authModule,
+  myAchievementsModule,
+  publicAchievementsModule,
   createUsersModule(authService),
   dashboardModule,
   financeModule,
@@ -82,6 +89,7 @@ const sharedModules: DomainModule[] = [
   publicProfileModule,
   profileReportsModule,
   sellerProfileModule,
+  zipCodesModule,
   checkoutModule,
   ordersModule,
   sellerMetricsModule,

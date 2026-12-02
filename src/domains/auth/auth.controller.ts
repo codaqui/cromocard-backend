@@ -1,15 +1,18 @@
 import type { CookieOptions, Request, Response } from 'express';
 
+import { getAuthenticatedUser } from '@/shared/middlewares/authenticate';
 import { accepted, created, noContent, ok } from '@/shared/utils/http-response';
 
 import type { AuthService, AuthSession, SessionContext } from './auth.service';
 import {
+  changePasswordSchema,
   forgotPasswordSchema,
   googleLoginSchema,
   loginSchema,
   registerSchema,
   resendVerificationSchema,
   resetPasswordSchema,
+  restoreSchema,
   verifyEmailSchema,
 } from './auth.validator';
 
@@ -51,6 +54,11 @@ export class AuthController {
     this.sendSession(res, await this.authService.loginWithGoogle(input, sessionContext(req)));
   };
 
+  restore = async (req: Request, res: Response): Promise<void> => {
+    const input = restoreSchema.parse(req.body);
+    this.sendSession(res, await this.authService.restore(input, sessionContext(req)));
+  };
+
   refresh = async (req: Request, res: Response): Promise<void> => {
     try {
       const session = await this.authService.refresh(readRefreshCookie(req), sessionContext(req));
@@ -88,6 +96,19 @@ export class AuthController {
 
   resetPassword = async (req: Request, res: Response): Promise<void> => {
     await this.authService.resetPassword(resetPasswordSchema.parse(req.body));
+    noContent(res);
+  };
+
+  getPasswordStatus = async (req: Request, res: Response): Promise<void> => {
+    ok(res, await this.authService.getPasswordStatus(getAuthenticatedUser(req).id));
+  };
+
+  changePassword = async (req: Request, res: Response): Promise<void> => {
+    const input = changePasswordSchema.parse(req.body);
+    await this.authService.changePassword(getAuthenticatedUser(req).id, {
+      ...input,
+      currentRefreshToken: readRefreshCookie(req),
+    });
     noContent(res);
   };
 
