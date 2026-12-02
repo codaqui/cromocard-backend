@@ -23,6 +23,7 @@ export const NOTIFICATION_TYPES = {
   SELLER_REVIEW: { category: 'PLATFORM' },
   USER_WARNED: { category: 'PLATFORM' },
   NEW_MESSAGE: { category: 'MESSAGES', event: 'DIRECT_MESSAGES' },
+  GROUP_JOIN_REQUEST: { category: 'GROUPS', event: 'GROUP_INVITES' },
 } as const satisfies Record<string, NotificationTypeRule>;
 
 export type NotificationType = keyof typeof NOTIFICATION_TYPES;
