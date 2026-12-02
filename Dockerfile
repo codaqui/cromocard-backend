@@ -38,6 +38,9 @@ RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
        /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg
 # Atualiza os pacotes do Alpine que já têm correção de segurança e que a imagem oficial do Node
 # ainda não trouxe (ex.: o openssl, libcrypto3 e libssl3), para o Trivy não reprovar a imagem.
+# O APK_UPGRADE_DATE (a data do build, passada pelo CI) refaz esta camada uma vez por dia: sem ele, o
+# cache do GitHub Actions reaproveita um apk upgrade antigo e a correção nova não entra na imagem.
+ARG APK_UPGRADE_DATE
 RUN apk upgrade --no-cache
 COPY --from=prod-deps --chown=node:node /app/package.json /app/prisma.config.ts ./
 COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
