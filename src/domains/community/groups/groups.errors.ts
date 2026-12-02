@@ -1,5 +1,5 @@
 import { AppError } from '@/shared/errors/app-error';
-import { ConflictError, NotFoundError } from '@/shared/errors/http-errors';
+import { BusinessRuleError, ConflictError, NotFoundError } from '@/shared/errors/http-errors';
 
 export class GroupNotFoundError extends NotFoundError {
   constructor() {
@@ -16,6 +16,42 @@ export class AlreadyMemberError extends ConflictError {
 export class JoinRequestPendingError extends ConflictError {
   constructor() {
     super('Sua solicitação de entrada já está aguardando aprovação', 'JOIN_REQUEST_PENDING');
+  }
+}
+
+export class JoinRequestNotFoundError extends NotFoundError {
+  constructor() {
+    super('Solicitação de entrada não encontrada', 'JOIN_REQUEST_NOT_FOUND');
+  }
+}
+
+export class JoinRequestAlreadyReviewedError extends ConflictError {
+  constructor() {
+    super('Esta solicitação já foi respondida', 'JOIN_REQUEST_ALREADY_REVIEWED');
+  }
+}
+
+export class MemberNotFoundError extends NotFoundError {
+  constructor() {
+    super('Membro não encontrado neste grupo', 'MEMBER_NOT_FOUND');
+  }
+}
+
+export class GroupMessageNotFoundError extends NotFoundError {
+  constructor() {
+    super('Mensagem não encontrada neste grupo', 'GROUP_MESSAGE_NOT_FOUND');
+  }
+}
+
+export class CannotRemoveCreatorError extends BusinessRuleError {
+  constructor() {
+    super('O criador do grupo não pode ser removido', 'CANNOT_REMOVE_CREATOR');
+  }
+}
+
+export class LastGroupAdminError extends BusinessRuleError {
+  constructor() {
+    super('O grupo precisa de pelo menos um administrador', 'LAST_GROUP_ADMIN');
   }
 }
 

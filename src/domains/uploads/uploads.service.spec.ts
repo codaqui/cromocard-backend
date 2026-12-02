@@ -143,6 +143,29 @@ describe('UploadsService', () => {
     expect(result.key).toMatch(/^avatars\/seller-1\/[0-9a-f-]{36}\.png$/);
   });
 
+  it('CCD043 CA1: o cliente guarda a capa do grupo na própria pasta, dentro de groups', async () => {
+    const result = await service.uploadImage({
+      folder: 'groups',
+      content: pngImage(),
+      uploaderId: 'customer-1',
+      uploaderRole: 'CUSTOMER',
+    });
+
+    expect(result.key).toMatch(/^groups\/customer-1\/[0-9a-f-]{36}\.png$/);
+  });
+
+  it('CCD043: recusa o cliente fora da pasta groups sem guardar o arquivo', async () => {
+    const upload = {
+      folder: 'avatars' as const,
+      content: pngImage(),
+      uploaderId: 'customer-1',
+      uploaderRole: 'CUSTOMER' as const,
+    };
+
+    await expect(service.uploadImage(upload)).rejects.toThrow(UploadFolderForbiddenError);
+    expect(storage.files).toHaveLength(0);
+  });
+
   it('recusa o vendedor em outra pasta sem guardar o arquivo', async () => {
     const upload = {
       folder: 'cards' as const,
