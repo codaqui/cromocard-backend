@@ -1,4 +1,5 @@
 import { visibleCardSql } from '@/domains/catalog/card-options/card-options.module';
+import { visibleAlbumSql } from '@/domains/catalog/public-albums/public-albums.module';
 import { Prisma } from '@/generated/prisma/client';
 import { FavoriteType } from '@/generated/prisma/enums';
 
@@ -92,7 +93,7 @@ export const albumsList: FavoriteList<FavoriteAlbumRow, FavoriteAlbumRecord> = {
            a.publisher, a.total_cards AS "totalCards", a.cover_url AS "coverUrl"`,
   from: Prisma.sql`
       FROM favorites f
-      JOIN albums a ON a.id = f.album_id AND a.status = 'ACTIVE' AND a.deleted_at IS NULL`,
+      JOIN albums a ON a.id = f.album_id AND ${visibleAlbumSql('a')}`,
   searchColumn: Prisma.sql`a.title`,
   toRecord: ({ id, favoritedAt, albumId, ...album }) => ({
     id,

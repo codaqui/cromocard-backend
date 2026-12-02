@@ -4,10 +4,15 @@ import { listCardListingsQuerySchema } from '@/domains/marketplace/listings/list
 import { ok, paginated } from '@/shared/utils/http-response';
 
 import type { CardsService } from './cards.service';
-import { cardIdParamSchema } from './cards.validator';
+import { cardIdParamSchema, searchCardsQuerySchema } from './cards.validator';
 
 export class CardsController {
   constructor(private readonly service: CardsService) {}
+
+  search = async (req: Request, res: Response): Promise<void> => {
+    const query = searchCardsQuerySchema.parse(req.query);
+    ok(res, await this.service.search(query));
+  };
 
   getProfile = async (req: Request, res: Response): Promise<void> => {
     const { id } = cardIdParamSchema.parse(req.params);

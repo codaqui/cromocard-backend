@@ -48,7 +48,6 @@ export interface FavoriteGroupItem {
   muted: boolean;
 }
 
-/** O item que a listagem de cada tipo devolve (`FavoritesListers`). */
 export interface FavoriteItems {
   cards: FavoriteCardItem;
   albums: FavoriteAlbumItem;

@@ -2,8 +2,11 @@ import {
   visibleCardSql,
   visibleCardWhere,
 } from '@/domains/catalog/card-options/card-options.module';
+import {
+  visibleAlbumSql,
+  visibleAlbumWhere,
+} from '@/domains/catalog/public-albums/public-albums.module';
 import { Prisma, type PrismaClient } from '@/generated/prisma/client';
-import { AlbumStatus } from '@/generated/prisma/enums';
 import { notDeleted } from '@/shared/utils/soft-delete';
 
 import {
@@ -91,9 +94,7 @@ export class PrismaFavoritesRepository
     cards: (_userId, id) =>
       availabilityByCount(this.prisma.card.count({ where: { id, ...visibleCardWhere } })),
     albums: (_userId, id) =>
-      availabilityByCount(
-        this.prisma.album.count({ where: { id, status: AlbumStatus.ACTIVE, ...notDeleted } }),
-      ),
+      availabilityByCount(this.prisma.album.count({ where: { id, ...visibleAlbumWhere } })),
     groups: async (userId, id) => groupAvailability(await this.groupAccess(userId, id)),
   };
 
@@ -140,7 +141,7 @@ export class PrismaFavoritesRepository
              count(*) FILTER (WHERE f.type = 'GROUP' AND gm.id IS NOT NULL)::int AS groups
         FROM favorites f
         LEFT JOIN cards c ON c.id = f.card_id AND ${visibleCardSql('c')}
-        LEFT JOIN albums a ON a.id = f.album_id AND a.status = 'ACTIVE' AND a.deleted_at IS NULL
+        LEFT JOIN albums a ON a.id = f.album_id AND ${visibleAlbumSql('a')}
         LEFT JOIN groups g ON g.id = f.group_id AND g.deleted_at IS NULL
         LEFT JOIN group_members gm ON gm.group_id = g.id AND gm.user_id = f.user_id
                                   AND gm.deleted_at IS NULL
