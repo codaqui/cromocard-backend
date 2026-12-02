@@ -108,6 +108,29 @@ describe('PATCH /api/v1/users/me (CCD048)', () => {
     expect((res.body as ErrorBody).details?.map(({ field }) => field)).toEqual(['username']);
   });
 
+  it('ADR-015: o perfil excluído não aparece e a edição restaura a linha', async () => {
+    const ana = await createUser();
+    await prisma.profile.create({
+      data: { userId: ana.id, bio: 'Bio antiga', deletedAt: new Date() },
+    });
+
+    const before = await request(app).get(ME).set('Authorization', bearer(ana));
+    const updated = await request(app)
+      .patch(ME)
+      .set('Authorization', bearer(ana))
+      .send({ bio: 'Bio nova' });
+
+    expect((before.body as { data: ProfileBody }).data.profile).toEqual({
+      bio: null,
+      avatarUrl: null,
+    });
+    expect((updated.body as { data: ProfileBody }).data.profile.bio).toBe('Bio nova');
+    await expect(prisma.profile.findUnique({ where: { userId: ana.id } })).resolves.toMatchObject({
+      bio: 'Bio nova',
+      deletedAt: null,
+    });
+  });
+
   it('CA12: sem token responde 401 e o ADMIN recebe 403, mas o ADMIN ainda lê /users/me', async () => {
     const admin = await createUser('ADMIN');
 
@@ -159,11 +182,19 @@ describe('/api/v1/users/me/avatar (CCD048)', () => {
     expect((res.body as { data: ProfileBody }).data.profile.avatarUrl).toBeNull();
   });
 
-  it('CA12: o ADMIN não envia foto de perfil', async () => {
+  it('CA12: o ADMIN não envia nem remove foto de perfil', async () => {
     const admin = await createUser('ADMIN');
 
     const res = await upload(admin, jpeg(10), 'foto.jpg');
+    const removed = await request(app).delete(`${ME}/avatar`).set('Authorization', bearer(admin));
 
-    expect(res.status).toBe(403);
+    expect([res.status, removed.status]).toEqual([403, 403]);
+  });
+
+  it('CA12: sem token, enviar e remover a foto respondem 401', async () => {
+    const sent = await request(app).post(`${ME}/avatar`).attach('file', jpeg(10), 'foto.jpg');
+    const removed = await request(app).delete(`${ME}/avatar`);
+
+    expect([sent.status, removed.status]).toEqual([401, 401]);
   });
 });

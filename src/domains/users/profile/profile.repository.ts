@@ -7,7 +7,7 @@ import type { UpdateMeInput } from './profile.validator';
 
 const myProfileSelect = {
   ...userProfileSelect,
-  profile: { select: { bio: true, avatarUrl: true } },
+  profile: { select: { bio: true, avatarUrl: true, deletedAt: true } },
 } satisfies Prisma.UserSelect;
 
 type StoredProfile = Prisma.UserGetPayload<{ select: typeof myProfileSelect }>;
@@ -30,14 +30,16 @@ export interface ProfileRepository {
 const EMPTY_PROFILE: ProfileDetails = { bio: null, avatarUrl: null };
 
 function withProfile({ profile, ...user }: StoredProfile): MyProfile {
-  return { ...user, profile: profile ?? EMPTY_PROFILE };
+  if (!profile || profile.deletedAt) return { ...user, profile: EMPTY_PROFILE };
+  const { bio, avatarUrl } = profile;
+  return { ...user, profile: { bio, avatarUrl } };
 }
 
 function upsertProfile(tx: Transaction, userId: string, fields: ProfileFields) {
   return tx.profile.upsert({
     where: { userId },
     create: { userId, ...fields },
-    update: fields,
+    update: { ...fields, deletedAt: null },
   });
 }
 
