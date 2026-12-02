@@ -1,9 +1,12 @@
 import { notificationsService } from '@/domains/notifications/notifications.module';
 import { prisma } from '@/lib/prisma';
+import { runInTransaction } from '@/lib/transaction';
 
 import type { DomainModule } from '@/shared/types/domain-module';
 
 import { groupAccess } from '@/domains/community/groups/groups.module';
+import { PrismaGroupMessageReportsRepository } from './group-message-reports.repository';
+import { GroupMessageReportsService } from './group-message-reports.service';
 import { GroupMessagesController } from './group-messages.controller';
 import { PrismaGroupMessagesRepository } from './group-messages.repository';
 import { createGroupMessagesRoutes } from './group-messages.routes';
@@ -18,9 +21,18 @@ export const groupMessagesService = new GroupMessagesService({
   now: () => new Date(),
 });
 
+const reportsService = new GroupMessageReportsService({
+  repository: new PrismaGroupMessageReportsRepository(prisma),
+  access: groupAccess,
+  notifier: notificationsService,
+  runInTransaction,
+});
+
 export const groupMessagesModule: DomainModule = {
   basePath: '/groups',
-  router: createGroupMessagesRoutes(new GroupMessagesController(groupMessagesService)),
+  router: createGroupMessagesRoutes(
+    new GroupMessagesController(groupMessagesService, reportsService),
+  ),
   registerDocs: registerGroupMessagesDocs,
 };
 

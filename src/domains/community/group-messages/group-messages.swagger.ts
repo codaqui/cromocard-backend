@@ -3,6 +3,10 @@ import type { OpenAPIRegistry, RouteConfig } from '@asteasolutions/zod-to-openap
 import { z } from '@/lib/zod';
 
 import { groupParamsSchema } from '@/domains/community/groups/groups.validator';
+import {
+  groupMessageReportSchema,
+  messageReportParamsSchema,
+} from './group-message-reports.validator';
 import { groupMessagesQuerySchema } from './group-messages.validator';
 
 const tags = ['Comunidade - Chat do grupo'];
@@ -76,6 +80,23 @@ const paths: RouteConfig[] = [
         ),
       },
       ...errors,
+    },
+  },
+  {
+    method: 'post',
+    path: '/groups/{id}/messages/{messageId}/reports',
+    tags,
+    security,
+    summary: 'Denuncia a mensagem do grupo e avisa os administradores do grupo (CCD040)',
+    request: { params: messageReportParamsSchema, body: json(groupMessageReportSchema) },
+    responses: {
+      201: {
+        description: 'Denúncia registrada',
+        ...json(z.object({ data: z.object({ id: z.uuid(), status: z.literal('PENDING') }) })),
+      },
+      ...errors,
+      409: { description: 'ALREADY_REPORTED' },
+      422: { description: 'CANNOT_REPORT_OWN_MESSAGE' },
     },
   },
 ];
