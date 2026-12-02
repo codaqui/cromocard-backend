@@ -15,10 +15,6 @@ export interface FavoritesLister<Item> {
   list(userId: string, query: ListFavoritesQuery): Promise<Paginated<Item>>;
 }
 
-/**
- * Uma listagem por tipo, com o item do tipo: um tipo novo em `FAVORITE_TARGET_KEYS` sem a
- * listagem dele não compila.
- */
 export type FavoritesListers = {
   [Type in FavoriteTargetKey]: FavoritesLister<FavoriteItems[Type]>;
 };
