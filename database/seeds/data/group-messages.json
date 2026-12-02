@@ -40,5 +40,24 @@
     "contentType": "CARD",
     "card": "charizard",
     "content": "Meu Charizard de 1999 chegou!"
+  },
+  {
+    "key": "mestres-pokemon-regras",
+    "group": "mestres-pokemon",
+    "author": "bruno",
+    "content": "Regras do grupo: trocas só pelo marketplace da CromoCard, nada de contato por fora.",
+    "pinned": true
+  },
+  {
+    "key": "mestres-pokemon-diego",
+    "group": "mestres-pokemon",
+    "author": "diego",
+    "content": "Alguém tem a Charizard ex da coleção 151?"
+  },
+  {
+    "key": "mestres-pokemon-fabio",
+    "group": "mestres-pokemon",
+    "author": "fabio",
+    "content": "Tenho uma repetida, posso trocar."
   }
 ]
