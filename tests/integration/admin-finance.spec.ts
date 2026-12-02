@@ -333,7 +333,7 @@ describe('estatísticas por vendedor, carta e grupo', () => {
     ]);
   });
 
-  it('CA6: preço médio dos últimos 30 dias e população zerada até a coleção existir', async () => {
+  it('CA6: preço médio só das vendas dos últimos 30 dias e população zerada até a coleção existir', async () => {
     const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
     await prisma.priceHistory.createMany({
       data: [
@@ -347,7 +347,7 @@ describe('estatísticas por vendedor, carta e grupo', () => {
     const res = await getAsAdmin('/cards', { ids: `${ids.card},${unknownId}` });
 
     expect(dataOf(res)).toEqual([
-      { id: ids.card, population: 0, averagePriceCents: 15000, prices: 2 },
+      { id: ids.card, population: 0, averagePriceCents: 10000, prices: 1 },
       { id: unknownId, population: 0, averagePriceCents: null, prices: 0 },
     ]);
   });

@@ -193,7 +193,8 @@ export class PrismaFinanceRepository implements FinanceRepository {
       SELECT c.id::text AS id, ROUND(AVG(ph.price) * 100)::bigint AS average, COUNT(ph.id)::int AS prices
       FROM unnest(${ids}::uuid[]) WITH ORDINALITY AS c(id, position)
       LEFT JOIN price_history ph
-        ON ph.card_id = c.id AND ph.deleted_at IS NULL AND ph.reference_date >= ${since}::date
+        ON ph.card_id = c.id AND ph.deleted_at IS NULL AND ph.source = 'SALE'
+       AND ph.reference_date >= ${since}::date
       GROUP BY c.id ORDER BY MIN(c.position)`;
     return rows.map(({ id, average, prices }) => ({
       id,
