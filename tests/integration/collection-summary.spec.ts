@@ -99,11 +99,10 @@ async function createCards() {
 async function addAlbums(user: TestUser, removedAlbumId?: string) {
   const { id: collectionId } = await prisma.collection.create({ data: { userId: user.id } });
   await prisma.userAlbum.createMany({
-    data: albumIds.map((albumId, index) => ({
+    data: albumIds.map((albumId) => ({
       collectionId,
       albumId,
       isFavorite: albumId === favoriteAlbumId,
-      progressPercentage: [50, 40, 30, 20][index],
       deletedAt: albumId === removedAlbumId ? new Date() : null,
     })),
   });
@@ -122,6 +121,7 @@ async function markCards(collectionId: string, marks: Mark[]) {
 }
 
 type PricePoint = [name: string, price: number, days: number, deleted?: boolean];
+type ListingPricePoint = [name: string, price: number, days: number];
 type ListingPoint = [name: string, price: number, status: ListingStatus, deleted?: boolean];
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
@@ -135,6 +135,17 @@ async function addPrices(points: PricePoint[]) {
       referenceDate: daysAgo(days),
       source: 'SALE' as const,
       deletedAt: deletedAtOf(deleted),
+    })),
+  });
+}
+
+async function addListingPrices(points: ListingPricePoint[]) {
+  await prisma.priceHistory.createMany({
+    data: points.map(([name, price, days]) => ({
+      cardId: cardIds[name]!,
+      price,
+      referenceDate: daysAgo(days),
+      source: 'LISTING' as const,
     })),
   });
 }
@@ -181,6 +192,10 @@ beforeAll(async () => {
     ['Carta 02', 500, 10, true],
     ['Carta 02', 300, 70],
   ]);
+  await addListingPrices([
+    ['Carta 01', 900, 3],
+    ['Carta 07', 700, 40],
+  ]);
   await addListings(removedAlbumCollector.id, [
     ['Carta 09', 30, 'ACTIVE'],
     ['Carta 09', 25, 'ACTIVE'],
@@ -213,7 +228,7 @@ describe('GET /api/v1/collections/me/summary', () => {
     expect(summary).toMatchObject({
       collector: { firstName: 'Daniel', memberSince: '2026-10-01' },
       activeAlbums: 4,
-      averageProgress: 35,
+      averageProgress: 3.24,
       cards: { total: 264, owned: 7, missing: 257, extraCopies: 2 },
     });
   });
@@ -227,7 +242,62 @@ describe('GET /api/v1/collections/me/summary', () => {
       coverUrl: null,
       ownedCards: 7,
       totalCards: 54,
-      progressPercentage: 50,
+      progressPercentage: 12.96,
+    });
+  });
+
+  it('CCD014 R9: a porcentagem acompanha as cartas marcadas e não passa de 100', async () => {
+    const user = await createUser('Felipe Consulim', 'CUSTOMER');
+    extraUsers.push(user);
+    const { id: collectionId } = await prisma.collection.create({ data: { userId: user.id } });
+    const album = await prisma.album.create({ data: { title: `${MARKER} Mini`, totalCards: 3 } });
+    await prisma.userAlbum.create({ data: { collectionId, albumId: album.id } });
+    const progressAfter = async (number: number, status: CollectionCardStatus) => {
+      const card = await prisma.card.create({
+        data: { name: `${MARKER} Mini ${number}`, number: String(number), albumId: album.id },
+      });
+      await prisma.collectionCard.create({ data: { collectionId, cardId: card.id, status } });
+      const { summary } = await summaryOf(user);
+      return [summary.averageProgress, summary.featuredAlbum];
+    };
+
+    expect(await progressAfter(1, 'OWNED')).toEqual([
+      33.33,
+      expect.objectContaining({ ownedCards: 1, progressPercentage: 33.33 }),
+    ]);
+    expect(await progressAfter(2, 'MISSING')).toEqual([
+      33.33,
+      expect.objectContaining({ ownedCards: 1, progressPercentage: 33.33 }),
+    ]);
+    expect(await progressAfter(3, 'DUPLICATE')).toEqual([
+      66.67,
+      expect.objectContaining({ ownedCards: 2, progressPercentage: 66.67 }),
+    ]);
+    await progressAfter(4, 'OWNED');
+    expect(await progressAfter(5, 'OWNED')).toEqual([
+      100,
+      expect.objectContaining({ ownedCards: 4, totalCards: 3, progressPercentage: 100 }),
+    ]);
+  });
+
+  it('CCD014 R9: álbum com total 0 fica com 0%', async () => {
+    const user = await createUser('Lucas Oliveira', 'CUSTOMER');
+    extraUsers.push(user);
+    const { id: collectionId } = await prisma.collection.create({ data: { userId: user.id } });
+    const album = await prisma.album.create({ data: { title: `${MARKER} Sem total` } });
+    const card = await prisma.card.create({
+      data: { name: `${MARKER} Sem total 1`, number: '1', albumId: album.id },
+    });
+    await prisma.userAlbum.create({ data: { collectionId, albumId: album.id } });
+    await prisma.collectionCard.create({
+      data: { collectionId, cardId: card.id, status: 'OWNED' },
+    });
+
+    const { summary } = await summaryOf(user);
+
+    expect(summary).toMatchObject({
+      averageProgress: 0,
+      featuredAlbum: { ownedCards: 1, totalCards: 0, progressPercentage: 0 },
     });
   });
 
@@ -263,7 +333,7 @@ describe('GET /api/v1/collections/me/summary', () => {
 
     expect(summary).toMatchObject({
       activeAlbums: 3,
-      averageProgress: 40,
+      averageProgress: 1.23,
       cards: { total: 187, owned: 2, missing: 185, extraCopies: 1 },
     });
   });

@@ -29,8 +29,16 @@ const detail = z.object({
   coverUrl: z.string().nullable(),
   totalCards: count.openapi({ description: 'Total de cartas do álbum (albums.total_cards)' }),
   category: z.object({ id: z.uuid(), name: z.string() }).nullable(),
-  counts: z.object({ all: count, owned: count, missing: count, duplicateCards: count }).openapi({
-    description: 'Cartas de cada aba: Possuo inclui as repetidas; duplicateCards conta cartas',
+  counts: z
+    .object({ all: count, owned: count, missing: count, duplicateCards: count, extraCopies: count })
+    .openapi({
+      description:
+        'Cartas de cada aba: Possuo inclui as repetidas; duplicateCards conta cartas e extraCopies, as cópias além da primeira (CCD019)',
+    }),
+  estimatedValue: z.string().openapi({
+    example: '12785.00',
+    description:
+      'Soma da média de venda dos últimos 30 dias das cartas possuídas, em reais (regra da CCD007; CCD019 L10)',
   }),
   collectionAlbums: z
     .array(albumOption)

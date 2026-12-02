@@ -80,7 +80,7 @@ export const itemNameOf = (type: CatalogRequestType, data: SuggestedData): strin
 export const checklistOf = (data: SuggestedData): ChecklistItem[] =>
   Array.isArray(data.checklist) ? data.checklist.map(asData) : [];
 
-export function referenceIdsOf(items: CatalogRequestRecord[]): ReferenceIds {
+export function referenceIdsOf(items: Pick<CatalogRequestRecord, 'data'>[]): ReferenceIds {
   const datas = items.map(({ data }) => asData(data));
   const idsOf = (key: ReferenceKey) =>
     datas.map((data) => textOf(data[key])).filter((id): id is string => Boolean(id));

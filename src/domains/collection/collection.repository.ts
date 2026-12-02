@@ -37,7 +37,6 @@ function activeOrThrow({ id, deletedAt, user }: CollectionWithOwner): OwnedColle
 const activeAlbumSelect = {
   albumId: true,
   isFavorite: true,
-  progressPercentage: true,
   createdAt: true,
   album: { select: { title: true, coverUrl: true, totalCards: true } },
 } satisfies Prisma.UserAlbumSelect;
@@ -53,9 +52,11 @@ export interface AlbumMarks {
 
 export interface CollectionRepository {
   findOrCreateByUserId(userId: string): Promise<OwnedCollection>;
+  findActiveIdByUserId(userId: string): Promise<string | null>;
   findActiveAlbums(collectionId: string): Promise<ActiveAlbum[]>;
   countMarksByAlbum(collectionId: string): Promise<AlbumMarks[]>;
   findOwnedCardIds(collectionId: string): Promise<string[]>;
+  countOwnedSince(collectionId: string, since: Date): Promise<number>;
 }
 
 export function activeAlbumsOf(collectionId: string) {
@@ -76,6 +77,14 @@ export class PrismaCollectionRepository implements CollectionRepository {
   async findOrCreateByUserId(userId: string): Promise<OwnedCollection> {
     const existing = await this.findByUserId(userId);
     return existing ? activeOrThrow(existing) : this.create(userId);
+  }
+
+  async findActiveIdByUserId(userId: string): Promise<string | null> {
+    const collection = await this.prisma.collection.findFirst({
+      where: { userId, ...notDeleted },
+      select: { id: true },
+    });
+    return collection?.id ?? null;
   }
 
   private findByUserId(userId: string) {
@@ -123,6 +132,18 @@ export class PrismaCollectionRepository implements CollectionRepository {
        WHERE cc.collection_id = ${collectionId}::uuid
          AND cc.deleted_at IS NULL
        GROUP BY c.album_id`;
+  }
+
+  countOwnedSince(collectionId: string, since: Date): Promise<number> {
+    return this.prisma.collectionCard.count({
+      where: {
+        collectionId,
+        ...notDeleted,
+        status: { in: OWNED_STATUSES },
+        updatedAt: { gte: since },
+        card: activeCardsOf(collectionId),
+      },
+    });
   }
 
   async findOwnedCardIds(collectionId: string): Promise<string[]> {

@@ -13,7 +13,7 @@ import {
 import {
   CARD_IMAGE_MIN_SIZE,
   OWNER_SCOPED_FOLDERS,
-  SELLER_UPLOAD_FOLDERS,
+  UPLOAD_FOLDERS_BY_ROLE,
   type UploadFolder,
 } from './uploads.validator';
 
@@ -39,7 +39,7 @@ function ensureMinimumSize(folder: UploadFolder, content: Buffer, { mimeType }: 
 }
 
 const canUploadTo = (role: UserRole, folder: UploadFolder) =>
-  role === 'ADMIN' || SELLER_UPLOAD_FOLDERS.includes(folder);
+  role === 'ADMIN' || UPLOAD_FOLDERS_BY_ROLE[role].includes(folder);
 
 export class UploadsService {
   constructor(private readonly storageProvider: StorageProvider) {}

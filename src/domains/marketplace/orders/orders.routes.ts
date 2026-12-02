@@ -12,6 +12,8 @@ export function createOrdersRoutes(controller: OrdersController): Router {
   router.post('/', ...buyerAccess, controller.create);
   router.get('/:id', authenticate, controller.get);
   router.post('/:id/cancel-checkout', authenticate, controller.cancelCheckout);
+  router.post('/:id/confirm-receipt', authenticate, controller.confirmReceipt);
+  router.post('/:id/problem', authenticate, controller.reportProblem);
 
   return router;
 }
