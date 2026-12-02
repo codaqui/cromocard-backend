@@ -31,8 +31,14 @@ import type { GroupNotifier } from './groups.service';
 import type { MembershipRef, VisibleGroup } from './groups.types';
 import type { ListMembersQuery } from './groups.validator';
 
+export interface GroupMembershipWriter {
+  lockGroup(groupId: string, tx: Transaction): Promise<void>;
+  upsertMember(ref: MembershipRef, tx?: Transaction): Promise<void>;
+}
+
 export interface GroupAdministrationServiceDeps {
   repository: GroupAdministrationRepository;
+  memberships: GroupMembershipWriter;
   guard: GroupAdminGuard;
   notifier: GroupNotifier;
   runInTransaction: TransactionRunner;
@@ -123,7 +129,7 @@ export class GroupAdministrationService {
     change: Parameters<GroupAdministrationRepository['setPin']>[0],
     tx: Transaction,
   ) {
-    await this.deps.repository.lockGroup(change.groupId, tx);
+    await this.deps.memberships.lockGroup(change.groupId, tx);
     return this.deps.repository.setPin(change, tx);
   }
 
@@ -132,7 +138,7 @@ export class GroupAdministrationService {
     requestId: string,
     tx: Transaction,
   ): Promise<PendingRequest> {
-    await this.deps.repository.lockGroup(groupId, tx);
+    await this.deps.memberships.lockGroup(groupId, tx);
     const request = await this.deps.repository.findRequest(groupId, requestId, tx);
     if (!request) throw new JoinRequestNotFoundError();
     if (request.status !== 'PENDING') throw new JoinRequestAlreadyReviewedError();
@@ -140,7 +146,7 @@ export class GroupAdministrationService {
   }
 
   private admit(groupId: string, userId: string, tx: Transaction) {
-    return this.deps.repository.restoreMember({ groupId, userId }, tx);
+    return this.deps.memberships.upsertMember({ groupId, userId }, tx);
   }
 
   private refOf({ admin, userId }: MemberTarget): MembershipRef {
@@ -148,7 +154,7 @@ export class GroupAdministrationService {
   }
 
   private async lockedMember(target: MemberTarget, tx: Transaction): Promise<MemberView> {
-    await this.deps.repository.lockGroup(target.admin.groupId, tx);
+    await this.deps.memberships.lockGroup(target.admin.groupId, tx);
     const member = await this.deps.repository.findMember(this.refOf(target), tx);
     if (!member) throw new MemberNotFoundError();
     return member;

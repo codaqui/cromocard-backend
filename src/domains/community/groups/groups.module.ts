@@ -49,6 +49,7 @@ const managementService = new GroupManagementService({
 
 const administrationService = new GroupAdministrationService({
   repository: new PrismaGroupAdministrationRepository(prisma),
+  memberships: repository,
   guard,
   notifier: notificationsService,
   runInTransaction,

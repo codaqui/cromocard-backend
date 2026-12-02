@@ -24,11 +24,15 @@ export interface GroupMessageNotifier {
   notifyGroupMessage(event: GroupMessageEvent): Promise<void>;
 }
 
+export interface MutedMembersFilter {
+  notifiableMembers(groupId: string, userIds: string[]): Promise<string[]>;
+}
+
 export interface GroupMessagesServiceDeps {
   repository: GroupMessagesRepository;
   access: GroupAccess;
+  mute: MutedMembersFilter;
   notifier: GroupMessageNotifier;
-  now: () => Date;
 }
 
 export class GroupMessagesService {
@@ -57,11 +61,8 @@ export class GroupMessagesService {
     if (group.status === 'SUSPENDED') throw new GroupSuspendedError();
     if (violatesPlatformRules(content)) throw new MessageBlockedError();
     const message = await this.deps.repository.create({ groupId, authorId, content });
-    const recipientIds = await this.deps.repository.findRecipientIds(
-      groupId,
-      authorId,
-      this.deps.now(),
-    );
+    const memberIds = await this.deps.repository.findOtherMemberIds(groupId, authorId);
+    const recipientIds = await this.deps.mute.notifiableMembers(groupId, memberIds);
     await this.deps.notifier.notifyGroupMessage({ group, message, recipientIds });
     return message;
   }

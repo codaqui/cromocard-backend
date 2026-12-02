@@ -22,7 +22,7 @@ const member = (userId: string, groupId = 'ativo'): MembershipRef => ({ groupId,
 
 class FakeMessages implements GroupMessagesRepository {
   created: NewGroupMessage[] = [];
-  recipientCalls: { groupId: string; authorId: string; now: Date }[] = [];
+  memberCalls: { groupId: string; authorId: string }[] = [];
 
   constructor(private readonly groups: ChatGroup[]) {}
 
@@ -51,9 +51,9 @@ class FakeMessages implements GroupMessagesRepository {
     });
   }
 
-  findRecipientIds(groupId: string, authorId: string, now: Date) {
-    this.recipientCalls.push({ groupId, authorId, now });
-    return Promise.resolve(['bruno']);
+  findOtherMemberIds(groupId: string, authorId: string) {
+    this.memberCalls.push({ groupId, authorId });
+    return Promise.resolve(['bruno', 'carla']);
   }
 }
 
@@ -62,21 +62,27 @@ const group = (id: string, status: GroupStatus): ChatGroup => ({ id, name: id, s
 function setup() {
   const repository = new FakeMessages([group('ativo', 'ACTIVE'), group('suspenso', 'SUSPENDED')]);
   const events: GroupMessageEvent[] = [];
+  const muteCalls: { groupId: string; userIds: string[] }[] = [];
   const service = new GroupMessagesService({
     repository,
     access: new GroupAccess({
       findActiveRole: ({ userId }) => Promise.resolve(ROLES[userId] ?? null),
       findAdminIds: () => Promise.resolve(['ana']),
     }),
+    mute: {
+      notifiableMembers: (groupId, userIds) => {
+        muteCalls.push({ groupId, userIds });
+        return Promise.resolve(userIds.filter((userId) => userId !== 'carla'));
+      },
+    },
     notifier: {
       notifyGroupMessage: (event) => {
         events.push(event);
         return Promise.resolve();
       },
     },
-    now: () => NOW,
   });
-  return { repository, events, service };
+  return { repository, events, muteCalls, service };
 }
 
 describe('GroupMessagesService', () => {
@@ -113,7 +119,7 @@ describe('GroupMessagesService', () => {
   });
 
   it('CCD044 CA2 e CA12: grava a mensagem e avisa os outros membros que não silenciaram', async () => {
-    const { repository, events, service } = setup();
+    const { repository, events, muteCalls, service } = setup();
 
     const message = await service.send('ana', {
       groupId: 'ativo',
@@ -123,7 +129,8 @@ describe('GroupMessagesService', () => {
     expect(repository.created).toEqual([
       { groupId: 'ativo', authorId: 'ana', content: 'Alguém tem Charizard?' },
     ]);
-    expect(repository.recipientCalls).toEqual([{ groupId: 'ativo', authorId: 'ana', now: NOW }]);
+    expect(repository.memberCalls).toEqual([{ groupId: 'ativo', authorId: 'ana' }]);
+    expect(muteCalls).toEqual([{ groupId: 'ativo', userIds: ['bruno', 'carla'] }]);
     expect(events).toEqual([{ group: group('ativo', 'ACTIVE'), message, recipientIds: ['bruno'] }]);
   });
 

@@ -16,7 +16,7 @@ export interface GroupMessagesRepository {
   findHeaderData(groupId: string): Promise<HeaderData>;
   listMessages(groupId: string, query: GroupMessagesQuery): Promise<MessagePage>;
   create(message: NewGroupMessage): Promise<GroupChatMessage>;
-  findRecipientIds(groupId: string, authorId: string, now: Date): Promise<string[]>;
+  findOtherMemberIds(groupId: string, authorId: string): Promise<string[]>;
 }
 
 export interface HeaderData {
@@ -86,14 +86,9 @@ export class PrismaGroupMessagesRepository implements GroupMessagesRepository {
     return toMessage(row);
   }
 
-  async findRecipientIds(groupId: string, authorId: string, now: Date) {
+  async findOtherMemberIds(groupId: string, authorId: string) {
     const members = await this.prisma.groupMember.findMany({
-      where: {
-        groupId,
-        userId: { not: authorId },
-        ...notDeleted,
-        OR: [{ mutedUntil: null }, { mutedUntil: { lt: now } }],
-      },
+      where: { groupId, userId: { not: authorId }, ...notDeleted },
       select: { userId: true },
     });
     return members.map(({ userId }) => userId);

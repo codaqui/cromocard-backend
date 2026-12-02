@@ -4,7 +4,7 @@ import { runInTransaction } from '@/lib/transaction';
 
 import type { DomainModule } from '@/shared/types/domain-module';
 
-import { groupAccess } from '@/domains/community/groups/groups.module';
+import { groupAccess, groupMuteService } from '@/domains/community/groups/groups.module';
 import { PrismaGroupMessageReportsRepository } from './group-message-reports.repository';
 import { GroupMessageReportsService } from './group-message-reports.service';
 import { PrismaGroupMessageSearchRepository } from './group-message-search.repository';
@@ -19,8 +19,8 @@ import { registerGroupMessagesDocs } from './group-messages.swagger';
 export const groupMessagesService = new GroupMessagesService({
   repository: new PrismaGroupMessagesRepository(prisma),
   access: groupAccess,
+  mute: groupMuteService,
   notifier: notificationsService,
-  now: () => new Date(),
 });
 
 const reportsService = new GroupMessageReportsService({

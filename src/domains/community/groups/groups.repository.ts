@@ -20,7 +20,7 @@ export interface GroupsRepository {
   findActiveRole(ref: MembershipRef): Promise<MemberRole | null>;
   lockGroup(groupId: string, tx: Transaction): Promise<void>;
   hasPendingRequest(ref: MembershipRef, tx: Transaction): Promise<boolean>;
-  upsertMember(ref: MembershipRef): Promise<void>;
+  upsertMember(ref: MembershipRef, tx?: Transaction): Promise<void>;
   createJoinRequest(ref: MembershipRef, tx: Transaction): Promise<{ id: string }>;
   findAdminIds(groupId: string, tx: Transaction): Promise<string[]>;
 }
@@ -150,8 +150,8 @@ export class PrismaGroupsRepository implements GroupsRepository {
     return pending > 0;
   }
 
-  async upsertMember({ groupId, userId }: MembershipRef) {
-    await this.prisma.groupMember.upsert({
+  async upsertMember({ groupId, userId }: MembershipRef, tx?: Transaction) {
+    await (tx ?? this.prisma).groupMember.upsert({
       where: { groupId_userId: { groupId, userId } },
       create: { groupId, userId },
       update: { deletedAt: null, role: MemberRole.MEMBER, mutedUntil: null },

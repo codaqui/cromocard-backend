@@ -19,14 +19,12 @@ export interface GroupAdministrationRepository {
   findPendingRequests(groupId: string, page: PaginationQuery): Promise<Page<JoinRequestView>>;
   findRequest(groupId: string, requestId: string, tx: Transaction): Promise<PendingRequest | null>;
   review(request: PendingRequest, decision: Review, tx: Transaction): Promise<JoinRequestView>;
-  restoreMember(ref: MembershipRef, tx: Transaction): Promise<void>;
   findMembers(search: MemberSearch): Promise<Page<MemberView>>;
   findMember(ref: MembershipRef, tx: Transaction): Promise<MemberView | null>;
   countAdmins(groupId: string, tx: Transaction): Promise<number>;
   findCreatorId(groupId: string, tx: Transaction): Promise<string>;
   changeRole(ref: MembershipRef, role: MemberRole, tx: Transaction): Promise<MemberView>;
   removeMember(ref: MembershipRef, now: Date, tx: Transaction): Promise<void>;
-  lockGroup(groupId: string, tx: Transaction): Promise<void>;
   hasMessage(groupId: string, messageId: string): Promise<boolean>;
   setPin(change: PinChange, tx: Transaction): Promise<PinnedMessage>;
 }
@@ -133,14 +131,6 @@ export class PrismaGroupAdministrationRepository implements GroupAdministrationR
     return toRequestView(row);
   }
 
-  async restoreMember(ref: MembershipRef, tx: Transaction) {
-    await tx.groupMember.upsert({
-      where: memberKey(ref),
-      create: ref,
-      update: { deletedAt: null, role: MemberRole.MEMBER, mutedUntil: null },
-    });
-  }
-
   async findMembers(search: MemberSearch) {
     const where = memberSearchWhere(search);
     const [rows, total] = await Promise.all([
@@ -186,10 +176,6 @@ export class PrismaGroupAdministrationRepository implements GroupAdministrationR
 
   async removeMember(ref: MembershipRef, now: Date, tx: Transaction) {
     await tx.groupMember.update({ where: memberKey(ref), data: { deletedAt: now } });
-  }
-
-  async lockGroup(groupId: string, tx: Transaction) {
-    await tx.$queryRaw`SELECT id FROM groups WHERE id = ${groupId}::uuid FOR UPDATE`;
   }
 
   async hasMessage(groupId: string, messageId: string) {
