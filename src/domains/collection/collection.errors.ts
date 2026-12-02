@@ -41,3 +41,9 @@ export class CardStatusUnchangedError extends BusinessRuleError {
     super('A carta já está com este status na sua coleção', 'CARD_STATUS_UNCHANGED');
   }
 }
+
+export class AlbumNotInCollectionError extends NotFoundError {
+  constructor() {
+    super('Álbum não encontrado na sua coleção', 'ALBUM_NOT_FOUND');
+  }
+}
