@@ -155,4 +155,18 @@ describe('UploadsService', () => {
     ).rejects.toThrow(InvalidImageTypeError);
     expect(storage.files).toHaveLength(0);
   });
+
+  it('CCD048 CA5: guarda a foto do perfil na pasta avatars do dono, sem tamanho mínimo', async () => {
+    const result = await service.uploadAvatar('ana', jpegImage());
+
+    expect(result.key).toMatch(/^avatars\/ana\/[0-9a-f-]+\.jpg$/);
+    expect(storage.files[0]?.contentType).toBe('image/jpeg');
+  });
+
+  it('CCD048 CA5: recusa um GIF na foto do perfil sem guardar o arquivo', async () => {
+    const gif = Buffer.from('GIF89a');
+
+    await expect(service.uploadAvatar('ana', gif)).rejects.toThrow(InvalidImageTypeError);
+    expect(storage.files).toHaveLength(0);
+  });
 });

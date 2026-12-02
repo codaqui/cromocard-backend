@@ -7,6 +7,7 @@ export const ALLOWED_IMAGE_TYPES_LABEL = 'PNG, JPG ou WEBP';
 export const CARD_IMAGE_MIN_SIZE = { width: 1200, height: 1600 } as const;
 
 export const UPLOAD_FOLDERS = ['cards', 'albums', 'banners', 'listings', 'avatars'] as const;
+export const AVATAR_FOLDER = 'avatars';
 
 export const SELLER_UPLOAD_FOLDERS: readonly UploadFolder[] = ['listings', 'avatars'];
 export const OWNER_SCOPED_FOLDERS: readonly UploadFolder[] = ['listings', 'avatars'];
