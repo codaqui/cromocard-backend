@@ -1,12 +1,7 @@
 import { z } from '@/lib/zod';
 
-export const GROUP_MESSAGE_REPORT_REASONS = [
-  'SCAM_OR_OFF_PLATFORM_PAYMENT',
-  'SPAM',
-  'HARASSMENT_OR_HATE',
-  'COUNTERFEIT_CARD',
-  'OTHER',
-] as const;
+import { GROUP_MESSAGE_REPORT_REASONS } from './group-message-report-reasons';
+
 export const GROUP_MESSAGE_REPORT_DESCRIPTION_MAX_LENGTH = 500;
 
 export const messageReportParamsSchema = z.object({

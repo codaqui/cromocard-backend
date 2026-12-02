@@ -6,6 +6,7 @@ import { signAccessToken } from '@/lib/jwt';
 import { prisma } from '@/lib/prisma';
 
 const app = createApp();
+const QUEUE_PAGE_SIZE = 100;
 const MARKER = `denmsg-${crypto.randomUUID().slice(0, 8)}`;
 
 type Person = 'admin' | 'author' | 'reporter' | 'other' | 'outsider' | 'moderator';
@@ -150,4 +151,29 @@ describe('POST /groups/:id/messages/:messageId/reports', () => {
       message: expect.objectContaining({ id: messageId }) as unknown,
     });
   });
+
+  it('CA4: golpe e assédio entram em Críticos, e spam em Spam, na fila da moderação', async () => {
+    const scam = await report('reporter', { reason: 'SCAM_OR_OFF_PLATFORM_PAYMENT' });
+    const spam = await report('other', { reason: 'SPAM' });
+    const idOf = (res: request.Response) => (res.body as { data: { id: string } }).data.id;
+
+    const critical = await queuedIds('CRITICAL');
+    const spamOnly = await queuedIds('SPAM');
+
+    expect(critical).toContain(idOf(scam));
+    expect(critical).not.toContain(idOf(spam));
+    expect(spamOnly).toContain(idOf(spam));
+    expect(spamOnly).not.toContain(idOf(scam));
+  });
 });
+
+async function queuedIds(severity: 'CRITICAL' | 'SPAM', page = 1): Promise<string[]> {
+  const res = await request(app)
+    .get('/api/v1/admin/community/reports')
+    .set(as('moderator'))
+    .query({ severity, page, pageSize: QUEUE_PAGE_SIZE });
+  const { data, meta } = res.body as { data: { id: string }[]; meta: { total: number } };
+  const ids = data.map(({ id }) => id);
+  if (data.length === 0 || page * QUEUE_PAGE_SIZE >= meta.total) return ids;
+  return [...ids, ...(await queuedIds(severity, page + 1))];
+}
