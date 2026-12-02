@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 
 import { listCardListingsQuerySchema } from '@/domains/marketplace/listings/listings.contract';
+import { getAuthenticatedUser } from '@/shared/middlewares/authenticate';
 import { ok, paginated } from '@/shared/utils/http-response';
 
 import type { CardsService } from './cards.service';
@@ -11,7 +12,7 @@ export class CardsController {
 
   search = async (req: Request, res: Response): Promise<void> => {
     const query = searchCardsQuerySchema.parse(req.query);
-    ok(res, await this.service.search(query));
+    ok(res, await this.service.search(getAuthenticatedUser(req).id, query));
   };
 
   getProfile = async (req: Request, res: Response): Promise<void> => {

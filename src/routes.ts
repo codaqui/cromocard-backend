@@ -45,6 +45,7 @@ import {
   sharedAlbumsModule,
 } from '@/domains/collection/collection-album-share.module';
 import { collectionCardMarkingModule } from '@/domains/collection/collection-card-marking.module';
+import { collectionCardAddingModule } from '@/domains/collection/collection-card-adding.module';
 import { dashboardModule } from '@/domains/admin/dashboard/dashboard.module';
 import { financeModule } from '@/domains/admin/finance/finance.module';
 import { adminOrdersModule } from '@/domains/admin/orders/admin-orders.module';
@@ -115,6 +116,7 @@ const sharedModules: DomainModule[] = [
   collectionAlbumResetModule,
   collectionAlbumShareModule,
   collectionCardMarkingModule,
+  collectionCardAddingModule,
   reportsModule,
   settingsModule,
   publicSettingsModule,

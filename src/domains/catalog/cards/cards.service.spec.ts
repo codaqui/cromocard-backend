@@ -70,7 +70,8 @@ function setup({ card = messi(), average = '2100' }: Setup = {}) {
       });
     },
   };
-  return { service: new CardsService(repository, listings, () => NOW), sinceCalls, listCalls };
+  const readers = { listings, collection: { heldCards: () => Promise.resolve(new Map()) } };
+  return { service: new CardsService(repository, readers, () => NOW), sinceCalls, listCalls };
 }
 
 describe('CardsService.getProfile', () => {
@@ -94,7 +95,8 @@ describe('CardsService.getProfile', () => {
           Promise.resolve({ items: [], meta: { page: 1, pageSize: 10, total: 0, totalPages: 0 } }),
       };
 
-      await new CardsService(repository, listings).getProfile(CARD_ID);
+      const collection = { heldCards: () => Promise.resolve(new Map()) };
+      await new CardsService(repository, { listings, collection }).getProfile(CARD_ID);
 
       expect(sinceCalls).toEqual([
         new Date(NOW.getTime() - MARKET_PRICE_WINDOW_DAYS * 24 * 60 * 60 * 1000),
