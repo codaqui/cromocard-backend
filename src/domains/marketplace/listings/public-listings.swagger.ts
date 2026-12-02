@@ -46,7 +46,7 @@ const recentListingsPath: RouteConfig = {
   responses: {
     200: {
       description:
-        'Anúncios ativos, com estoque e de vendedor ativo; categoryId é uma categoria raiz e inclui as subcategorias; q busca no nome da carta e no título do álbum',
+        'Anúncios ativos, com estoque e de vendedor ativo; categoryId é uma categoria raiz e inclui as subcategorias; q busca no nome da carta e no título do álbum; sellerId lista só os anúncios de um vendedor (perfil público, CCD080)',
       content: { 'application/json': { schema: z.object({ data: z.array(listing), meta }) } },
     },
     400: {
