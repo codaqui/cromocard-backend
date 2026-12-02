@@ -57,8 +57,10 @@ export class GroupsService {
   }
 
   private async requestEntry(group: VisibleGroup, ref: MembershipRef): Promise<JoinResult> {
-    if (await this.deps.repository.hasPendingRequest(ref)) throw new JoinRequestPendingError();
     const request = await this.deps.runInTransaction(async (tx) => {
+      await this.deps.repository.lockGroup(group.id, tx);
+      if (await this.deps.repository.hasPendingRequest(ref, tx))
+        throw new JoinRequestPendingError();
       const created = await this.deps.repository.createJoinRequest(ref, tx);
       await this.notifyAdmins(group, tx);
       return created;

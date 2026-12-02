@@ -42,6 +42,7 @@ const card = (id: string): GroupCard => ({
 class InMemoryGroups implements GroupsRepository {
   members: MemberRow[] = [];
   requests: MembershipRef[] = [];
+  lockedGroups: string[] = [];
   criteria?: GroupListCriteria;
   detailRow: GroupDetail | null = null;
 
@@ -62,6 +63,11 @@ class InMemoryGroups implements GroupsRepository {
 
   findActiveRole(ref: MembershipRef) {
     return Promise.resolve(this.rowOf(ref)?.deleted === false ? this.rowOf(ref)!.role : null);
+  }
+
+  lockGroup(groupId: string) {
+    this.lockedGroups.push(groupId);
+    return Promise.resolve();
   }
 
   hasPendingRequest(ref: MembershipRef) {
@@ -199,6 +205,7 @@ describe('GroupsService.join', () => {
     const result = await service.join({ groupId: 'closed', userId: 'ana' });
 
     expect(result).toEqual({ groupId: 'closed', result: 'PENDING', requestId: 'request-1' });
+    expect(repository.lockedGroups).toEqual(['closed']);
     expect(repository.members.some(({ userId }) => userId === 'ana')).toBe(false);
     expect(sent.map(({ notification }) => notification.userId)).toEqual(['bruno', 'carla']);
     expect(sent[0]).toMatchObject({

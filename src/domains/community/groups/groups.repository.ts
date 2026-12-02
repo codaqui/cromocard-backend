@@ -18,7 +18,8 @@ export interface GroupsRepository {
   findDetail(ref: MembershipRef): Promise<GroupDetail | null>;
   findVisible(groupId: string): Promise<VisibleGroup | null>;
   findActiveRole(ref: MembershipRef): Promise<MemberRole | null>;
-  hasPendingRequest(ref: MembershipRef): Promise<boolean>;
+  lockGroup(groupId: string, tx: Transaction): Promise<void>;
+  hasPendingRequest(ref: MembershipRef, tx: Transaction): Promise<boolean>;
   upsertMember(ref: MembershipRef): Promise<void>;
   createJoinRequest(ref: MembershipRef, tx: Transaction): Promise<{ id: string }>;
   findAdminIds(groupId: string, tx: Transaction): Promise<string[]>;
@@ -94,15 +95,15 @@ export class PrismaGroupsRepository implements GroupsRepository {
     const [idRows, countRows] = await Promise.all([
       this.prisma.$queryRaw<{ id: string }[]>`SELECT g.id FROM groups g ${where}
         ${orderClause(criteria)} LIMIT ${take} OFFSET ${skip}`,
-      this.prisma.$queryRaw<{ total: number }[]>`SELECT count(*)::int AS total
+      this.prisma.$queryRaw<[{ total: number }]>`SELECT count(*)::int AS total
         FROM groups g ${where}`,
     ]);
     const ids = idRows.map(({ id }) => id);
     const rows = await this.prisma.group.findMany({
-      where: { id: { in: ids } },
+      where: { id: { in: ids }, ...notDeleted },
       select: cardSelect(criteria.userId),
     });
-    return { items: rows.sort(byIdOrder(ids)).map(toGroupCard), total: countRows[0]?.total ?? 0 };
+    return { items: rows.sort(byIdOrder(ids)).map(toGroupCard), total: countRows[0].total };
   }
 
   async findDetail({ groupId, userId }: MembershipRef): Promise<GroupDetail | null> {
@@ -132,14 +133,18 @@ export class PrismaGroupsRepository implements GroupsRepository {
 
   async findActiveRole({ groupId, userId }: MembershipRef) {
     const member = await this.prisma.groupMember.findFirst({
-      where: { groupId, userId, ...notDeleted },
+      where: { groupId, userId, ...notDeleted, group: notDeleted },
       select: { role: true },
     });
     return member?.role ?? null;
   }
 
-  async hasPendingRequest({ groupId, userId }: MembershipRef) {
-    const pending = await this.prisma.groupJoinRequest.count({
+  async lockGroup(groupId: string, tx: Transaction) {
+    await tx.$queryRaw`SELECT id FROM groups WHERE id = ${groupId}::uuid FOR UPDATE`;
+  }
+
+  async hasPendingRequest({ groupId, userId }: MembershipRef, tx: Transaction) {
+    const pending = await tx.groupJoinRequest.count({
       where: { groupId, userId, status: RequestStatus.PENDING, ...notDeleted },
     });
     return pending > 0;
