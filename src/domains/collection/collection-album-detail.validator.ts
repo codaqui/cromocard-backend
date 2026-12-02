@@ -21,7 +21,9 @@ const cardNumberSchema = z
   .trim()
   .transform((value) => value.replace(/^#/, ''))
   .pipe(
-    z.string().max(MAX_CARD_NUMBER_LENGTH, { error: 'Informe um número de até 20 caracteres.' }),
+    z.string().max(MAX_CARD_NUMBER_LENGTH, {
+      error: `Informe um número de até ${MAX_CARD_NUMBER_LENGTH} caracteres.`,
+    }),
   )
   .transform(emptyAsUndefined)
   .optional();

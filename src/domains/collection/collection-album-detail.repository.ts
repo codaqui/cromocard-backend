@@ -3,9 +3,10 @@ import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 import type { CollectionCardStatus } from '@/generated/prisma/enums';
 import type { Transaction } from '@/lib/transaction';
 import { notDeleted } from '@/shared/utils/soft-delete';
+import { escapeLikePattern } from '@/shared/utils/text-search';
 import type { DateRange } from '@/shared/utils/time-zone';
 
-import { categorySubtree, escapeLike } from './collection-cards.repository';
+import { categorySubtree } from './collection-cards.repository';
 import { activeAlbumsOf, OWNED_STATUSES } from './collection.repository';
 
 export interface AlbumCategory {
@@ -140,7 +141,7 @@ const withinCategory = (categoryId: string) => Prisma.sql`
         IN (${categorySubtree(categoryId)})`;
 
 const nameOrNumberLike = (q: string) => {
-  const pattern = `%${escapeLike(q)}%`;
+  const pattern = `%${escapeLikePattern(q)}%`;
   return Prisma.sql`(c.name ILIKE ${pattern} OR c.number ILIKE ${pattern})`;
 };
 
