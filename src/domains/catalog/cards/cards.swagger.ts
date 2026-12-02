@@ -3,7 +3,7 @@ import type { OpenAPIRegistry, RouteConfig } from '@asteasolutions/zod-to-openap
 import { listCardListingsQuerySchema } from '@/domains/marketplace/listings/listings.contract';
 import { z } from '@/lib/zod';
 
-import { cardIdParamSchema } from './cards.validator';
+import { cardIdParamSchema, searchCardsQuerySchema } from './cards.validator';
 
 const tags = ['Catálogo - Perfil público da carta'];
 const money = z.string().openapi({ example: '1750.00' });
@@ -45,11 +45,35 @@ const listing = z.object({
   }),
 });
 
+const searchResult = z.object({
+  id: z.uuid(),
+  name: z.string().openapi({ example: 'Kylian Mbappé' }),
+  number: z.string().nullable().openapi({ example: '09' }),
+  variant: z.string().nullable().openapi({ example: 'Refractor' }),
+  frontImageUrl: z.string().nullable(),
+  album: z.object({ id: z.uuid(), title: z.string() }).nullable(),
+});
+
 const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
 const meta = z.object({ page: positive, pageSize: positive, total: count, totalPages: count });
 const notFound = { description: 'CARD_NOT_FOUND: inexistente, excluída ou rascunho' };
 
 const paths: RouteConfig[] = [
+  {
+    method: 'get',
+    path: '/cards/search',
+    tags,
+    summary:
+      'Busca do modal Adicionar carta: nome ou número, até 20, o álbum aberto primeiro (CCD021)',
+    security: [{ bearerAuth: [] }],
+    request: { query: searchCardsQuerySchema },
+    responses: {
+      200: { description: 'Cartas publicadas', ...json(z.object({ data: z.array(searchResult) })) },
+      400: { description: 'VALIDATION_ERROR: q com menos de 2 ou mais de 60 caracteres' },
+      401: { description: 'UNAUTHORIZED: sem token' },
+      403: { description: 'FORBIDDEN: papel ADMIN' },
+    },
+  },
   {
     method: 'get',
     path: '/cards/{id}',

@@ -6,6 +6,7 @@ const REAL_MARKETPLACE = {
   STRIPE_WEBHOOK_SECRET: 'whsec_exemplo',
   SHIPPING_DRIVER: 'melhor-envio',
   MELHOR_ENVIO_TOKEN: 'token-exemplo',
+  MELHOR_ENVIO_WEBHOOK_SECRET: 'segredo-exemplo',
   ZIP_CODE_DRIVER: 'viacep',
 };
 
@@ -127,6 +128,12 @@ describe('env: pagamento e frete (CCD072 R22)', () => {
     await expect(loadEnv({ PAYMENT_DRIVER: 'stripe', ...keys })).rejects.toThrow(
       /STRIPE_SECRET_KEY/,
     );
+  });
+
+  it('recusa SHIPPING_DRIVER=melhor-envio sem o segredo do webhook', async () => {
+    await expect(
+      loadEnv({ SHIPPING_DRIVER: 'melhor-envio', MELHOR_ENVIO_TOKEN: 'token-exemplo' }),
+    ).rejects.toThrow(/MELHOR_ENVIO_WEBHOOK_SECRET/);
   });
 
   it('recusa SHIPPING_DRIVER=melhor-envio sem token', async () => {

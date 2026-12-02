@@ -6,6 +6,7 @@ import type { Prisma, PrismaClient } from '@/generated/prisma/client';
 import { ListingStatus, UserStatus } from '@/generated/prisma/enums';
 import { toSkipTake } from '@/shared/utils/pagination';
 import { notDeleted } from '@/shared/utils/soft-delete';
+import { containsInsensitive } from '@/shared/utils/text-search';
 
 import type { ListPublicListingsQuery, PublicListingsSort } from './public-listings.validator';
 
@@ -15,7 +16,7 @@ const LISTING_ORDER = {
   '-price': [{ price: 'desc' }, { id: 'desc' }],
 } satisfies Record<PublicListingsSort, Prisma.ListingOrderByWithRelationInput[]>;
 
-const publicListingWhere: Prisma.ListingWhereInput = {
+export const publicListingWhere: Prisma.ListingWhereInput = {
   ...notDeleted,
   status: ListingStatus.ACTIVE,
   availableQuantity: { gt: 0 },
@@ -26,8 +27,6 @@ const publicListingWhere: Prisma.ListingWhereInput = {
 export type PublicListingsFilter = Omit<ListPublicListingsQuery, 'categoryId'> & {
   categoryIds?: string[];
 };
-
-const insensitive = (term: string) => ({ contains: term, mode: 'insensitive' as const });
 
 function categoryWhere(categoryIds?: string[]): Prisma.ListingWhereInput {
   if (!categoryIds) return {};
@@ -47,19 +46,25 @@ function searchWhere(term?: string): Prisma.ListingWhereInput {
   if (!term) return {};
   return {
     card: {
-      is: { OR: [{ name: insensitive(term) }, { album: { is: { title: insensitive(term) } } }] },
+      is: {
+        OR: [
+          { name: containsInsensitive(term) },
+          { album: { is: { title: containsInsensitive(term) } } },
+        ],
+      },
     },
   };
 }
 
 function filteredWhere(filter: PublicListingsFilter): Prisma.ListingWhereInput {
-  const { conditionId, minPrice, maxPrice } = filter;
+  const { conditionId, sellerId, minPrice, maxPrice } = filter;
   return {
     AND: [
       publicListingWhere,
       categoryWhere(filter.categoryIds),
       searchWhere(filter.q),
       conditionId ? { conditionId } : {},
+      sellerId ? { sellerId } : {},
       { price: { gte: minPrice, lte: maxPrice } },
     ],
   };
