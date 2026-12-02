@@ -65,3 +65,9 @@ export class QuantityAlreadyZeroError extends BusinessRuleError {
     super('A carta já está com a quantidade zerada na sua coleção', 'QUANTITY_ALREADY_ZERO');
   }
 }
+
+export class AlbumNotInCollectionError extends NotFoundError {
+  constructor() {
+    super('Álbum não encontrado na sua coleção', 'ALBUM_NOT_FOUND');
+  }
+}
