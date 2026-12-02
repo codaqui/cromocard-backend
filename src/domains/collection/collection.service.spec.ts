@@ -51,6 +51,11 @@ const FRAME_MARKS = [
 ];
 
 const COUNTS = { all: 10, owned: 8, missing: 2, duplicateCards: 1 };
+const OWNED_MARKED_AT = [3, 3, 3, 10].map((days) => new Date(NOW.getTime() - days * DAY));
+
+const ownedSince = (_collectionId: string, since: Date) =>
+  Promise.resolve(OWNED_MARKED_AT.filter((markedAt) => markedAt >= since).length);
+
 const SELECTIONS: AlbumCategoryOption[] = [
   { id: 'brasil', name: 'Brasil', parentCategoryId: 'copa', ownedCount: 12 },
   { id: 'argentina', name: 'Argentina', parentCategoryId: 'copa', ownedCount: 0 },
@@ -62,8 +67,12 @@ let collections: {
   findActiveAlbums: Mock<CollectionRepository['findActiveAlbums']>;
   countMarksByAlbum: Mock<CollectionRepository['countMarksByAlbum']>;
   findOwnedCardIds: Mock<CollectionRepository['findOwnedCardIds']>;
+  countOwnedSince: Mock<CollectionRepository['countOwnedSince']>;
 };
-let prices: { averagePrices: Mock<CollectionPrices['averagePrices']> };
+let prices: {
+  averagePrices: Mock<CollectionPrices['averagePrices']>;
+  averagePricesByAlbum: Mock<CollectionPrices['averagePricesByAlbum']>;
+};
 let cards: {
   findPage: Mock<CollectionCardsRepository['findPage']>;
   countByStatus: Mock<CollectionCardsRepository['countByStatus']>;
@@ -98,9 +107,15 @@ beforeEach(() => {
       .fn<CollectionRepository['countMarksByAlbum']>()
       .mockResolvedValue(FRAME_MARKS),
     findOwnedCardIds: vi.fn<CollectionRepository['findOwnedCardIds']>().mockResolvedValue([]),
+    countOwnedSince: vi
+      .fn<CollectionRepository['countOwnedSince']>()
+      .mockImplementation(ownedSince),
   };
   prices = {
     averagePrices: vi.fn<CollectionPrices['averagePrices']>().mockResolvedValue(new Map()),
+    averagePricesByAlbum: vi
+      .fn<CollectionPrices['averagePricesByAlbum']>()
+      .mockResolvedValue(new Map()),
   };
   cards = {
     findPage: vi
@@ -136,6 +151,12 @@ describe('CollectionService.getSummary', () => {
       averageProgress: 70.58,
       cards: { total: 264, owned: 184, missing: 80, extraCopies: 28 },
     });
+  });
+
+  it('CCD008 CA10: conta as possuídas marcadas nos últimos 7 dias, sem as de 10 dias atrás', async () => {
+    const summary = await service.getSummary('usuario-1');
+
+    expect(summary.ownedLast7Days).toBe(3);
   });
 
   it('R13: saudação com o primeiro nome e a data de cadastro no horário de Brasília', async () => {

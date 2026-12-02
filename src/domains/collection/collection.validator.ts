@@ -28,6 +28,16 @@ export const listCollectionCardsQuerySchema = paginationQuerySchema.extend({
 
 export type ListCollectionCardsQuery = z.infer<typeof listCollectionCardsQuerySchema>;
 
+export const ALBUMS_SORTS = ['recent', 'progress', 'name'] as const;
+
+export const listCollectionAlbumsQuerySchema = z.object({
+  sort: z
+    .enum(ALBUMS_SORTS, { error: 'Ordene por mais recentes, maior progresso ou nome.' })
+    .default('recent'),
+});
+
+export type AlbumsSort = (typeof ALBUMS_SORTS)[number];
+
 export const updateCollectionPrivacySchema = z.object({
   isPublic: z.boolean({ error: 'Informe se a coleção é pública.' }),
 });

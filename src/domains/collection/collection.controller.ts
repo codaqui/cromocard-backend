@@ -3,10 +3,12 @@ import type { Request, Response } from 'express';
 import { getAuthenticatedUser } from '@/shared/middlewares/authenticate';
 import { ok, okWithMeta } from '@/shared/utils/http-response';
 
+import type { CollectionAlbumsService } from './collection-albums.service';
 import type { CollectionPrivacyService } from './collection-privacy.service';
 import type { CollectionService } from './collection.service';
 import {
   albumCategoriesQuerySchema,
+  listCollectionAlbumsQuerySchema,
   listCollectionCardsQuerySchema,
   updateCollectionPrivacySchema,
 } from './collection.validator';
@@ -14,6 +16,7 @@ import {
 export class CollectionController {
   constructor(
     private readonly service: CollectionService,
+    private readonly albums: CollectionAlbumsService,
     private readonly privacy: CollectionPrivacyService,
   ) {}
 
@@ -25,6 +28,11 @@ export class CollectionController {
     const query = listCollectionCardsQuerySchema.parse(req.query);
     const { items, meta } = await this.service.listCards(getAuthenticatedUser(req).id, query);
     okWithMeta(res, items, meta);
+  };
+
+  listAlbums = async (req: Request, res: Response): Promise<void> => {
+    const { sort } = listCollectionAlbumsQuerySchema.parse(req.query);
+    ok(res, await this.albums.listAlbums(getAuthenticatedUser(req).id, sort));
   };
 
   getPrivacy = async (req: Request, res: Response): Promise<void> => {

@@ -12,7 +12,12 @@ import type {
   AlbumCategoryOption,
   CollectionCategoriesRepository,
 } from './collection-categories.repository';
-import type { CardPricesInCents, CollectionPrices } from './collection-prices';
+import {
+  type CardPricesInCents,
+  type CollectionPrices,
+  PRICE_WINDOW_DAYS,
+  recentPriceWindow,
+} from './collection-prices';
 import { CollectionAlbumNotFoundError } from './collection.errors';
 import type {
   ActiveAlbum,
@@ -22,7 +27,7 @@ import type {
 } from './collection.repository';
 import type { ListCollectionCardsQuery } from './collection.validator';
 
-export const PRICE_WINDOW_DAYS = 30;
+export const RECENT_OWNED_DAYS = 7;
 const CENTS_PER_REAL = 100;
 const MAX_PERCENTAGE = 100;
 const PERCENT_SCALE = 100;
@@ -76,6 +81,7 @@ export interface CollectionSummary {
   activeAlbums: number;
   averageProgress: number;
   cards: CardTotals;
+  ownedLast7Days: number;
   estimatedValue: EstimatedValue;
   featuredAlbum: FeaturedAlbum | null;
 }
@@ -156,7 +162,7 @@ function variationOf(currentCents: number, previousCents: number): number | null
   return roundTo(((currentCents - previousCents) / previousCents) * 100, 1);
 }
 
-const formatCents = (cents: number) => (cents / CENTS_PER_REAL).toFixed(2);
+export const formatCents = (cents: number) => (cents / CENTS_PER_REAL).toFixed(2);
 const toMoney = (cents: number | null) => (cents === null ? null : formatCents(cents));
 
 function toItem({ averageCents, lowestListingCents, ...row }: PricedCardRow): CollectionCardItem {
@@ -173,16 +179,18 @@ export class CollectionService implements AlbumProgressReader {
   async getSummary(userId: string): Promise<CollectionSummary> {
     const { collections } = this.deps;
     const { id, owner } = await collections.findOrCreateByUserId(userId);
-    const [albums, marks, estimatedValue] = await Promise.all([
+    const [albums, marks, estimatedValue, ownedLast7Days] = await Promise.all([
       collections.findActiveAlbums(id),
       collections.countMarksByAlbum(id),
       this.estimateValue(id),
+      collections.countOwnedSince(id, daysBefore(this.deps.now(), RECENT_OWNED_DAYS)),
     ]);
     return {
       collector: collectorOf(owner),
       activeAlbums: albums.length,
       averageProgress: averageProgressOf(albums, marks),
       cards: cardTotalsOf(albums, marks),
+      ownedLast7Days,
       estimatedValue,
       featuredAlbum: featuredAlbumOf(albums, marks),
     };
@@ -255,12 +263,8 @@ export class CollectionService implements AlbumProgressReader {
   }
 
   private priceWindows(): [DateRange, DateRange] {
-    const now = this.deps.now();
-    const windowStart = daysBefore(now, PRICE_WINDOW_DAYS);
-    return [
-      { from: windowStart, to: now },
-      { from: daysBefore(now, PRICE_WINDOW_DAYS * 2), to: windowStart },
-    ];
+    const current = recentPriceWindow(this.deps.now());
+    return [current, { from: daysBefore(current.to, PRICE_WINDOW_DAYS * 2), to: current.from }];
   }
 
   private async valueInCents(cardIds: string[], range: DateRange): Promise<number> {
