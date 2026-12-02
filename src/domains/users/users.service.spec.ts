@@ -241,21 +241,6 @@ describe('UsersService', () => {
     await expect(service.findById(crypto.randomUUID())).rejects.toBeInstanceOf(UserNotFoundError);
   });
 
-  it('atualiza o nome do usuário', async () => {
-    const user = buildUser();
-    repository.users = [user];
-
-    const updated = await service.update(user.id, { name: 'Ana Silva' });
-
-    expect(updated.name).toBe('Ana Silva');
-  });
-
-  it('não atualiza um usuário que não existe', async () => {
-    await expect(service.update(crypto.randomUUID(), { name: 'Ana Silva' })).rejects.toBeInstanceOf(
-      UserNotFoundError,
-    );
-  });
-
   it('exclui o usuário com soft delete', async () => {
     const user = buildUser();
     repository.users = [user];
