@@ -158,6 +158,18 @@ describe('AddressesService', () => {
     ]);
   });
 
+  it('CA23: salvar o endereço usado em pedido sem mudar os dados de entrega mantém o registro', async () => {
+    const { service, repository, studio } = await setupWithHomeAndStudio();
+    repository.usedByOrders.add(studio.id);
+    const { label, zipCode, street, number, complement, neighborhood, city, state } = studio;
+    const sameData = { label, zipCode, street, number, complement, neighborhood, city, state };
+
+    const updated = await service.update(USER, studio.id, { ...sameData, isPrimary: true });
+
+    expect(updated).toMatchObject({ id: studio.id, isPrimary: true });
+    expect(repository.rows.filter(({ deleted }) => deleted)).toEqual([]);
+  });
+
   it('CA9: "Tornar Padrão" passa o principal para o secundário', async () => {
     const { service, studio } = await setupWithHomeAndStudio();
 

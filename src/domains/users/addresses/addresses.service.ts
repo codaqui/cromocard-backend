@@ -8,6 +8,15 @@ function withoutId({ id: _id, ...data }: Address): AddressData {
   return data;
 }
 
+function changesDeliveryData(
+  current: Address,
+  { isPrimary: _primary, ...changes }: UpdateAddressInput,
+): boolean {
+  return Object.entries(changes).some(
+    ([field, value]) => current[field as keyof Address] !== value,
+  );
+}
+
 export class AddressesService {
   constructor(private readonly repository: AddressesRepository) {}
 
@@ -29,7 +38,7 @@ export class AddressesService {
 
   async update(userId: string, id: string, changes: UpdateAddressInput): Promise<Address> {
     const current = await this.findOwned(userId, id);
-    if (!(await this.repository.isUsedByOrder(id))) {
+    if (!changesDeliveryData(current, changes) || !(await this.repository.isUsedByOrder(id))) {
       return this.repository.update(userId, id, changes);
     }
     return this.repository.replace(userId, id, { ...withoutId(current), ...changes });
