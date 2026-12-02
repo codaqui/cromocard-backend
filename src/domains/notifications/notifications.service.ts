@@ -1,5 +1,9 @@
 import { afterCommit, type Transaction } from '@/lib/transaction';
 
+import {
+  type GroupMessageNotificationEvent,
+  groupMessageNotifications,
+} from './group-message.notification';
 import { newMessageNotification, type NewMessageEvent } from './new-message.notification';
 import { typesIn } from './notification-types';
 import {
@@ -98,6 +102,18 @@ export class NotificationsService {
         { err: error, conversationId: event.conversationId },
         'Falha ao notificar a mensagem nova',
       );
+    }
+  }
+
+  /** A mensagem do grupo já foi gravada: uma falha aqui vai para o log e não desfaz o envio. */
+  async notifyGroupMessage(event: GroupMessageNotificationEvent): Promise<void> {
+    for (const notification of groupMessageNotifications(event)) {
+      await this.notifyOnce(notification).catch((error: unknown) => {
+        this.deps.logger.error(
+          { err: error, groupId: event.group.id },
+          'Falha ao notificar a mensagem do grupo',
+        );
+      });
     }
   }
 
