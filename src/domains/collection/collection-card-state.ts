@@ -1,6 +1,10 @@
 import { CollectionCardStatus } from '@/generated/prisma/enums';
 
-import { CardStatusUnchangedError } from './collection.errors';
+import {
+  CardNotOwnedError,
+  CardStatusUnchangedError,
+  QuantityAlreadyZeroError,
+} from './collection.errors';
 
 /** Quantas unidades o cliente tem da carta: `OWNED` com 1, `DUPLICATE` com 2 ou mais e `MISSING` com 0 (L4). */
 export interface CardHolding {
@@ -35,4 +39,28 @@ export function holdingOf(marking: StoredMarking | null): CardHolding {
 export function markAs(current: CardHolding, status: CollectionCardStatus): CardHolding {
   if (current.status === status) throw new CardStatusUnchangedError();
   return MARKED[status];
+}
+
+/** A quantidade só muda na carta possuída (R8); com 2 unidades ou mais, ela é repetida (R3, L2). */
+export function withQuantity(current: CardHolding, quantity: number): CardHolding {
+  if (current.status === CollectionCardStatus.MISSING) throw new CardNotOwnedError();
+  const status = quantity > 1 ? CollectionCardStatus.DUPLICATE : CollectionCardStatus.OWNED;
+  return { status, quantity };
+}
+
+function assertHeld(current: CardHolding): void {
+  if (current.status === CollectionCardStatus.MISSING) throw new QuantityAlreadyZeroError();
+}
+
+/** O "−" tira uma unidade: com 1, a repetida volta a possuída; com 0, a carta fica faltante, sem exclusão (R3, R4, R10). */
+export function decrement(current: CardHolding): CardHolding {
+  assertHeld(current);
+  const quantity = current.quantity - 1;
+  return quantity === 0 ? NOT_HELD : withQuantity(current, quantity);
+}
+
+/** A lixeira tira todas as unidades e deixa a carta faltante (R3, L3; ADR-086). */
+export function removeAll(current: CardHolding): CardHolding {
+  assertHeld(current);
+  return NOT_HELD;
 }

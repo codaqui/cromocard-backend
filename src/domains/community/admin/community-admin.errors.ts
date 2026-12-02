@@ -1,10 +1,6 @@
 import { ConflictError, NotFoundError } from '@/shared/errors/http-errors';
 
-export class GroupNotFoundError extends NotFoundError {
-  constructor() {
-    super('Grupo não encontrado', 'GROUP_NOT_FOUND');
-  }
-}
+export { GroupNotFoundError } from '@/domains/community/community.errors';
 
 export class GroupAlreadySuspendedError extends ConflictError {
   constructor() {

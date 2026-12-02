@@ -174,12 +174,41 @@ describe('POST /api/v1/uploads', () => {
     expect(res.status).toBe(403);
   });
 
-  it('recusa o cliente com 403', async () => {
+  it('recusa o cliente fora da pasta requests com 403', async () => {
     const res = await postUpload(customerToken)
       .field('folder', 'cards')
       .attach('file', pngImage(), 'c.png');
 
     expect(res.status).toBe(403);
+  });
+
+  it('CCD023 R6: o cliente envia a foto da solicitação para a pasta requests', async () => {
+    const res = await postUpload(customerToken)
+      .field('folder', 'requests')
+      .attach('file', pngImage(64, 800, 1000), 'frente.png');
+
+    expect(res.status).toBe(201);
+    expect((res.body as UploadResponse).data.key).toMatch(/^requests\/[^/]+\/.+\.png$/);
+  });
+
+  it('CCD023 CA5: recusa o PDF que o cliente envia como foto da carta com 400', async () => {
+    const res = await postUpload(customerToken)
+      .field('folder', 'requests')
+      .attach('file', Buffer.from('%PDF-1.7'), {
+        filename: 'carta.pdf',
+        contentType: 'application/pdf',
+      });
+
+    expect(res.status).toBe(400);
+    expect((res.body as ErrorResponse).error).toBe('VALIDATION_ERROR');
+  });
+
+  it('CCD023 CA13: recusa a foto de 5 MB do cliente com 413', async () => {
+    const res = await postUpload(customerToken)
+      .field('folder', 'requests')
+      .attach('file', pngImage(5 * 1024 * 1024), 'grande.png');
+
+    expect(res.status).toBe(413);
   });
 });
 

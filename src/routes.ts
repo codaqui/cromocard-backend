@@ -25,16 +25,26 @@ import {
 } from '@/domains/catalog/card-options/card-options.module';
 import { catalogRequestVotesModule } from '@/domains/catalog/requests/catalog-request-votes.module';
 import { catalogRequestsModule } from '@/domains/catalog/requests/catalog-requests.module';
+import {
+  customerCatalogRequestsModule,
+  myCatalogRequestsModule,
+} from '@/domains/catalog/requests/customer-catalog-requests.module';
 import { collectionModule } from '@/domains/collection/collection.module';
 import { collectionAlbumDetailModule } from '@/domains/collection/collection-album-detail.module';
 import { collectionAlbumResetModule } from '@/domains/collection/collection-album-reset.module';
+import {
+  collectionAlbumShareModule,
+  sharedAlbumsModule,
+} from '@/domains/collection/collection-album-share.module';
 import { collectionCardMarkingModule } from '@/domains/collection/collection-card-marking.module';
 import { dashboardModule } from '@/domains/admin/dashboard/dashboard.module';
 import { financeModule } from '@/domains/admin/finance/finance.module';
+import { adminOrdersModule } from '@/domains/admin/orders/admin-orders.module';
 import { reportsModule } from '@/domains/admin/reports/reports.module';
 import { publicSettingsModule, settingsModule } from '@/domains/admin/settings/settings.module';
 import { communityAdminModule } from '@/domains/community/community.module';
 import { sellerListingsModule } from '@/domains/marketplace/listings/seller-listings.module';
+import { salesModule, shippingWebhookModule } from '@/domains/marketplace/sales/sales.module';
 import { sellerMetricsModule } from '@/domains/marketplace/seller-metrics/seller-metrics.module';
 import { sellerSalesModule } from '@/domains/marketplace/seller-metrics/seller-sales.module';
 import { uploadsModule } from '@/domains/uploads/uploads.module';
@@ -61,6 +71,7 @@ const sharedModules: DomainModule[] = [
   createUsersModule(authService),
   dashboardModule,
   financeModule,
+  adminOrdersModule,
   catalogModule,
   cardsModule,
   cardOptionsModule,
@@ -80,9 +91,13 @@ const sharedModules: DomainModule[] = [
   sellerSalesModule,
   catalogRequestsModule,
   catalogRequestVotesModule,
+  sharedAlbumsModule,
+  customerCatalogRequestsModule,
+  myCatalogRequestsModule,
   collectionModule,
   collectionAlbumDetailModule,
   collectionAlbumResetModule,
+  collectionAlbumShareModule,
   collectionCardMarkingModule,
   reportsModule,
   settingsModule,
@@ -99,6 +114,8 @@ const sharedModules: DomainModule[] = [
   connectedAccountsModule,
   paymentsWebhookModule,
   sellerListingsModule,
+  salesModule,
+  shippingWebhookModule,
   listingContactModule,
 ];
 

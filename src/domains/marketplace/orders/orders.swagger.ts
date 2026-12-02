@@ -3,7 +3,7 @@ import type { OpenAPIRegistry, RouteConfig } from '@asteasolutions/zod-to-openap
 import { z } from '@/lib/zod';
 
 import { buyerOrdersListPath, orderDetailSchema } from './buyer-orders.swagger';
-import { createOrderSchema, orderIdParamSchema } from './orders.validator';
+import { createOrderSchema, orderIdParamSchema, reportProblemSchema } from './orders.validator';
 
 const tags = ['Marketplace - Pedidos'];
 const security = [{ bearerAuth: [] }];
@@ -73,6 +73,57 @@ export const ordersPaths: RouteConfig[] = [
       },
       401: { description: 'UNAUTHORIZED' },
       404: { description: 'ORDER_NOT_FOUND' },
+    },
+  },
+  {
+    method: 'post',
+    path: '/orders/{id}/confirm-receipt',
+    tags,
+    security,
+    summary:
+      'Confirma o recebimento: transfere ao vendedor a carta menos 5% e conclui o pedido (CCD110)',
+    request: { params: orderIdParamSchema },
+    responses: {
+      200: {
+        description: 'Pedido concluído, igual ao GET /orders/{id}',
+        ...json(z.object({ data: orderDetailSchema })),
+      },
+      400: { description: 'VALIDATION_ERROR: id inválido' },
+      401: { description: 'UNAUTHORIZED' },
+      404: { description: 'ORDER_NOT_FOUND: inexistente ou de outra pessoa' },
+      422: {
+        description:
+          'INVALID_ORDER_STATUS (fora de DELIVERED ou já transferido), STRIPE_ACCOUNT_NOT_READY ou PAYMENT_CHARGE_MISSING (o pedido fica com release_failed_at)',
+      },
+      502: {
+        description:
+          'PAYMENT_PROVIDER_ERROR: a Stripe recusou ou não respondeu; o pedido continua DELIVERED, com release_failed_at',
+      },
+    },
+  },
+  {
+    method: 'post',
+    path: '/orders/{id}/problem',
+    tags,
+    security,
+    summary:
+      'Relata um problema na entrega: suspende a liberação automática até o suporte analisar (CCD110)',
+    request: { params: orderIdParamSchema, body: json(reportProblemSchema) },
+    responses: {
+      200: {
+        description: 'Pedido com problemReportedAt, igual ao GET /orders/{id}',
+        ...json(z.object({ data: orderDetailSchema })),
+      },
+      400: {
+        description:
+          'VALIDATION_ERROR: description ausente, vazia, só com espaços ou com mais de 500 caracteres',
+      },
+      401: { description: 'UNAUTHORIZED' },
+      404: { description: 'ORDER_NOT_FOUND: inexistente ou de outra pessoa' },
+      422: {
+        description:
+          'PROBLEM_ALREADY_REPORTED, ou INVALID_ORDER_STATUS (fora de SHIPPED e DELIVERED, ou já transferido)',
+      },
     },
   },
 ];
