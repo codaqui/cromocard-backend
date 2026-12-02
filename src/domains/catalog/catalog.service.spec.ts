@@ -684,6 +684,47 @@ describe('CatalogService', () => {
       });
     });
 
+    it('ADR-095: carta com álbum aceita seleção ou time da franquia do álbum', async () => {
+      const football = await newFranchise('Futebol');
+      const brazil = await service.createCategory(ADMIN_ID, {
+        name: 'Brasil',
+        parentCategoryId: football.id,
+      });
+      const flamengo = await service.createCategory(ADMIN_ID, {
+        name: 'Flamengo',
+        parentCategoryId: brazil.id,
+      });
+      const album = await service.createAlbum(ADMIN_ID, { title: 'Copa', categoryId: football.id });
+
+      await expect(newCard({ albumId: album.id, categoryId: brazil.id })).resolves.toMatchObject({
+        categoryId: brazil.id,
+      });
+      await expect(
+        newCard({ albumId: album.id, categoryId: flamengo.id, name: 'Gabigol' }),
+      ).resolves.toMatchObject({ categoryId: flamengo.id });
+    });
+
+    it('ADR-095: recusa subcategoria de outra franquia e a franquia mãe do álbum', async () => {
+      const sports = await newFranchise('Esportes');
+      const football = await service.createCategory(ADMIN_ID, {
+        name: 'Futebol',
+        parentCategoryId: sports.id,
+      });
+      const pokemon = await newFranchise('Pokémon TCG');
+      const pokemonSet = await service.createCategory(ADMIN_ID, {
+        name: 'Kanto',
+        parentCategoryId: pokemon.id,
+      });
+      const album = await service.createAlbum(ADMIN_ID, { title: 'Copa', categoryId: football.id });
+
+      await expect(newCard({ albumId: album.id, categoryId: pokemonSet.id })).rejects.toThrow(
+        CardCategoryMismatchError,
+      );
+      await expect(newCard({ albumId: album.id, categoryId: sports.id })).rejects.toThrow(
+        CardCategoryMismatchError,
+      );
+    });
+
     it('L11: carta avulsa ou de álbum sem franquia aceita qualquer franquia', async () => {
       const album = await newAlbum();
 

@@ -1,6 +1,9 @@
 [
   { "key": "futebol", "name": "Futebol", "isDefault": true },
   { "key": "copa-do-mundo", "parent": "futebol", "name": "Copa do Mundo" },
+  { "key": "selecao-brasil", "parent": "copa-do-mundo", "name": "Brasil" },
+  { "key": "selecao-franca", "parent": "copa-do-mundo", "name": "França" },
+  { "key": "selecao-argentina", "parent": "copa-do-mundo", "name": "Argentina" },
   { "key": "brasileirao", "parent": "futebol", "name": "Brasileirão" },
   { "key": "pokemon", "name": "Pokémon", "isDefault": true },
   { "key": "magic", "name": "Magic: The Gathering", "isDefault": true },
