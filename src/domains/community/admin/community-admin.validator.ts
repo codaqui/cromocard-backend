@@ -1,3 +1,7 @@
+import {
+  CRITICAL_GROUP_MESSAGE_REASONS,
+  SPAM_GROUP_MESSAGE_REASONS,
+} from '@/domains/community/group-messages/group-message-report-reasons';
 import { GroupStatus, ReportStatus } from '@/generated/prisma/enums';
 import { z } from '@/lib/zod';
 import { paginationQuerySchema } from '@/shared/utils/pagination';
@@ -43,8 +47,9 @@ export const SEVERITY_CATEGORIES: Record<z.infer<typeof reportSeveritySchema>, s
     REPORT_CATEGORIES.HATE_SPEECH,
     REPORT_CATEGORIES.CHAT_SCAM,
     REPORT_CATEGORIES.CHAT_HARASSMENT,
+    ...CRITICAL_GROUP_MESSAGE_REASONS,
   ],
-  SPAM: [REPORT_CATEGORIES.SPAM, REPORT_CATEGORIES.CHAT_SPAM],
+  SPAM: [REPORT_CATEGORIES.SPAM, REPORT_CATEGORIES.CHAT_SPAM, ...SPAM_GROUP_MESSAGE_REASONS],
 };
 
 export const listGroupMessageReportsQuerySchema = paginationQuerySchema.extend({
