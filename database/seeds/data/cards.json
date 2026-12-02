@@ -5,6 +5,8 @@
     "category": "selecao-brasil",
     "number": "10",
     "name": "Neymar Jr.",
+    "description": "Brasil • Meia (MEI)",
+    "variants": "BASE FOIL",
     "rarity": "comum",
     "language": "pt-BR"
   },
@@ -14,6 +16,8 @@
     "category": "selecao-brasil",
     "number": "7",
     "name": "Vinícius Jr.",
+    "description": "Brasil • Ponta (PE)",
+    "variants": "HOLO PRIZM",
     "rarity": "comum",
     "language": "pt-BR"
   },
@@ -23,6 +27,8 @@
     "category": "selecao-brasil",
     "number": "1",
     "name": "Alisson",
+    "description": "Brasil • Goleiro (GK)",
+    "variants": "BASE FOIL",
     "rarity": "comum",
     "language": "pt-BR"
   },
@@ -32,6 +38,8 @@
     "category": "selecao-franca",
     "number": "9",
     "name": "Kylian Mbappé",
+    "description": "França • Atacante (ATK)",
+    "variants": "REFRACTOR SILVERY",
     "rarity": "comum",
     "language": "pt-BR"
   },
@@ -41,6 +49,8 @@
     "category": "copa-do-mundo",
     "number": "00",
     "name": "Escudo da Seleção",
+    "description": "Brasil • Escudo",
+    "variants": "BASE FOIL",
     "rarity": "comum",
     "language": "pt-BR"
   },
@@ -109,6 +119,8 @@
     "category": "selecao-argentina",
     "number": "20",
     "name": "Lionel Messi",
+    "description": "Argentina • Atacante (ATK)",
+    "variants": "PRIZM OURO 1/10",
     "rarity": "comum",
     "language": "pt-BR"
   },
