@@ -15,6 +15,7 @@ export const UPLOAD_FOLDERS = [
   'avatars',
   'requests',
 ] as const;
+export const AVATAR_FOLDER = 'avatars';
 
 /** Pastas de quem não é administrador: anúncios e logo da loja do vendedor e fotos das solicitações de catálogo (ADR-087). */
 export const UPLOAD_FOLDERS_BY_ROLE: Record<Exclude<UserRole, 'ADMIN'>, readonly UploadFolder[]> = {
