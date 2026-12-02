@@ -15,7 +15,7 @@ interface Summary {
 }
 
 interface LedgerBody {
-  data: { type: string; buyer: string; seller: string; amountCents: number }[];
+  data: { at: string; type: string; buyer: string; seller: string; amountCents: number }[];
   meta: {
     total: number;
     totals: { receivedCents: number; releasedCents: number; retainedCents: number };
@@ -63,9 +63,17 @@ interface OrderSpec {
   payment: PaymentStatus;
   changedAt: Date;
   paidAt?: Date;
+  releasedAt?: Date;
 }
 
-async function createOrder({ value, status, payment, changedAt, paidAt = changedAt }: OrderSpec) {
+async function createOrder({
+  value,
+  status,
+  payment,
+  changedAt,
+  paidAt = changedAt,
+  releasedAt,
+}: OrderSpec) {
   const order = await prisma.order.create({
     data: {
       listingId: ids.listing,
@@ -78,6 +86,8 @@ async function createOrder({ value, status, payment, changedAt, paidAt = changed
       status,
       createdAt: paidAt,
       updatedAt: changedAt,
+      releasedAt,
+      stripeTransferId: releasedAt ? `tr_${RUN_ID}_${created.orders.length}` : null,
       payment: {
         create: { method: 'PIX', value, status: payment, createdAt: paidAt, updatedAt: paidAt },
       },
@@ -137,7 +147,7 @@ afterAll(async () => {
 });
 
 describe('GET /api/v1/admin/finance/summary', () => {
-  it('CA1: a custódia soma os pagamentos aprovados de pedidos pagos ou enviados', async () => {
+  it('CA1 e CCD110 CA25: a custódia soma os pagamentos aprovados de pedidos pagos, enviados ou entregues ainda não liberados', async () => {
     const before = dataOf<Summary>(await getAsAdmin('/summary')).custodyCents;
     await createOrder({
       value: '100.00',
@@ -157,25 +167,47 @@ describe('GET /api/v1/admin/finance/summary', () => {
       payment: 'PENDING',
       changedAt: at('2003-06-02T12:00:00Z'),
     });
+    await createOrder({
+      value: '40.00',
+      status: 'DELIVERED',
+      payment: 'APPROVED',
+      changedAt: at('2003-01-15T12:00:00Z'),
+    });
+    await createOrder({
+      value: '60.00',
+      status: 'COMPLETED',
+      payment: 'APPROVED',
+      changedAt: at('2003-01-15T12:00:00Z'),
+      releasedAt: at('2003-01-15T12:00:00Z'),
+    });
 
     const after = dataOf<Summary>(await getAsAdmin('/summary', { period: '7d' })).custodyCents;
 
-    expect(after - before).toBe(15000);
+    expect(after - before).toBe(19000);
   });
 
-  it('CA2: liquidado do dia e do período, com o retido dos últimos 7 dias', async () => {
+  it('CA2 e CCD110 CA25: liquidado pela liberação do dia e do período, com o retido dos entregues nos últimos 7 dias', async () => {
     await createOrder({
       value: '80.00',
-      status: 'DELIVERED',
+      status: 'COMPLETED',
       payment: 'APPROVED',
-      changedAt: at(`${DAY}T15:00:00Z`),
+      changedAt: at(`${DAY}T18:00:00Z`),
       paidAt: at(`${DAY}T13:00:00Z`),
+      releasedAt: at(`${DAY}T15:00:00Z`),
     });
     await createOrder({
       value: '20.00',
-      status: 'DELIVERED',
+      status: 'COMPLETED',
       payment: 'APPROVED',
       changedAt: at('2003-05-31T15:00:00Z'),
+      releasedAt: at('2003-05-31T15:00:00Z'),
+    });
+    await createOrder({
+      value: '30.00',
+      status: 'DELIVERED',
+      payment: 'APPROVED',
+      changedAt: at(`${DAY}T16:00:00Z`),
+      paidAt: at('2003-06-08T12:00:00Z'),
     });
 
     const day = dataOf<Summary>(
@@ -191,10 +223,10 @@ describe('GET /api/v1/admin/finance/summary', () => {
     expect(day).toMatchObject({
       settledCents: 8000,
       settledOrders: 1,
-      retainedCents: 8000,
+      retainedCents: 3000,
       hasMovement: true,
     });
-    expect(month).toMatchObject({ settledCents: 10000, settledOrders: 2, retainedCents: 8000 });
+    expect(month).toMatchObject({ settledCents: 10000, settledOrders: 2, retainedCents: 3000 });
   });
 
   it('CA4: período sem movimentação zera o liquidado e o retido', async () => {
@@ -213,7 +245,7 @@ describe('GET /api/v1/admin/finance/summary', () => {
 });
 
 describe('GET /api/v1/admin/finance/ledger', () => {
-  it('CA3: lista o pagamento recebido e a liberação do dia, com os totais', async () => {
+  it('CA3 e CCD110 CA25: lista o pagamento recebido e a liberação do dia, na hora da liberação, com os totais', async () => {
     const res = await getAsAdmin('/ledger', { date: DAY });
 
     const body = res.body as LedgerBody;
@@ -223,12 +255,13 @@ describe('GET /api/v1/admin/finance/ledger', () => {
       ['PAYMENT', 8000],
     ]);
     expect(body.data[0]).toMatchObject({
+      at: `${DAY}T15:00:00.000Z`,
       buyer: `fin_comprador_${RUN_ID}`,
       seller: `Financeiro vendedor ${RUN_ID}`,
     });
     expect(body.meta).toMatchObject({
       total: 2,
-      totals: { receivedCents: 8000, releasedCents: 8000, retainedCents: 8000 },
+      totals: { receivedCents: 8000, releasedCents: 8000, retainedCents: 3000 },
     });
   });
 

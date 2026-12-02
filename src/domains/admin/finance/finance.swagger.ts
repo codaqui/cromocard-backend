@@ -20,9 +20,12 @@ const summaryResponse = z.object({
   data: z.object({
     period: range,
     custodyCents: cents.openapi({
-      description: 'Posição atual: pagamentos aprovados de pedidos PAID ou SHIPPED (L9)',
+      description:
+        'Posição atual: pagamentos aprovados de pedidos PAID, SHIPPED ou DELIVERED ainda não liberados ao vendedor (CCD110, R24)',
     }),
-    settledCents: cents.openapi({ description: 'Pedidos DELIVERED no período (L8)' }),
+    settledCents: cents.openapi({
+      description: 'Pedidos COMPLETED com a liberação (released_at) no período (CCD110, R24)',
+    }),
     settledOrders: count,
     retainedCents: cents.openapi({
       description: 'Entregues no período há menos de 7 dias do fim do período',

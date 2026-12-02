@@ -221,6 +221,15 @@
       "status": "ACTIVE"
     },
     {
+      "key": "elisa-charizard-shiny",
+      "seller": "elisa",
+      "card": "charizard-vmax-shiny",
+      "condition": "near-mint",
+      "price": "1750.00",
+      "quantity": 0,
+      "status": "CLOSED"
+    },
+    {
       "key": "helena-pikachu",
       "seller": "helena",
       "card": "pikachu",
@@ -334,7 +343,8 @@
       "paidHoursAgo": 50,
       "changedHoursAgo": 26,
       "shippedHoursAgo": 26,
-      "trackingCode": "AA100200300BR"
+      "trackingCode": "AA100200300BR",
+      "labelId": "seed-label-enviado-mbappe-postada"
     },
     {
       "key": "entregue-hoje-pikachu",
@@ -349,7 +359,8 @@
       "changedHoursAgo": 1,
       "shippedHoursAgo": 48,
       "deliveredHoursAgo": 1,
-      "trackingCode": "AA100200301BR"
+      "trackingCode": "AA100200301BR",
+      "labelId": "seed-label-entregue-hoje-pikachu"
     },
     {
       "key": "entregue-3d-neymar",
@@ -364,7 +375,12 @@
       "changedHoursAgo": 72,
       "shippedHoursAgo": 120,
       "deliveredHoursAgo": 72,
-      "trackingCode": "AA100200302BR"
+      "trackingCode": "AA100200302BR",
+      "labelId": "seed-label-entregue-3d-neymar",
+      "problem": {
+        "description": "A carta chegou com a borda dobrada e o protetor rasgado.",
+        "reportedHoursAgo": 48
+      }
     },
     {
       "key": "entregue-10d-vinicius",
@@ -379,7 +395,9 @@
       "changedHoursAgo": 240,
       "shippedHoursAgo": 300,
       "deliveredHoursAgo": 240,
-      "trackingCode": "AA100200303BR"
+      "trackingCode": "AA100200303BR",
+      "labelId": "seed-label-entregue-10d-vinicius",
+      "releaseFailedHoursAgo": 1
     },
     {
       "key": "enviado-messi-elisa",
@@ -446,7 +464,8 @@
       "changedHoursAgo": 26,
       "shippingMethod": "Jadlog .Package",
       "shippedHoursAgo": 26,
-      "trackingCode": "JD0123456789"
+      "trackingCode": "JD0123456789",
+      "labelId": "seed-label-ana-enviado-charizard-sv107"
     },
     {
       "key": "ana-entregue-messi",
@@ -462,7 +481,8 @@
       "shippingMethod": "Correios SEDEX",
       "shippedHoursAgo": 46,
       "deliveredHoursAgo": 20,
-      "trackingCode": "AA123456789BR"
+      "trackingCode": "AA123456789BR",
+      "labelId": "seed-label-ana-entregue-messi"
     },
     {
       "key": "ana-concluido-neymar",
@@ -478,7 +498,8 @@
       "shippedHoursAgo": 380,
       "deliveredHoursAgo": 320,
       "releasedHoursAgo": 150,
-      "trackingCode": "AA100200304BR"
+      "trackingCode": "AA100200304BR",
+      "labelId": "seed-label-ana-concluido-neymar"
     },
     {
       "key": "ana-cancelado-expirado-charizard",
@@ -505,6 +526,115 @@
       "paidHoursAgo": 260,
       "changedHoursAgo": 230,
       "cancelReason": "Vendedor não enviou a carta no prazo."
+    },
+    {
+      "key": "elisa-pago-atrasado-messi",
+      "listing": "elisa-messi",
+      "buyer": "bruno",
+      "address": "bruno-casa",
+      "shipping": "38.40",
+      "status": "PAID",
+      "method": "CREDIT_CARD",
+      "payment": "APPROVED",
+      "paidHoursAgo": 74,
+      "changedHoursAgo": 74,
+      "shippingMethod": "Correios SEDEX"
+    },
+    {
+      "key": "elisa-pago-jadlog-pikachu",
+      "listing": "elisa-pikachu",
+      "buyer": "gabriela",
+      "address": "gabriela-casa",
+      "shipping": "19.80",
+      "status": "PAID",
+      "method": "PIX",
+      "payment": "APPROVED",
+      "paidHoursAgo": 5,
+      "changedHoursAgo": 5,
+      "shippingMethod": "Jadlog .Package"
+    },
+    {
+      "key": "elisa-enviado-jadlog-charizard",
+      "listing": "elisa-charizard",
+      "buyer": "carla",
+      "address": "carla-casa",
+      "shipping": "19.80",
+      "status": "SHIPPED",
+      "method": "CREDIT_CARD",
+      "payment": "APPROVED",
+      "paidHoursAgo": 60,
+      "changedHoursAgo": 30,
+      "shippingMethod": "Jadlog .Package",
+      "shippedHoursAgo": 30,
+      "trackingCode": "JD0987654321",
+      "labelId": "seed-label-elisa-enviado"
+    },
+    {
+      "key": "elisa-concluido-blastoise",
+      "listing": "elisa-blastoise",
+      "buyer": "ana",
+      "address": "ana-casa",
+      "shipping": "22.90",
+      "status": "COMPLETED",
+      "method": "CREDIT_CARD",
+      "payment": "APPROVED",
+      "paidHoursAgo": 330,
+      "changedHoursAgo": 60,
+      "shippingMethod": "Correios PAC",
+      "shippedHoursAgo": 300,
+      "deliveredHoursAgo": 230,
+      "releasedHoursAgo": 60,
+      "trackingCode": "PB246813579BR",
+      "labelId": "seed-label-elisa-concluido"
+    },
+    {
+      "key": "elisa-cancelado-messi",
+      "listing": "elisa-messi",
+      "buyer": "carla",
+      "address": "carla-casa",
+      "shipping": "38.40",
+      "status": "CANCELED",
+      "method": "CREDIT_CARD",
+      "payment": "REFUNDED",
+      "paidHoursAgo": 150,
+      "changedHoursAgo": 90,
+      "shippingMethod": "Correios SEDEX",
+      "cancelReason": "Vendedor não enviou a carta no prazo."
+    },
+    {
+      "key": "elisa-antigo-pikachu",
+      "listing": "elisa-pikachu",
+      "buyer": "bruno",
+      "address": "bruno-casa",
+      "shipping": "22.90",
+      "status": "COMPLETED",
+      "method": "PIX",
+      "payment": "APPROVED",
+      "paidHoursAgo": 980,
+      "changedHoursAgo": 780,
+      "shippingMethod": "Correios PAC",
+      "shippedHoursAgo": 950,
+      "deliveredHoursAgo": 900,
+      "releasedHoursAgo": 780,
+      "trackingCode": "PB135792468BR",
+      "labelId": "seed-label-elisa-antigo"
+    },
+    {
+      "key": "carla-entregue-charizard-shiny",
+      "listing": "elisa-charizard-shiny",
+      "buyer": "carla",
+      "address": "carla-casa",
+      "shipping": "38.40",
+      "status": "DELIVERED",
+      "method": "CREDIT_CARD",
+      "payment": "APPROVED",
+      "paidHoursAgo": 100,
+      "changedHoursAgo": 30,
+      "shippingMethod": "Correios SEDEX",
+      "shippedHoursAgo": 80,
+      "deliveredHoursAgo": 30,
+      "trackingCode": "AA555666777BR",
+      "labelId": "seed-label-carla-entregue-charizard-shiny"
     },
     {
       "key": "destaque-charizard-sv107",

@@ -10,6 +10,7 @@ import { createShippingProvider } from '@/providers/shipping/shipping.factory';
 import type { DomainModule } from '@/shared/types/domain-module';
 
 import { BuyerGuard } from './buyer-guard';
+import { BuyerOrderActionsService } from './buyer-order-actions.service';
 import { PrismaBuyerOrdersRepository } from './buyer-orders.repository';
 import { BuyerOrdersService } from './buyer-orders.service';
 import { CancelCheckoutService } from './cancel-checkout.service';
@@ -27,6 +28,8 @@ import { ShippingQuoter } from './shipping-quoter';
 import { localPaymentFor } from './local-payment-simulator';
 import { PrismaOrderPaymentsRepository } from './order-payments.repository';
 import { OrderPaymentsService } from './order-payments.service';
+import { PrismaPaymentReleaseRepository } from './payment-release.repository';
+import { PaymentReleaseService } from './payment-release.service';
 
 const buyersRepository = new PrismaBuyersRepository(prisma);
 const quoter = new ShippingQuoter(createShippingProvider());
@@ -56,7 +59,7 @@ export const orderPaymentsService = new OrderPaymentsService({
   listings: listingPurchaseService,
   transaction: runInTransaction,
   mail: mailProvider,
-  orderUrl: (orderId) => `${env.FRONTEND_URL}/pedidos/${orderId}`,
+  orderUrl: () => `${env.FRONTEND_URL}/vendedor/pedidos`,
   logger,
 });
 
@@ -82,15 +85,41 @@ const cancelCheckoutService = new CancelCheckoutService({
   logger,
 });
 
+const buyerOrdersRepository = new PrismaBuyerOrdersRepository(prisma);
+const now = () => new Date();
+
 const buyerOrdersService = new BuyerOrdersService({
-  repository: new PrismaBuyerOrdersRepository(prisma),
+  repository: buyerOrdersRepository,
   releaseDays: env.PAYMENT_RELEASE_DAYS,
+});
+
+export const paymentReleaseService = new PaymentReleaseService({
+  repository: new PrismaPaymentReleaseRepository(prisma),
+  payments: paymentProvider,
+  transaction: runInTransaction,
+  mail: mailProvider,
+  sellerOrdersUrl: `${env.FRONTEND_URL}/vendedor/pedidos`,
+  releaseDays: env.PAYMENT_RELEASE_DAYS,
+  logger,
+  now,
+});
+
+const buyerOrderActionsService = new BuyerOrderActionsService({
+  orders: buyerOrdersService,
+  repository: buyerOrdersRepository,
+  releases: paymentReleaseService,
+  now,
 });
 
 export const ordersModule: DomainModule = {
   basePath: '/orders',
   router: createOrdersRoutes(
-    new OrdersController(ordersService, cancelCheckoutService, buyerOrdersService),
+    new OrdersController({
+      orders: ordersService,
+      cancellation: cancelCheckoutService,
+      buyerOrders: buyerOrdersService,
+      actions: buyerOrderActionsService,
+    }),
   ),
   registerDocs: registerOrdersDocs,
 };
