@@ -4,7 +4,7 @@ import { BRASILIA_TIME_ZONE, type DateRange } from '@/shared/utils/time-zone';
 
 export type MovementType = 'PAYMENT' | 'RELEASE';
 
-export interface DeliveredTotals {
+export interface OrderTotals {
   cents: number;
   orders: number;
 }
@@ -57,7 +57,8 @@ export interface DailyVolumePage {
 
 export interface FinanceRepository {
   custodyCents(): Promise<number>;
-  deliveredTotals(range: DateRange): Promise<DeliveredTotals>;
+  deliveredTotals(range: DateRange): Promise<OrderTotals>;
+  releasedTotals(range: DateRange): Promise<OrderTotals>;
   ledger(day: DateRange, pagination: PaginationQuery): Promise<LedgerPage>;
   sellerStats(ids: string[]): Promise<SellerStats[]>;
   cardStats(ids: string[], since: Date): Promise<CardStats[]>;
@@ -75,8 +76,8 @@ const movementsOf = ({ from, to }: DateRange) => Prisma.sql`
     SELECT p.updated_at AS at, 'PAYMENT' AS type, o.id AS order_id, o.buyer_id, o.seller_id, p.value
     ${approvedPaymentOf} AND p.updated_at >= ${from} AND p.updated_at < ${to}
     UNION ALL
-    SELECT o.updated_at, 'RELEASE', o.id, o.buyer_id, o.seller_id, p.value
-    ${approvedPaymentOf} AND o.status = 'DELIVERED' AND o.updated_at >= ${from} AND o.updated_at < ${to}
+    SELECT o.released_at, 'RELEASE', o.id, o.buyer_id, o.seller_id, p.value
+    ${approvedPaymentOf} AND o.status = 'COMPLETED' AND o.released_at >= ${from} AND o.released_at < ${to}
   )`;
 
 const dailyVolumeOf = (range: DateRange, limit?: number) => Prisma.sql`${movementsOf(range)}
@@ -88,7 +89,7 @@ const dailyVolumeOf = (range: DateRange, limit?: number) => Prisma.sql`${movemen
   FROM movements GROUP BY 1 ORDER BY 1 LIMIT ${limit ?? null}`;
 
 type CentsRow = { cents: bigint };
-type DeliveredRow = CentsRow & { orders: number };
+type TotalsRow = CentsRow & { orders: number };
 type LedgerRow = {
   at: Date;
   type: MovementType;
@@ -131,14 +132,21 @@ export class PrismaFinanceRepository implements FinanceRepository {
   async custodyCents(): Promise<number> {
     const [{ cents }] = await this.prisma.$queryRaw<[CentsRow]>`
       SELECT (COALESCE(SUM(p.value), 0) * 100)::bigint AS cents
-      ${approvedPaymentOf} AND o.status IN ('PAID', 'SHIPPED')`;
+      ${approvedPaymentOf} AND o.status IN ('PAID', 'SHIPPED', 'DELIVERED') AND o.stripe_transfer_id IS NULL`;
     return Number(cents);
   }
 
-  async deliveredTotals({ from, to }: DateRange): Promise<DeliveredTotals> {
-    const [{ cents, orders }] = await this.prisma.$queryRaw<[DeliveredRow]>`
+  async deliveredTotals({ from, to }: DateRange): Promise<OrderTotals> {
+    const [{ cents, orders }] = await this.prisma.$queryRaw<[TotalsRow]>`
       SELECT (COALESCE(SUM(p.value), 0) * 100)::bigint AS cents, COUNT(*)::int AS orders
       ${approvedPaymentOf} AND o.status = 'DELIVERED' AND o.updated_at >= ${from} AND o.updated_at <= ${to}`;
+    return { cents: Number(cents), orders };
+  }
+
+  async releasedTotals({ from, to }: DateRange): Promise<OrderTotals> {
+    const [{ cents, orders }] = await this.prisma.$queryRaw<[TotalsRow]>`
+      SELECT (COALESCE(SUM(p.value), 0) * 100)::bigint AS cents, COUNT(*)::int AS orders
+      ${approvedPaymentOf} AND o.status = 'COMPLETED' AND o.released_at >= ${from} AND o.released_at <= ${to}`;
     return { cents: Number(cents), orders };
   }
 
@@ -185,7 +193,8 @@ export class PrismaFinanceRepository implements FinanceRepository {
       SELECT c.id::text AS id, ROUND(AVG(ph.price) * 100)::bigint AS average, COUNT(ph.id)::int AS prices
       FROM unnest(${ids}::uuid[]) WITH ORDINALITY AS c(id, position)
       LEFT JOIN price_history ph
-        ON ph.card_id = c.id AND ph.deleted_at IS NULL AND ph.reference_date >= ${since}::date
+        ON ph.card_id = c.id AND ph.deleted_at IS NULL AND ph.source = 'SALE'
+       AND ph.reference_date >= ${since}::date
       GROUP BY c.id ORDER BY MIN(c.position)`;
     return rows.map(({ id, average, prices }) => ({
       id,

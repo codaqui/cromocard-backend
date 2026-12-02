@@ -178,6 +178,58 @@ describe('AuditLogService', () => {
     await expect(service.record(input)).rejects.toThrow(InvalidAuditLogError);
   });
 
+  it('CCD111 CA4: grava o cancelamento com reembolso do pedido com o motivo e o reembolso', async () => {
+    const orderId = crypto.randomUUID();
+
+    const entry = await service.record(
+      buildInput({
+        action: 'ORDER_REFUNDED',
+        entityType: 'ORDER',
+        entityId: orderId,
+        reason: 'Carta chegou danificada',
+        details: { refundId: 're_123', amount: '1788.40' },
+      }),
+    );
+
+    expect(entry).toMatchObject({
+      action: 'ORDER_REFUNDED',
+      entityType: 'ORDER',
+      entityId: orderId,
+    });
+    expect(entry.details).toEqual({
+      refundId: 're_123',
+      amount: '1788.40',
+      reason: 'Carta chegou danificada',
+    });
+  });
+
+  it('CCD111 R9: recusa o cancelamento com reembolso sem o motivo', async () => {
+    await expect(
+      service.record(
+        buildInput({ action: 'ORDER_REFUNDED', entityType: 'ORDER', reason: undefined }),
+      ),
+    ).rejects.toThrow(InvalidAuditLogError);
+    expect(repository.auditLogs).toHaveLength(0);
+  });
+
+  it('CCD111 CA6: grava a liberação do pagamento sem exigir motivo, com a transferência e os valores', async () => {
+    const entry = await service.record(
+      buildInput({
+        action: 'ORDER_PAYMENT_RELEASED',
+        entityType: 'ORDER',
+        reason: undefined,
+        details: { transferId: 'tr_123', platformFee: '87.50', netAmount: '1662.50' },
+      }),
+    );
+
+    expect(entry.action).toBe('ORDER_PAYMENT_RELEASED');
+    expect(entry.details).toEqual({
+      transferId: 'tr_123',
+      platformFee: '87.50',
+      netAmount: '1662.50',
+    });
+  });
+
   describe('list e getById', () => {
     it('lista registros ordenados do mais recente ao mais antigo, trazendo createdAt, nome do admin excluído e total de 30 dias (CA1, CA5)', async () => {
       const deletedAdminId = crypto.randomUUID();
