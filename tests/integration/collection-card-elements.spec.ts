@@ -35,7 +35,7 @@ const CARDS: CardSeed[] = [
   { name: 'Lionel Messi', number: '10', rarity: 'rara', language: 'pt', status: 'OWNED' },
   { name: 'Messi Escudo', number: '11', rarity: 'comum', language: 'pt', status: 'OWNED' },
   { name: 'Neymar Jr.', number: '7', rarity: 'rara', language: 'en', status: 'DUPLICATE' },
-  { name: 'Alisson', number: '1', rarity: 'comum', language: 'en' },
+  { name: 'Alisson', number: '01', rarity: 'comum', language: 'en' },
 ];
 
 let collector: TestUser;
@@ -136,6 +136,12 @@ describe('GET /api/v1/collections/me/albums/:albumId/cards com os elementos da c
     const response = await get(`number=${encodeURIComponent('#07')}`, collector);
 
     expect(names(response.body as CardsBody)).toEqual(['Neymar Jr.']);
+  });
+
+  it('CA8: o Nº é exato e também ignora o zero à esquerda gravado na carta', async () => {
+    const response = await get('number=1', collector);
+
+    expect(names(response.body as CardsBody)).toEqual(['Alisson']);
   });
 
   it('CA8: o idioma traz só as cartas dele, faltantes inclusive', async () => {
