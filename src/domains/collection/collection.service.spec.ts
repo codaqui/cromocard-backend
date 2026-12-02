@@ -7,7 +7,7 @@ import type {
 } from './collection-categories.repository';
 import type { CollectionPrices } from './collection-prices';
 import type { ActiveAlbum, AlbumMarks, CollectionRepository } from './collection.repository';
-import { CollectionAlbumNotFoundError } from './collection.errors';
+import { AlbumNotInCollectionError } from './collection.errors';
 import { CollectionService } from './collection.service';
 import { listCollectionCardsQuerySchema } from './collection.validator';
 
@@ -436,7 +436,7 @@ describe('CollectionService.listAlbumCategories', () => {
     categories.isAlbumInCollection.mockResolvedValue(false);
 
     await expect(service.listAlbumCategories('usuario-1', 'album-2')).rejects.toThrow(
-      CollectionAlbumNotFoundError,
+      AlbumNotInCollectionError,
     );
     expect(categories.listAlbumOptions).not.toHaveBeenCalled();
   });

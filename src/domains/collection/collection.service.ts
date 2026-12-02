@@ -18,7 +18,7 @@ import {
   PRICE_WINDOW_DAYS,
   recentPriceWindow,
 } from './collection-prices';
-import { CollectionAlbumNotFoundError } from './collection.errors';
+import { AlbumNotInCollectionError } from './collection.errors';
 import type {
   ActiveAlbum,
   AlbumMarks,
@@ -236,7 +236,7 @@ export class CollectionService implements AlbumProgressReader {
     const { id } = await this.deps.collections.findOrCreateByUserId(userId);
     const target = { collectionId: id, albumId };
     const { categories } = this.deps;
-    if (!(await categories.isAlbumInCollection(target))) throw new CollectionAlbumNotFoundError();
+    if (!(await categories.isAlbumInCollection(target))) throw new AlbumNotInCollectionError();
     return categories.listAlbumOptions(target);
   }
 

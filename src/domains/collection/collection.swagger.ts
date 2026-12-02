@@ -5,6 +5,7 @@ import { z } from '@/lib/zod';
 
 import {
   albumCategoriesQuerySchema,
+  collectionAlbumParamsSchema,
   listCollectionAlbumsQuerySchema,
   listCollectionCardsQuerySchema,
   updateCollectionPrivacySchema,
@@ -227,6 +228,26 @@ const albumsPath: RouteConfig = {
   },
 };
 
+const removeAlbumPath: RouteConfig = {
+  method: 'delete',
+  path: '/collections/me/albums/{albumId}',
+  tags,
+  security,
+  summary: 'Remove o álbum da coleção do cliente, com as marcações das cartas (CCD011)',
+  description:
+    'Exclusão lógica do vínculo (progresso zerado) e das marcações das cartas do álbum, numa transação. O álbum continua no catálogo.',
+  request: { params: collectionAlbumParamsSchema },
+  responses: {
+    204: { description: 'Álbum removido da coleção' },
+    400: { description: 'VALIDATION_ERROR: o id do álbum não é uuid' },
+    ...accessErrors,
+    404: {
+      description:
+        'COLLECTION_ALBUM_NOT_FOUND: o álbum não está na coleção ou já foi removido; COLLECTION_NOT_FOUND: a coleção foi excluída',
+    },
+  },
+};
+
 export function registerCollectionDocs(registry: OpenAPIRegistry): void {
-  [...paths, albumsPath].forEach((path) => registry.registerPath(path));
+  [...paths, albumsPath, removeAlbumPath].forEach((path) => registry.registerPath(path));
 }
