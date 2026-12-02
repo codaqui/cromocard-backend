@@ -74,7 +74,7 @@ describe('GroupMuteService.mute', () => {
     expect(state).toEqual({ mutedUntil: until.toISOString(), untilReactivated: false });
   });
 
-  it('CA2: "até eu reativar" grava a data distante do ADR-093', async () => {
+  it('CA2: "até eu reativar" grava a data distante do ADR-096', async () => {
     const { repository, service } = setup();
 
     const state = await service.mute(member, 'UNTIL_REACTIVATED');

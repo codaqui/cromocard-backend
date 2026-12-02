@@ -42,7 +42,7 @@ const paths: RouteConfig[] = [
     tags,
     security,
     request: { ...params, body: json(muteGroupBodySchema) },
-    summary: 'Silencia os avisos do grupo pelo período escolhido (CCD041, ADR-093)',
+    summary: 'Silencia os avisos do grupo pelo período escolhido (CCD041, ADR-096)',
     responses: {
       200: { description: 'Silenciado', ...json(z.object({ data: state })) },
       ...errors,
