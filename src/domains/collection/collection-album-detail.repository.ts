@@ -4,7 +4,7 @@ import type { CollectionCardStatus } from '@/generated/prisma/enums';
 import { notDeleted } from '@/shared/utils/soft-delete';
 import type { DateRange } from '@/shared/utils/time-zone';
 
-import { categorySubtree } from './collection-cards.repository';
+import { categorySubtree, escapeLike } from './collection-cards.repository';
 import { activeAlbumsOf, OWNED_STATUSES } from './collection.repository';
 
 export interface AlbumCategory {
@@ -58,7 +58,14 @@ export interface AlbumCardsPageQuery {
   priceWindow: DateRange;
 }
 
-export interface AlbumCardsFilter {
+export interface CardElements {
+  q?: string;
+  number?: string;
+  rarityId?: string;
+  languageId?: string;
+}
+
+export interface AlbumCardsFilter extends CardElements {
   status?: CollectionCardStatus;
   categoryId?: string;
 }
@@ -128,12 +135,30 @@ const withinCategory = (categoryId: string) => Prisma.sql`
       COALESCE(c.category_id, (SELECT a.category_id FROM albums a WHERE a.id = c.album_id))
         IN (${categorySubtree(categoryId)})`;
 
-function cardsWhere(albumId: string, { status, categoryId }: AlbumCardsFilter = {}): Prisma.Sql {
+const nameOrNumberLike = (q: string) => {
+  const pattern = `%${escapeLike(q)}%`;
+  return Prisma.sql`(c.name ILIKE ${pattern} OR c.number ILIKE ${pattern})`;
+};
+
+const sameNumber = (number: string) => Prisma.sql`ltrim(c.number, '0') = ltrim(${number}, '0')`;
+
+function elementConditions({ q, number, rarityId, languageId }: CardElements): Prisma.Sql[] {
+  return [
+    ...(q ? [nameOrNumberLike(q)] : []),
+    ...(number ? [sameNumber(number)] : []),
+    ...(rarityId ? [Prisma.sql`c.rarity_id = ${rarityId}::uuid`] : []),
+    ...(languageId ? [Prisma.sql`c.language_id = ${languageId}::uuid`] : []),
+  ];
+}
+
+function cardsWhere(albumId: string, filter: AlbumCardsFilter = {}): Prisma.Sql {
+  const { status, categoryId } = filter;
   const conditions = [
     Prisma.sql`c.album_id = ${albumId}::uuid`,
     visibleCardSql('c'),
     ...(status ? [statusCondition[status]] : []),
     ...(categoryId ? [withinCategory(categoryId)] : []),
+    ...elementConditions(filter),
   ];
   return Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`;
 }

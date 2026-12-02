@@ -82,7 +82,7 @@ const statusCondition: Record<CollectionCardStatus, Prisma.Sql> = {
   MISSING: Prisma.sql`(m.status IS NULL OR NOT m.status = ANY(${ownedStatuses}))`,
 };
 
-const escapeLike = (text: string) => text.replace(/[\\%_]/g, (char) => `\\${char}`);
+export const escapeLike = (text: string) => text.replace(/[\\%_]/g, (char) => `\\${char}`);
 
 export const categorySubtree = (categoryId: string) => Prisma.sql`
         WITH RECURSIVE subtree AS (

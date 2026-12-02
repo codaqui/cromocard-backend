@@ -5,6 +5,7 @@ import { CollectionAlbumNotFoundError } from './collection.errors';
 import type {
   AlbumCardCounts,
   AlbumCardRow,
+  AlbumCardsFilter,
   CollectionAlbumDetailRepository,
   CollectionAlbumOption,
   CollectionAlbumRecord,
@@ -31,6 +32,22 @@ export interface AlbumCardItem extends Omit<AlbumCardRow, 'averageCents'> {
 const toReais = (cents: number | null) =>
   cents === null ? null : (cents / CENTS_PER_REAL).toFixed(2);
 
+const filterOf = ({
+  status,
+  categoryId,
+  q,
+  number,
+  rarityId,
+  languageId,
+}: ListAlbumCardsQuery): AlbumCardsFilter => ({
+  status,
+  categoryId,
+  q,
+  number,
+  rarityId,
+  languageId,
+});
+
 const toItem = ({ averageCents, ...row }: AlbumCardRow): AlbumCardItem => ({
   ...row,
   averagePrice: toReais(averageCents),
@@ -55,7 +72,7 @@ export class CollectionAlbumDetailService {
     query: ListAlbumCardsQuery,
   ): Promise<Paginated<AlbumCardItem>> {
     const { collectionId } = await this.albumInCollection(userId, albumId);
-    const filter = { status: query.status, categoryId: query.categoryId };
+    const filter = filterOf(query);
     const page = await this.deps.albums.findCardsPage({ collectionId, albumId }, filter, {
       ...toSkipTake(query),
       priceWindow: this.priceWindow(),
