@@ -6,6 +6,11 @@ import { created, ok, okWithMeta } from '@/shared/utils/http-response';
 import type { MembershipRef } from '@/domains/community/groups/groups.types';
 import { groupParamsSchema } from '@/domains/community/groups/groups.validator';
 import type { GroupMessageReportsService } from './group-message-reports.service';
+import type { GroupMessageSearchService } from './group-message-search.service';
+import {
+  groupMessageSearchQuerySchema,
+  messageContextParamsSchema,
+} from './group-message-search.validator';
 import {
   groupMessageReportSchema,
   messageReportParamsSchema,
@@ -22,7 +27,21 @@ export class GroupMessagesController {
   constructor(
     private readonly service: GroupMessagesService,
     private readonly reports: GroupMessageReportsService,
+    private readonly searcher: GroupMessageSearchService,
   ) {}
+
+  search = async (req: Request, res: Response): Promise<void> => {
+    const query = groupMessageSearchQuerySchema.parse(req.query);
+    const { items, ...meta } = await this.searcher.search(memberOf(req), query);
+    okWithMeta(res, items, meta);
+  };
+
+  context = async (req: Request, res: Response): Promise<void> => {
+    const { id, messageId } = messageContextParamsSchema.parse(req.params);
+    const ref = { groupId: id, userId: getAuthenticatedUser(req).id };
+    const { items, ...meta } = await this.searcher.context(ref, messageId);
+    okWithMeta(res, items, meta);
+  };
 
   report = async (req: Request, res: Response): Promise<void> => {
     const { id, messageId } = messageReportParamsSchema.parse(req.params);

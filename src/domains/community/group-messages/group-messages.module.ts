@@ -7,6 +7,8 @@ import type { DomainModule } from '@/shared/types/domain-module';
 import { groupAccess } from '@/domains/community/groups/groups.module';
 import { PrismaGroupMessageReportsRepository } from './group-message-reports.repository';
 import { GroupMessageReportsService } from './group-message-reports.service';
+import { PrismaGroupMessageSearchRepository } from './group-message-search.repository';
+import { GroupMessageSearchService } from './group-message-search.service';
 import { GroupMessagesController } from './group-messages.controller';
 import { PrismaGroupMessagesRepository } from './group-messages.repository';
 import { createGroupMessagesRoutes } from './group-messages.routes';
@@ -31,7 +33,14 @@ const reportsService = new GroupMessageReportsService({
 export const groupMessagesModule: DomainModule = {
   basePath: '/groups',
   router: createGroupMessagesRoutes(
-    new GroupMessagesController(groupMessagesService, reportsService),
+    new GroupMessagesController(
+      groupMessagesService,
+      reportsService,
+      new GroupMessageSearchService(
+        new PrismaGroupMessageSearchRepository(prisma),
+        groupMessagesService,
+      ),
+    ),
   ),
   registerDocs: registerGroupMessagesDocs,
 };
