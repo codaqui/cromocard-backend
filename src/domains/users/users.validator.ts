@@ -2,7 +2,7 @@ import { z } from '@/lib/zod';
 import { paginationQuerySchema } from '@/shared/utils/pagination';
 import { isValidCpf, normalizeCpf } from '@/shared/validators/cpf';
 import { isValidPhone, normalizePhone } from '@/shared/validators/phone';
-import { reasonBodySchema, warningReasonBodySchema } from '@/shared/validators/reason';
+import { reasonBodySchema, shortReasonBodySchema } from '@/shared/validators/reason';
 import { isValidUsername, normalizeUsername } from '@/shared/validators/username';
 
 const userRoleSchema = z.enum(['CUSTOMER', 'SELLER', 'ADMIN']);
@@ -70,7 +70,7 @@ export const reasonSchema = reasonBodySchema;
 
 const reportIdSchema = z.uuid().optional();
 
-export const warnUserSchema = warningReasonBodySchema.extend({
+export const warnUserSchema = shortReasonBodySchema.extend({
   reportId: reportIdSchema,
 });
 

@@ -878,6 +878,7 @@ model Order {
   shippedAt          DateTime?   @map("shipped_at") @db.Timestamptz(6)
   deliveredAt        DateTime?   @map("delivered_at") @db.Timestamptz(6)
   releasedAt         DateTime?   @map("released_at") @db.Timestamptz(6)
+  releaseFailedAt    DateTime?   @map("release_failed_at") @db.Timestamptz(6)
   createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt          DateTime?   @map("deleted_at") @db.Timestamptz(6)
