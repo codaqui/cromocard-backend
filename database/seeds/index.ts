@@ -3,6 +3,7 @@ import { logger } from '@/config/logger';
 import { prisma } from '@/lib/prisma';
 import { createStorageProvider } from '@/providers/storage/storage.factory';
 
+import { seedAchievements } from './achievements.seed';
 import { seedAdmin } from './admin.seed';
 import { seedCatalog } from './catalog.seed';
 import { seedChat, seedChatReports } from './chat.seed';
@@ -27,6 +28,11 @@ async function seedWithSampleImages(isLocalDatabase: boolean): Promise<void> {
   await seedProfiles(prisma, images.avatarUrl);
 }
 
+async function seedProfileShowcase(): Promise<void> {
+  await seedFavorites(prisma);
+  await seedAchievements(prisma);
+}
+
 async function listingPhotosFor(isLocalDatabase: boolean): Promise<string[]> {
   return isLocalDatabase ? uploadListingPhotos(createStorageProvider()) : [];
 }
@@ -49,7 +55,7 @@ async function seed(): Promise<void> {
   await seedSellerVerifications(prisma);
   await seedMarketplace(prisma, await listingPhotosFor(options.isLocalDatabase));
   await seedChat(prisma);
-  await seedFavorites(prisma);
+  await seedProfileShowcase();
   await seedWithSampleImages(options.isLocalDatabase);
   await seedNotifications(prisma);
 
