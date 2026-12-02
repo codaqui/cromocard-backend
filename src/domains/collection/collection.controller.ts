@@ -6,6 +6,7 @@ import { ok, okWithMeta } from '@/shared/utils/http-response';
 import type { CollectionAlbumsService } from './collection-albums.service';
 import type { CollectionService } from './collection.service';
 import {
+  albumCategoriesQuerySchema,
   listCollectionAlbumsQuerySchema,
   listCollectionCardsQuerySchema,
 } from './collection.validator';
@@ -29,5 +30,10 @@ export class CollectionController {
   listAlbums = async (req: Request, res: Response): Promise<void> => {
     const { sort } = listCollectionAlbumsQuerySchema.parse(req.query);
     ok(res, await this.albums.listAlbums(getAuthenticatedUser(req).id, sort));
+  };
+
+  listAlbumCategories = async (req: Request, res: Response): Promise<void> => {
+    const { albumId } = albumCategoriesQuerySchema.parse(req.query);
+    ok(res, await this.service.listAlbumCategories(getAuthenticatedUser(req).id, albumId));
   };
 }
