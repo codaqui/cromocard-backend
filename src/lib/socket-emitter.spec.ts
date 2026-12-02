@@ -77,6 +77,19 @@ describe('PostgresSocketEmitter', () => {
     expect(payload.data.opts.rooms).toEqual(['user:ana', 'user:bruno']);
   });
 
+  it('tira os sockets das rooms com o SOCKETS_LEAVE do adapter', async () => {
+    const { client, queries } = recordingClient();
+
+    await new PostgresSocketEmitter(client).in('user:ana').socketsLeave('group:g1');
+
+    expect(JSON.parse(String(queries[0]?.values[1]))).toEqual({
+      uid: 'emitter',
+      nsp: '/',
+      type: 5,
+      data: { opts: { rooms: ['user:ana'], except: [] }, rooms: ['group:g1'] },
+    });
+  });
+
   it('recusa evento acima do limite do pg_notify, sem consultar o banco', async () => {
     const { client, queries } = recordingClient();
 
@@ -106,7 +119,7 @@ describe('socketEmitter', () => {
   });
 
   it('no ws, usa o próprio io registrado, sem abrir pool (ADR-075, item 2)', () => {
-    const io = { to: () => ({ emit: () => true }) };
+    const io = { to: () => ({ emit: () => true }), in: () => ({ socketsLeave: () => undefined }) };
 
     useSocketEmitter(io);
 
@@ -114,7 +127,10 @@ describe('socketEmitter', () => {
   });
 
   it('volta a criar o emitter do pg_notify depois de fechado', async () => {
-    useSocketEmitter({ to: () => ({ emit: () => true }) });
+    useSocketEmitter({
+      to: () => ({ emit: () => true }),
+      in: () => ({ socketsLeave: () => undefined }),
+    });
 
     await closeSocketEmitter();
 
