@@ -13,6 +13,7 @@ import { InMemoryMailProvider } from '@/providers/mail/memory.mail-provider';
 import {
   AccountDeletedError,
   AccountSuspendedError,
+  CurrentPasswordIncorrectError,
   DeletedAccountEmailError,
   EmailAlreadyRegisteredError,
   EmailNotVerifiedError,
@@ -21,7 +22,9 @@ import {
   InvalidRefreshTokenError,
   InvalidResetTokenError,
   InvalidVerificationTokenError,
+  PasswordNotSetError,
   RefreshTokenReusedError,
+  SamePasswordError,
 } from './auth.errors';
 import type {
   AuthRepository,
@@ -106,9 +109,10 @@ class InMemoryAuthRepository implements AuthRepository {
     return Promise.resolve(before - this.tokens.length);
   }
 
-  revokeAllRefreshTokens(userId: string): Promise<void> {
+  revokeAllRefreshTokens(userId: string, _tx?: Transaction, keepTokenHash?: string): Promise<void> {
     this.tokens
       .filter((token) => token.userId === userId && !token.revokedAt)
+      .filter((token) => token.tokenHash !== keepTokenHash)
       .forEach((token) => (token.revokedAt = new Date()));
     return Promise.resolve();
   }
@@ -832,6 +836,114 @@ describe('AuthService', () => {
       await service.resetPassword({ token, password: 'Nova@Senha12' });
 
       await expect(verifyPassword(account.passwordHash ?? '', 'Nova@Senha12')).resolves.toBe(true);
+    });
+  });
+
+  describe('changePassword', () => {
+    const NEW_PASSWORD = 'Nova@Senha12';
+    const change = (overrides = {}) => ({
+      currentPassword: PASSWORD,
+      newPassword: NEW_PASSWORD,
+      confirmPassword: NEW_PASSWORD,
+      ...overrides,
+    });
+
+    function openSession(userId: string, tokenHash: string) {
+      authRepository.tokens.push({
+        id: tokenHash,
+        userId,
+        tokenHash,
+        expiresAt: new Date(Date.now() + 60_000),
+        revokedAt: null,
+      });
+    }
+
+    it('CA3: grava só o hash da nova senha, mantém a sessão atual e revoga as outras (L6)', async () => {
+      const account = buildAccount();
+      users.accounts = [account];
+      openSession(account.id, hashOpaqueToken('refresh-atual'));
+      openSession(account.id, 'outra-sessao');
+
+      await service.changePassword(account.id, {
+        ...change(),
+        currentRefreshToken: 'refresh-atual',
+      });
+
+      expect(account.passwordHash).not.toBe(NEW_PASSWORD);
+      await expect(verifyPassword(account.passwordHash ?? '', NEW_PASSWORD)).resolves.toBe(true);
+      const [current, other] = authRepository.tokens;
+      expect(current?.revokedAt).toBeNull();
+      expect(other?.revokedAt).toBeInstanceOf(Date);
+      expect(mailer.sent).toHaveLength(0);
+    });
+
+    it('CA3: o login seguinte só funciona com a senha nova', async () => {
+      const account = buildAccount();
+      users.accounts = [account];
+
+      await service.changePassword(account.id, change());
+
+      await expect(login()).rejects.toBeInstanceOf(InvalidCredentialsError);
+      await expect(login({ password: NEW_PASSWORD })).resolves.toHaveProperty('accessToken');
+    }, 15_000);
+
+    it('sem o cookie da sessão, revoga todas', async () => {
+      const account = buildAccount();
+      users.accounts = [account];
+      openSession(account.id, 'sessao');
+
+      await service.changePassword(account.id, change());
+
+      expect(authRepository.tokens[0]?.revokedAt).toBeInstanceOf(Date);
+    });
+
+    it('CA4: senha atual errada não muda a senha', async () => {
+      const account = buildAccount();
+      users.accounts = [account];
+
+      await expect(
+        service.changePassword(account.id, change({ currentPassword: 'Errada@123' })),
+      ).rejects.toBeInstanceOf(CurrentPasswordIncorrectError);
+      expect(account.passwordHash).toBe(passwordHash);
+    });
+
+    it('L10: nova senha igual à atual é recusada', async () => {
+      const account = buildAccount();
+      users.accounts = [account];
+
+      await expect(
+        service.changePassword(account.id, change({ newPassword: PASSWORD })),
+      ).rejects.toBeInstanceOf(SamePasswordError);
+      expect(account.passwordHash).toBe(passwordHash);
+    });
+
+    it('L7: conta só Google não tem senha para alterar', async () => {
+      const account = buildAccount({ passwordHash: null, googleId: 'google-sub' });
+      users.accounts = [account];
+
+      await expect(service.changePassword(account.id, change())).rejects.toBeInstanceOf(
+        PasswordNotSetError,
+      );
+      expect(account.passwordHash).toBeNull();
+    });
+  });
+
+  describe('getPasswordStatus', () => {
+    it('diz que a conta com senha tem senha', async () => {
+      const account = buildAccount();
+      users.accounts = [account];
+
+      await expect(service.getPasswordStatus(account.id)).resolves.toEqual({ hasPassword: true });
+    });
+
+    it('L7: a conta só Google e a conta inexistente não têm senha', async () => {
+      const account = buildAccount({ passwordHash: null });
+      users.accounts = [account];
+
+      await expect(service.getPasswordStatus(account.id)).resolves.toEqual({ hasPassword: false });
+      await expect(service.getPasswordStatus('nao-existe')).resolves.toEqual({
+        hasPassword: false,
+      });
     });
   });
 
