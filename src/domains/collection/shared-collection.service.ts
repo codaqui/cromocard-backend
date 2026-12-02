@@ -23,7 +23,7 @@ import type { CollectionRepository } from './collection.repository';
 export interface SharedCollectionServiceDeps {
   sharing: Pick<CollectionSharingRepository, 'findPublicOwner'>;
   collections: Pick<CollectionRepository, 'countMarksByAlbum'>;
-  albums: CollectionAlbumsRepository;
+  albums: Pick<CollectionAlbumsRepository, 'findAlbums'>;
   cards: Pick<CollectionCardsRepository, 'findPage'>;
   now: () => Date;
 }
