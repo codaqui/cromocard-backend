@@ -39,12 +39,6 @@ export const listCollectionAlbumsQuerySchema = z.object({
 
 export type AlbumsSort = (typeof ALBUMS_SORTS)[number];
 
-export const updateCollectionSchema = z.object({
-  isPublic: z.boolean({ error: 'Informe se a coleção é pública.' }),
-});
-
-export type UpdateCollectionInput = z.infer<typeof updateCollectionSchema>;
-
 export const sharedCollectionParamsSchema = z.object({
   username: z.string().transform(normalizeUsername),
 });
@@ -68,6 +62,12 @@ export type SharedAlbumCardsQuery = z.infer<typeof sharedAlbumCardsQuerySchema>;
 export const collectionAlbumParamsSchema = z.object({
   albumId: z.uuid({ error: 'Informe um álbum válido.' }),
 });
+
+export const updateCollectionPrivacySchema = z.object({
+  isPublic: z.boolean({ error: 'Informe se a coleção é pública.' }),
+});
+
+export type UpdateCollectionPrivacyInput = z.infer<typeof updateCollectionPrivacySchema>;
 
 export const albumCategoriesQuerySchema = z.object({
   albumId: z.uuid({ error: 'Informe um álbum válido.' }),
