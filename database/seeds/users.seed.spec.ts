@@ -56,7 +56,8 @@ describe('seedProfiles', () => {
     await seedProfiles(shared.prisma);
 
     expect(local.rowOf('ana')?.avatarUrl).toBe(AVATAR_URL);
-    expect(local.rowOf('elisa')?.avatarUrl).toBeNull();
+    expect(local.rowOf('elisa')?.avatarUrl).toBe(AVATAR_URL);
+    expect(local.rowOf('gabriela')?.avatarUrl).toBeNull();
     expect(shared.rowOf('ana')?.avatarUrl).toBeNull();
   });
 
