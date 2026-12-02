@@ -1,5 +1,6 @@
-import { ConflictError, NotFoundError, ValidationError } from '@/shared/errors/http-errors';
 import { AppError } from '@/shared/errors/app-error';
+import { ConflictError, NotFoundError, ValidationError } from '@/shared/errors/http-errors';
+import { ReportAlreadyPendingError as PendingReportError } from '@/shared/reports/pending-report';
 
 import { MAX_EVIDENCES } from './contact-moderation.validator';
 
@@ -25,9 +26,9 @@ export class BlockNotFoundError extends NotFoundError {
   }
 }
 
-export class ReportAlreadyPendingError extends ConflictError {
+export class ReportAlreadyPendingError extends PendingReportError {
   constructor() {
-    super('Você já denunciou este contato. A moderação está analisando.', 'REPORT_ALREADY_PENDING');
+    super('Você já denunciou este contato. A moderação está analisando.');
   }
 }
 
