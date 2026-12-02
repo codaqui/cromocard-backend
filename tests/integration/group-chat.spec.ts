@@ -324,7 +324,7 @@ describe('falha ao gravar', () => {
     failingServer = createSocketServer(server, {
       handlers: [
         createGroupChatSocketHandlers({
-          joinRoom: () => Promise.resolve(),
+          assertCanRead: () => Promise.resolve(),
           send: () => Promise.reject(new Error('banco fora do ar')),
         }),
       ],

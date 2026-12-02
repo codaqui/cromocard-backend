@@ -4,7 +4,7 @@ import type { AppSocket, AppSocketServer, SocketHandlers } from '@/socket/socket
 import type { GroupMessagesService } from './group-messages.service';
 import { groupRoomSchema, sendGroupMessageSchema } from './group-messages.validator';
 
-export type GroupChatSocketService = Pick<GroupMessagesService, 'joinRoom' | 'send'>;
+export type GroupChatSocketService = Pick<GroupMessagesService, 'assertCanRead' | 'send'>;
 
 export const groupRoom = (groupId: string) => `group:${groupId}`;
 
@@ -14,7 +14,7 @@ function registerRooms(socket: AppSocket, service: GroupChatSocketService) {
     'group:join',
     withAck(async (payload: unknown) => {
       const { groupId } = groupRoomSchema.parse(payload);
-      await service.joinRoom({ groupId, userId });
+      await service.assertCanRead({ groupId, userId });
       await socket.join(groupRoom(groupId));
       return { groupId };
     }),

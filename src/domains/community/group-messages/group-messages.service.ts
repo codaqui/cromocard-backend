@@ -45,7 +45,7 @@ export class GroupMessagesService {
     return this.deps.repository.listMessages(ref.groupId, query);
   }
 
-  async joinRoom(ref: MembershipRef): Promise<void> {
+  async assertCanRead(ref: MembershipRef): Promise<void> {
     await this.chatOf(ref);
   }
 
