@@ -6,10 +6,19 @@
     "description": "Grupo para completar o álbum da Copa trocando repetidas.",
     "accessType": "OPEN",
     "members": [
-      { "user": "ana", "role": "ADMIN" },
-      { "user": "bruno" },
-      { "user": "carla" },
-      { "user": "diego" }
+      {
+        "user": "ana",
+        "role": "ADMIN"
+      },
+      {
+        "user": "bruno"
+      },
+      {
+        "user": "carla"
+      },
+      {
+        "user": "diego"
+      }
     ]
   },
   {
@@ -19,11 +28,39 @@
     "description": "Colecionadores de cartas Pokémon antigas.",
     "accessType": "CLOSED",
     "members": [
-      { "user": "bruno", "role": "ADMIN" },
-      { "user": "elisa" },
-      { "user": "ana", "mutedDays": 7 }
+      {
+        "user": "bruno",
+        "role": "ADMIN"
+      },
+      {
+        "user": "elisa"
+      },
+      {
+        "user": "diego",
+        "role": "ADMIN"
+      },
+      {
+        "user": "fabio"
+      },
+      {
+        "user": "ana",
+        "mutedDays": 7
+      }
     ],
-    "joinRequests": [{ "user": "carla" }]
+    "joinRequests": [
+      {
+        "user": "carla"
+      },
+      {
+        "user": "helena"
+      },
+      {
+        "user": "igor"
+      },
+      {
+        "user": "rodrigo"
+      }
+    ]
   },
   {
     "key": "veteranos-magic",
@@ -31,6 +68,14 @@
     "name": "Veteranos do Magic",
     "accessType": "OPEN",
     "status": "SUSPENDED",
-    "members": [{ "user": "diego", "role": "ADMIN" }, { "user": "ana" }]
+    "members": [
+      {
+        "user": "diego",
+        "role": "ADMIN"
+      },
+      {
+        "user": "ana"
+      }
+    ]
   }
 ]

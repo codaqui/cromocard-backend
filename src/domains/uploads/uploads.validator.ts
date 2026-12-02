@@ -1,5 +1,4 @@
 import { z } from '@/lib/zod';
-import type { UserRole } from '@/shared/types/authenticated-user';
 
 export const MAX_UPLOAD_SIZE_IN_MEGABYTES = 4;
 export const MAX_UPLOAD_SIZE_IN_BYTES = MAX_UPLOAD_SIZE_IN_MEGABYTES * 1024 * 1024;
@@ -13,16 +12,24 @@ export const UPLOAD_FOLDERS = [
   'banners',
   'listings',
   'avatars',
+  'groups',
   'requests',
 ] as const;
 export const AVATAR_FOLDER = 'avatars';
 
-/** Pastas de quem não é administrador: anúncios e logo da loja do vendedor e fotos das solicitações de catálogo (ADR-087). */
-export const UPLOAD_FOLDERS_BY_ROLE: Record<Exclude<UserRole, 'ADMIN'>, readonly UploadFolder[]> = {
-  SELLER: ['listings', 'avatars', 'requests'],
-  CUSTOMER: ['requests'],
-};
-export const OWNER_SCOPED_FOLDERS: readonly UploadFolder[] = ['listings', 'avatars', 'requests'];
+export const CUSTOMER_UPLOAD_FOLDERS: readonly UploadFolder[] = ['groups', 'requests'];
+export const SELLER_UPLOAD_FOLDERS: readonly UploadFolder[] = [
+  'listings',
+  'avatars',
+  'groups',
+  'requests',
+];
+export const OWNER_SCOPED_FOLDERS: readonly UploadFolder[] = [
+  'listings',
+  'avatars',
+  'groups',
+  'requests',
+];
 
 export const uploadImageBodySchema = z.object({
   folder: z.enum(UPLOAD_FOLDERS),
