@@ -225,6 +225,30 @@ describe('CollectionAlbumDetailService.listCards', () => {
     ]);
   });
 
+  it('CCD037 R4: repassa os elementos da carta junto com a aba e a seleção', async () => {
+    const { service, pageCalls } = serviceWith([card({})]);
+
+    await service.listCards(ELISA, 'copa', {
+      page: 1,
+      pageSize: 24,
+      status: 'OWNED',
+      categoryId: 'brasil',
+      q: 'mess',
+      number: '10',
+      rarityId: 'rara',
+      languageId: 'pt',
+    });
+
+    expect(pageCalls[0]?.filter).toEqual({
+      status: 'OWNED',
+      categoryId: 'brasil',
+      q: 'mess',
+      number: '10',
+      rarityId: 'rara',
+      languageId: 'pt',
+    });
+  });
+
   it('CA5: álbum sem cartas publicadas devolve a lista vazia', async () => {
     const { service } = serviceWith([]);
 

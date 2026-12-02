@@ -32,6 +32,38 @@ describe('listAlbumCardsQuerySchema', () => {
     );
   });
 
+  it('CCD037 R2: aceita nome, número, raridade e idioma, sem o # do número', () => {
+    const rarityId = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+    const languageId = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c';
+
+    expect(parse({ q: ' messi ', number: '#10', rarityId, languageId }).data).toMatchObject({
+      q: 'messi',
+      number: '10',
+      rarityId,
+      languageId,
+    });
+  });
+
+  it('CCD037 R2: texto e número em branco contam como não informados', () => {
+    expect(parse({ q: '   ', number: '#' }).data).toEqual({ page: 1, pageSize: 24 });
+  });
+
+  it('CCD037 CA4: recusa raridade e idioma fora da lista e textos longos demais', () => {
+    const issues = parse({
+      rarityId: 'lendaria',
+      languageId: 'pt-BR',
+      q: 'x'.repeat(61),
+      number: '1'.repeat(21),
+    }).error?.issues.map(({ message }) => message);
+
+    expect(issues).toEqual([
+      'Busque com até 60 caracteres.',
+      'Informe um número de até 20 caracteres.',
+      'Escolha uma raridade da lista.',
+      'Escolha um idioma da lista.',
+    ]);
+  });
+
   it('VALIDATION_ERROR: recusa uma aba que não existe', () => {
     expect(parse({ status: 'VENDIDA' }).error?.issues[0]?.message).toBe(
       'Escolha possuo, faltante ou repetida.',
