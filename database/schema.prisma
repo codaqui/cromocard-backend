@@ -100,6 +100,7 @@ model User {
   sales                           Order[]                   @relation("OrderSeller")
   favorites                       Favorite[]
   collection                      Collection?
+  achievements                    UserAchievement[]
 
   @@unique([oauthProvider, oauthId], map: "users_oauth_provider_oauth_id_key")
   @@map("users")
@@ -142,6 +143,35 @@ model Address {
   orders              Order[]
 
   @@map("addresses")
+}
+
+model Achievement {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name        String    @unique @db.VarChar(90)
+  description String    @db.VarChar(255)
+  iconUrl     String?   @map("icon_url") @db.VarChar(255)
+  criteria    String    @db.VarChar(255)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  userAchievements UserAchievement[]
+
+  @@map("achievements")
+}
+
+model UserAchievement {
+  userId        String    @map("user_id") @db.Uuid
+  achievementId String    @map("achievement_id") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_user_achievements_user_id")
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_user_achievements_achievement_id")
+
+  @@id([userId, achievementId])
+  @@map("user_achievements")
 }
 
 model PasswordResetToken {
