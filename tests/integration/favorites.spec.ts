@@ -450,7 +450,7 @@ describe('Favoritar álbum (CCD055)', () => {
     expect(copa?.progress).toEqual({ ownedCards: 3, totalCards: 54, percentage: 5.56 });
   });
 
-  it('a busca nos álbuns ignora maiúsculas e acentos, e a paginação divide a lista', async () => {
+  it('CA12 e CA14: a busca nos álbuns ignora maiúsculas e acentos, e a paginação divide a lista', async () => {
     const [byAccent, byCase, wildcard, secondPage] = await Promise.all([
       listAlbums({ q: 'pokemon evolutions' }),
       listAlbums({ q: 'COPA' }),
@@ -479,7 +479,7 @@ describe('Favoritar álbum (CCD055)', () => {
     expect(await prisma.collection.count({ where: { userId: newcomer.id } })).toBe(0);
   });
 
-  it('o álbum que fica inativo ou é excluído depois de favoritado sai da lista e do resumo', async () => {
+  it('CA11: o álbum que fica inativo ou é excluído depois de favoritado sai da lista e do resumo', async () => {
     await prisma.favorite.createMany({
       data: [albumIds.inactive, albumIds.deleted].map((albumId) => ({
         userId: collector.id,
@@ -493,5 +493,19 @@ describe('Favoritar álbum (CCD055)', () => {
     expect(titlesOf(res)).toHaveLength(2);
     expect(summary).toEqual({ cards: 0, albums: 2, groups: 0, total: 2 });
     expect(await summaryOf(newcomer.token)).toEqual({ cards: 0, albums: 1, groups: 0, total: 1 });
+  });
+
+  it('CA3 e CA10: remover e favoritar de novo grava outra linha e o álbum volta ao topo', async () => {
+    const albumId = await createAlbum('Destinos Brilhantes');
+    await favoriteAlbum(albumId);
+    await request(app).delete(`${FAVORITES}/albums/${albumId}`).set(as(collector.token));
+
+    const res = await favoriteAlbum(albumId);
+
+    expect(dataOf(res)).toEqual({ favorited: true });
+    const rows = await prisma.favorite.findMany({ where: { userId: collector.id, albumId } });
+    expect(rows).toHaveLength(2);
+    expect(rows.filter(({ deletedAt }) => deletedAt === null)).toHaveLength(1);
+    expect(titlesOf(await listAlbums())[0]).toBe(`Destinos Brilhantes ${MARKER}`);
   });
 });
