@@ -212,7 +212,7 @@ export class PrismaCollectionAlbumDetailRepository implements CollectionAlbumDet
   /** As cartas possuídas (e as repetidas) do álbum, cada uma uma vez, para o valor estimado (CCD019 L10). */
   async findOwnedCardIds({ collectionId, albumId }: AlbumScope): Promise<string[]> {
     const rows = await this.prisma.$queryRaw<{ cardId: string }[]>`
-      SELECT c.id::text AS "cardId" ${markingJoin(collectionId)} ${cardsWhere(albumId, 'OWNED')}`;
+      SELECT c.id::text AS "cardId" ${markingJoin(collectionId)} ${cardsWhere(albumId, { status: 'OWNED' })}`;
     return rows.map(({ cardId }) => cardId);
   }
 
