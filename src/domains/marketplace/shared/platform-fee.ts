@@ -1,4 +1,4 @@
-const PLATFORM_FEE_PERCENT = 5n;
+export const PLATFORM_FEE_PERCENT = 5n;
 const PERCENT_BASE = 100n;
 const CENTS_PER_REAL = 100n;
 const DECIMAL_AMOUNT = /^(\d+)(?:\.(\d{1,2}))?$/;

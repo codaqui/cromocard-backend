@@ -22,7 +22,7 @@ export class InvalidImageTypeError extends ValidationError {
 
 export class UploadFolderForbiddenError extends ForbiddenError {
   constructor() {
-    super('Vendedores só enviam fotos de anúncio');
+    super('Sua conta não envia imagens para esta pasta');
   }
 }
 

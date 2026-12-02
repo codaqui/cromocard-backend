@@ -18,7 +18,11 @@
     "name": "Mestres Pokémon",
     "description": "Colecionadores de cartas Pokémon antigas.",
     "accessType": "CLOSED",
-    "members": [{ "user": "bruno", "role": "ADMIN" }, { "user": "elisa" }]
+    "members": [
+      { "user": "bruno", "role": "ADMIN" },
+      { "user": "elisa" },
+      { "user": "ana", "mutedDays": 7 }
+    ]
   },
   {
     "key": "veteranos-magic",
@@ -26,6 +30,6 @@
     "name": "Veteranos do Magic",
     "accessType": "OPEN",
     "status": "SUSPENDED",
-    "members": [{ "user": "diego", "role": "ADMIN" }]
+    "members": [{ "user": "diego", "role": "ADMIN" }, { "user": "ana" }]
   }
 ]
