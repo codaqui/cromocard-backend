@@ -12,7 +12,9 @@ import { InMemoryMailProvider } from '@/providers/mail/memory.mail-provider';
 
 import {
   AccountDeletedError,
+  AccountNotDeletedError,
   AccountSuspendedError,
+  CurrentPasswordIncorrectError,
   DeletedAccountEmailError,
   EmailAlreadyRegisteredError,
   EmailNotVerifiedError,
@@ -21,7 +23,9 @@ import {
   InvalidRefreshTokenError,
   InvalidResetTokenError,
   InvalidVerificationTokenError,
+  PasswordNotSetError,
   RefreshTokenReusedError,
+  SamePasswordError,
 } from './auth.errors';
 import type {
   AuthRepository,
@@ -106,9 +110,10 @@ class InMemoryAuthRepository implements AuthRepository {
     return Promise.resolve(before - this.tokens.length);
   }
 
-  revokeAllRefreshTokens(userId: string): Promise<void> {
+  revokeAllRefreshTokens(userId: string, _tx?: Transaction, keepTokenHash?: string): Promise<void> {
     this.tokens
       .filter((token) => token.userId === userId && !token.revokedAt)
+      .filter((token) => token.tokenHash !== keepTokenHash)
       .forEach((token) => (token.revokedAt = new Date()));
     return Promise.resolve();
   }
@@ -151,6 +156,12 @@ class InMemoryUsers implements AuthUsers {
     const account = buildAccount({ name, email, passwordHash, role, emailVerified: false });
     this.accounts.push(account);
     return Promise.resolve(account);
+  }
+
+  restore(id: string): Promise<void> {
+    const account = this.accounts.find((stored) => stored.id === id);
+    if (account) account.deletedAt = null;
+    return Promise.resolve();
   }
 
   markEmailVerified(id: string): Promise<void> {
@@ -436,6 +447,75 @@ describe('AuthService', () => {
       const session = await loginWithGoogle();
 
       expect(users.recordedLogins).toEqual([{ id: session.user.id, ipAddress: context.ipAddress }]);
+    });
+  });
+
+  describe('restore (CCD052)', () => {
+    const deletedAt = new Date('2026-11-30T12:00:00Z');
+    const byPassword = { login: 'ana@cromocard.dev', password: PASSWORD, rememberMe: false };
+    const byGoogle = { idToken: 'id-token-valido', rememberMe: true };
+
+    it('CA6: reativa a conta excluída pela senha e já inicia a sessão', async () => {
+      const account = buildAccount({ deletedAt });
+      users.accounts = [account];
+
+      const session = await service.restore(byPassword, context);
+
+      expect(account.deletedAt).toBeNull();
+      expect(session.user).toEqual({ id: account.id, name: account.name, role: 'CUSTOMER' });
+      expect(authRepository.tokens).toHaveLength(1);
+      expect(users.recordedLogins).toEqual([{ id: account.id, ipAddress: context.ipAddress }]);
+    });
+
+    it('L7: reativa a conta Google com o id_token do Google', async () => {
+      const account = buildAccount({ deletedAt, passwordHash: null, googleId: 'google-sub' });
+      users.accounts = [account];
+
+      const session = await service.restore(byGoogle, context);
+
+      expect(account.deletedAt).toBeNull();
+      expect(session.persistent).toBe(true);
+    });
+
+    it('recusa senha errada com a mensagem genérica, sem reativar', async () => {
+      const account = buildAccount({ deletedAt });
+      users.accounts = [account];
+
+      await expect(
+        service.restore({ ...byPassword, password: 'Senha@Errada1' }, context),
+      ).rejects.toBeInstanceOf(InvalidCredentialsError);
+      expect(account.deletedAt).toBe(deletedAt);
+    });
+
+    it('recusa id_token inválido do Google', async () => {
+      await expect(
+        service.restore({ idToken: 'outro', rememberMe: false }, context),
+      ).rejects.toBeInstanceOf(InvalidGoogleTokenError);
+    });
+
+    it('recusa o Google sem conta vinculada com a mensagem genérica', async () => {
+      await expect(service.restore(byGoogle, context)).rejects.toBeInstanceOf(
+        InvalidCredentialsError,
+      );
+    });
+
+    it('responde 409 ACCOUNT_NOT_DELETED para conta ativa', async () => {
+      users.accounts = [buildAccount()];
+
+      await expect(service.restore(byPassword, context)).rejects.toBeInstanceOf(
+        AccountNotDeletedError,
+      );
+    });
+
+    it('mantém as checagens do login: conta suspensa não reativa', async () => {
+      const account = buildAccount({ deletedAt, status: 'SUSPENDED' });
+      users.accounts = [account];
+
+      await expect(service.restore(byPassword, context)).rejects.toBeInstanceOf(
+        AccountSuspendedError,
+      );
+      expect(account.deletedAt).toBe(deletedAt);
+      expect(authRepository.tokens).toHaveLength(0);
     });
   });
 
@@ -832,6 +912,114 @@ describe('AuthService', () => {
       await service.resetPassword({ token, password: 'Nova@Senha12' });
 
       await expect(verifyPassword(account.passwordHash ?? '', 'Nova@Senha12')).resolves.toBe(true);
+    });
+  });
+
+  describe('changePassword', () => {
+    const NEW_PASSWORD = 'Nova@Senha12';
+    const change = (overrides = {}) => ({
+      currentPassword: PASSWORD,
+      newPassword: NEW_PASSWORD,
+      confirmPassword: NEW_PASSWORD,
+      ...overrides,
+    });
+
+    function openSession(userId: string, tokenHash: string) {
+      authRepository.tokens.push({
+        id: tokenHash,
+        userId,
+        tokenHash,
+        expiresAt: new Date(Date.now() + 60_000),
+        revokedAt: null,
+      });
+    }
+
+    it('CA3: grava só o hash da nova senha, mantém a sessão atual e revoga as outras (L6)', async () => {
+      const account = buildAccount();
+      users.accounts = [account];
+      openSession(account.id, hashOpaqueToken('refresh-atual'));
+      openSession(account.id, 'outra-sessao');
+
+      await service.changePassword(account.id, {
+        ...change(),
+        currentRefreshToken: 'refresh-atual',
+      });
+
+      expect(account.passwordHash).not.toBe(NEW_PASSWORD);
+      await expect(verifyPassword(account.passwordHash ?? '', NEW_PASSWORD)).resolves.toBe(true);
+      const [current, other] = authRepository.tokens;
+      expect(current?.revokedAt).toBeNull();
+      expect(other?.revokedAt).toBeInstanceOf(Date);
+      expect(mailer.sent).toHaveLength(0);
+    });
+
+    it('CA3: o login seguinte só funciona com a senha nova', async () => {
+      const account = buildAccount();
+      users.accounts = [account];
+
+      await service.changePassword(account.id, change());
+
+      await expect(login()).rejects.toBeInstanceOf(InvalidCredentialsError);
+      await expect(login({ password: NEW_PASSWORD })).resolves.toHaveProperty('accessToken');
+    }, 15_000);
+
+    it('sem o cookie da sessão, revoga todas', async () => {
+      const account = buildAccount();
+      users.accounts = [account];
+      openSession(account.id, 'sessao');
+
+      await service.changePassword(account.id, change());
+
+      expect(authRepository.tokens[0]?.revokedAt).toBeInstanceOf(Date);
+    });
+
+    it('CA4: senha atual errada não muda a senha', async () => {
+      const account = buildAccount();
+      users.accounts = [account];
+
+      await expect(
+        service.changePassword(account.id, change({ currentPassword: 'Errada@123' })),
+      ).rejects.toBeInstanceOf(CurrentPasswordIncorrectError);
+      expect(account.passwordHash).toBe(passwordHash);
+    });
+
+    it('L10: nova senha igual à atual é recusada', async () => {
+      const account = buildAccount();
+      users.accounts = [account];
+
+      await expect(
+        service.changePassword(account.id, change({ newPassword: PASSWORD })),
+      ).rejects.toBeInstanceOf(SamePasswordError);
+      expect(account.passwordHash).toBe(passwordHash);
+    });
+
+    it('L7: conta só Google não tem senha para alterar', async () => {
+      const account = buildAccount({ passwordHash: null, googleId: 'google-sub' });
+      users.accounts = [account];
+
+      await expect(service.changePassword(account.id, change())).rejects.toBeInstanceOf(
+        PasswordNotSetError,
+      );
+      expect(account.passwordHash).toBeNull();
+    });
+  });
+
+  describe('getPasswordStatus', () => {
+    it('diz que a conta com senha tem senha', async () => {
+      const account = buildAccount();
+      users.accounts = [account];
+
+      await expect(service.getPasswordStatus(account.id)).resolves.toEqual({ hasPassword: true });
+    });
+
+    it('L7: a conta só Google e a conta inexistente não têm senha', async () => {
+      const account = buildAccount({ passwordHash: null });
+      users.accounts = [account];
+
+      await expect(service.getPasswordStatus(account.id)).resolves.toEqual({ hasPassword: false });
+      await expect(service.getPasswordStatus('nao-existe')).resolves.toEqual({
+        hasPassword: false,
+      });
     });
   });
 

@@ -6,6 +6,8 @@ import { CollectionAlbumsService } from './collection-albums.service';
 import { PrismaCollectionCardsRepository } from './collection-cards.repository';
 import { PrismaCollectionCategoriesRepository } from './collection-categories.repository';
 import { PrismaCollectionPrices } from './collection-prices.repository';
+import { PrismaCollectionPrivacyRepository } from './collection-privacy.repository';
+import { CollectionPrivacyService } from './collection-privacy.service';
 import { CollectionSharingController } from './collection-sharing.controller';
 import { PrismaCollectionSharingRepository } from './collection-sharing.repository';
 import { CollectionSharingService } from './collection-sharing.service';
@@ -23,9 +25,13 @@ const sharing = new PrismaCollectionSharingRepository(prisma);
 const prices = new PrismaCollectionPrices(prisma);
 const now = () => new Date();
 
-const categories = new PrismaCollectionCategoriesRepository(prisma);
-
-const collectionService = new CollectionService({ collections, cards, categories, prices, now });
+const collectionService = new CollectionService({
+  collections,
+  cards,
+  categories: new PrismaCollectionCategoriesRepository(prisma),
+  prices,
+  now,
+});
 
 const collectionAlbumsService = new CollectionAlbumsService({ collections, albums, prices, now });
 
@@ -34,12 +40,16 @@ const sharingController = new CollectionSharingController(
   new SharedCollectionService({ sharing, collections, albums, cards, now }),
 );
 
-export { collectionService };
+const collectionPrivacyService = new CollectionPrivacyService(
+  new PrismaCollectionPrivacyRepository(prisma),
+);
+
+export { collectionPrivacyService, collectionService };
 
 export const collectionModule: DomainModule = {
   basePath: '/collections',
   router: createCollectionRoutes(
-    new CollectionController(collectionService, collectionAlbumsService),
+    new CollectionController(collectionService, collectionAlbumsService, collectionPrivacyService),
     sharingController,
   ),
   registerDocs: registerCollectionDocs,

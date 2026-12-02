@@ -132,6 +132,17 @@ describe('UploadsService', () => {
     expect(storage.files).toHaveLength(0);
   });
 
+  it('CCD091 CA3: o vendedor guarda o logo da loja na própria pasta, dentro de avatars', async () => {
+    const result = await service.uploadImage({
+      folder: 'avatars',
+      content: pngImage(),
+      uploaderId: 'seller-1',
+      uploaderRole: 'SELLER',
+    });
+
+    expect(result.key).toMatch(/^avatars\/seller-1\/[0-9a-f-]{36}\.png$/);
+  });
+
   it('recusa o vendedor em outra pasta sem guardar o arquivo', async () => {
     const upload = {
       folder: 'cards' as const,
@@ -176,6 +187,20 @@ describe('UploadsService', () => {
         uploaderRole: 'ADMIN',
       }),
     ).rejects.toThrow(InvalidImageTypeError);
+    expect(storage.files).toHaveLength(0);
+  });
+
+  it('CCD048 CA5: guarda a foto do perfil na pasta avatars do dono, sem tamanho mínimo', async () => {
+    const result = await service.uploadAvatar('ana', jpegImage());
+
+    expect(result.key).toMatch(/^avatars\/ana\/[0-9a-f-]+\.jpg$/);
+    expect(storage.files[0]?.contentType).toBe('image/jpeg');
+  });
+
+  it('CCD048 CA5: recusa um GIF na foto do perfil sem guardar o arquivo', async () => {
+    const gif = Buffer.from('GIF89a');
+
+    await expect(service.uploadAvatar('ana', gif)).rejects.toThrow(InvalidImageTypeError);
     expect(storage.files).toHaveLength(0);
   });
 });

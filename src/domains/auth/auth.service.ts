@@ -3,7 +3,7 @@ import type { GoogleIdTokenVerifier, GoogleProfile } from '@/lib/google';
 import type { GoogleLink } from '@/domains/users/users.service';
 import { signAccessToken, signPurposeToken, verifyPurposeToken } from '@/lib/jwt';
 import { generateOpaqueToken, hashOpaqueToken } from '@/lib/opaque-token';
-import { hashPassword, verifyPasswordInConstantTime } from '@/lib/password';
+import { hashPassword, verifyPassword, verifyPasswordInConstantTime } from '@/lib/password';
 import type { MailMessage, MailProvider } from '@/providers/mail/mail.provider';
 import { inviteUserMail } from '@/providers/mail/templates/invite-user.mail';
 import { passwordChangedMail } from '@/providers/mail/templates/password-changed.mail';
@@ -15,7 +15,9 @@ import { verifyEmailMail } from '@/providers/mail/templates/verify-email.mail';
 
 import {
   AccountDeletedError,
+  AccountNotDeletedError,
   AccountSuspendedError,
+  CurrentPasswordIncorrectError,
   DeletedAccountEmailError,
   EmailAlreadyRegisteredError,
   EmailNotVerifiedError,
@@ -24,7 +26,9 @@ import {
   InvalidRefreshTokenError,
   InvalidResetTokenError,
   InvalidVerificationTokenError,
+  PasswordNotSetError,
   RefreshTokenReusedError,
+  SamePasswordError,
 } from './auth.errors';
 import type {
   AuthRepository,
@@ -32,10 +36,12 @@ import type {
   RefreshTokenRecord,
 } from './auth.repository';
 import type {
+  ChangePasswordInput,
   GoogleLoginInput,
   LoginInput,
   RegisterInput,
   ResetPasswordInput,
+  RestoreInput,
 } from './auth.validator';
 
 export interface AccountCredentials {
@@ -75,6 +81,7 @@ export interface AuthUsers {
   markEmailVerified(id: string): Promise<void>;
   changePassword(id: string, passwordHash: string, tx?: Transaction): Promise<void>;
   recordLogin(id: string, ipAddress: string | undefined): Promise<void>;
+  restore(id: string): Promise<void>;
 }
 
 export interface EmailLinkSettings {
@@ -142,6 +149,14 @@ interface PasswordChange {
   tokenId: string;
   userId: string;
   passwordHash: string;
+}
+
+export interface OwnPasswordChange extends ChangePasswordInput {
+  currentRefreshToken?: string;
+}
+
+export interface PasswordStatus {
+  hasPassword: boolean;
 }
 
 const MS_PER_SECOND = 1000;
@@ -266,6 +281,36 @@ export class AuthService {
     );
   }
 
+  async getPasswordStatus(userId: string): Promise<PasswordStatus> {
+    const account = await this.deps.users.findCredentialsById(userId);
+    return { hasPassword: Boolean(account?.passwordHash) };
+  }
+
+  async changePassword(userId: string, change: OwnPasswordChange): Promise<void> {
+    const passwordHash = await this.hashCheckedNewPassword(userId, change);
+    const keepTokenHash = change.currentRefreshToken
+      ? hashOpaqueToken(change.currentRefreshToken)
+      : undefined;
+    await this.deps.runInTransaction(async (tx) => {
+      await this.deps.users.changePassword(userId, passwordHash, tx);
+      await this.deps.authRepository.revokeAllRefreshTokens(userId, tx, keepTokenHash);
+    });
+  }
+
+  private async hashCheckedNewPassword(
+    userId: string,
+    { currentPassword, newPassword }: ChangePasswordInput,
+  ): Promise<string> {
+    const account = await this.deps.users.findCredentialsById(userId);
+    const currentHash = account?.passwordHash;
+    if (!currentHash) throw new PasswordNotSetError();
+    if (!(await verifyPassword(currentHash, currentPassword))) {
+      throw new CurrentPasswordIncorrectError();
+    }
+    if (await verifyPassword(currentHash, newPassword)) throw new SamePasswordError();
+    return hashPassword(newPassword);
+  }
+
   private issuePasswordReset(email: string): Promise<void> {
     return this.issueSetPasswordLink(email, {
       ttlInSeconds: this.deps.emailLinks.passwordResetTtlInSeconds,
@@ -341,6 +386,35 @@ export class AuthService {
     return this.startSession(account, this.refreshExpiry(rememberMe), context);
   }
 
+  async restore(input: RestoreInput, context: SessionContext): Promise<AuthSession> {
+    const account = await this.findRestorableAccount(input);
+    if (!account.deletedAt) throw new AccountNotDeletedError();
+
+    const restored = { ...account, deletedAt: null };
+    assertCanSignIn(restored);
+    await this.deps.users.restore(account.id);
+    await this.deps.users.recordLogin(account.id, context.ipAddress);
+    return this.startSession(restored, this.refreshExpiry(input.rememberMe), context);
+  }
+
+  private async findRestorableAccount(input: RestoreInput): Promise<AccountCredentials> {
+    if ('idToken' in input) return this.findGoogleAccount(input.idToken);
+
+    const account = await this.deps.users.findCredentialsByLogin(input.login);
+    const matches = await passwordMatches(account, input.password);
+    if (!account || !matches) throw new InvalidCredentialsError();
+    return account;
+  }
+
+  private async findGoogleAccount(idToken: string): Promise<AccountCredentials> {
+    const profile = await this.deps.googleVerifier.verify(idToken);
+    if (!profile) throw new InvalidGoogleTokenError();
+
+    const account = await this.deps.users.findCredentialsByGoogleId(profile.sub);
+    if (!account) throw new InvalidCredentialsError();
+    return account;
+  }
+
   async refresh(refreshToken: string | undefined, context: SessionContext): Promise<AuthSession> {
     const stored = await this.findRefreshToken(refreshToken);
 
@@ -369,8 +443,8 @@ export class AuthService {
     }
   }
 
-  async revokeAllSessions(userId: string): Promise<void> {
-    await this.deps.authRepository.revokeAllRefreshTokens(userId);
+  async revokeAllSessions(userId: string, tx?: Transaction): Promise<void> {
+    await this.deps.authRepository.revokeAllRefreshTokens(userId, tx);
   }
 
   async deleteExpiredTokens(): Promise<number> {

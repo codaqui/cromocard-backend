@@ -684,7 +684,7 @@ describe('CatalogService', () => {
       });
     });
 
-    it('ADR-093: carta com álbum aceita seleção ou time da franquia do álbum', async () => {
+    it('ADR-095: carta com álbum aceita seleção ou time da franquia do álbum', async () => {
       const football = await newFranchise('Futebol');
       const brazil = await service.createCategory(ADMIN_ID, {
         name: 'Brasil',
@@ -704,7 +704,7 @@ describe('CatalogService', () => {
       ).resolves.toMatchObject({ categoryId: flamengo.id });
     });
 
-    it('ADR-093: recusa subcategoria de outra franquia e a franquia mãe do álbum', async () => {
+    it('ADR-095: recusa subcategoria de outra franquia e a franquia mãe do álbum', async () => {
       const sports = await newFranchise('Esportes');
       const football = await service.createCategory(ADMIN_ID, {
         name: 'Futebol',

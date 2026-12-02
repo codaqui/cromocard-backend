@@ -8,16 +8,16 @@ import type {
   CollectionCategory,
   PricedCardRow,
 } from './collection-cards.repository';
+import type {
+  AlbumCategoryOption,
+  CollectionCategoriesRepository,
+} from './collection-categories.repository';
 import {
   type CardPricesInCents,
   type CollectionPrices,
   PRICE_WINDOW_DAYS,
   recentPriceWindow,
 } from './collection-prices';
-import type {
-  AlbumCategoryOption,
-  CollectionCategoriesRepository,
-} from './collection-categories.repository';
 import { AlbumNotInCollectionError } from './collection.errors';
 import type {
   ActiveAlbum,

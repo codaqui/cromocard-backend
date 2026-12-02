@@ -7,6 +7,7 @@ import { z } from '@/lib/zod';
 import { albumIdOf, cardIdOf } from './catalog.seed';
 import { collectionSeed, seedCollection } from './collection.seed';
 import { DAY_IN_MS, loadSeedData } from './load-seed-data';
+import { userIdOf } from './users.seed';
 
 const { albums, collectionCards, generatedCards, priceHistory } = collectionSeed;
 
@@ -189,5 +190,14 @@ describe('seedCollection', () => {
       ...tables.get('collectionCard')!.values(),
     ];
     expect(linked.every(({ collectionId }) => collectionId === collection!.id)).toBe(true);
+  });
+
+  it('R16: deixa pública a coleção da Elisa, a única do seed, para o compartilhar do álbum abrir habilitado', async () => {
+    const { prisma, tables } = memoryDatabase();
+
+    await seedCollection(prisma);
+
+    const [collection] = [...tables.get('collection')!.values()];
+    expect(collection).toMatchObject({ userId: userIdOf('elisa'), isPublic: true });
   });
 });

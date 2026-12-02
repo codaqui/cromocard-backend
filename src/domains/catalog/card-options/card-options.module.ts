@@ -23,5 +23,5 @@ export const cardConditionsModule: DomainModule = {
   registerDocs: registerCardConditionsDocs,
 };
 
-export { activeCardWhere } from './active-card';
+export { activeCardWhere, findableCardWhere } from './active-card';
 export { visibleCardSql, visibleCardWhere } from './visible-card';

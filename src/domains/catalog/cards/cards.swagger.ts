@@ -52,6 +52,10 @@ const searchResult = z.object({
   variant: z.string().nullable().openapi({ example: 'Refractor' }),
   frontImageUrl: z.string().nullable(),
   album: z.object({ id: z.uuid(), title: z.string() }).nullable(),
+  inCollection: z
+    .object({ status: z.enum(['OWNED', 'DUPLICATE']), quantity: positive })
+    .nullable()
+    .openapi({ description: 'A carta na coleção de quem busca; null quando não está (CCD022)' }),
 });
 
 const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });

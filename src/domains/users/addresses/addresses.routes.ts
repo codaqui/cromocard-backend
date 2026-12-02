@@ -11,6 +11,9 @@ export function createAddressesRoutes(controller: AddressesController): Router {
 
   router.get('/addresses', ...buyer, controller.list);
   router.post('/addresses', ...buyer, controller.create);
+  router.patch('/addresses/:id', ...buyer, controller.update);
+  router.post('/addresses/:id/make-primary', ...buyer, controller.makePrimary);
+  router.delete('/addresses/:id', ...buyer, controller.remove);
 
   return router;
 }

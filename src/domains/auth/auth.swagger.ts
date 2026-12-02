@@ -1,12 +1,14 @@
 import type { OpenAPIRegistry, RouteConfig } from '@asteasolutions/zod-to-openapi';
 
 import {
+  changePasswordSchema,
   forgotPasswordSchema,
   googleLoginSchema,
   loginSchema,
   registerSchema,
   resendVerificationSchema,
   resetPasswordSchema,
+  restoreSchema,
   verifyEmailSchema,
 } from './auth.validator';
 
@@ -44,6 +46,22 @@ const authPaths: RouteConfig[] = [
       200: { description: sessionDescription },
       401: { description: 'INVALID_GOOGLE_TOKEN: id_token inválido ou expirado' },
       403: { description: 'ACCOUNT_SUSPENDED ou ACCOUNT_DELETED' },
+      429: tooManyRequests,
+    },
+  },
+  {
+    method: 'post',
+    path: '/auth/restore',
+    tags,
+    summary:
+      'Reativa a conta excluída com as mesmas credenciais do login (senha ou id_token do Google) e já inicia a sessão (CCD052)',
+    request: jsonBody(restoreSchema),
+    responses: {
+      200: { description: sessionDescription },
+      400: { description: 'VALIDATION_ERROR: corpo inválido' },
+      401: { description: 'INVALID_CREDENTIALS ou INVALID_GOOGLE_TOKEN' },
+      403: { description: 'EMAIL_NOT_VERIFIED ou ACCOUNT_SUSPENDED' },
+      409: { description: 'ACCOUNT_NOT_DELETED: a conta não está excluída' },
       429: tooManyRequests,
     },
   },
@@ -120,6 +138,37 @@ const authPaths: RouteConfig[] = [
     responses: {
       204: { description: 'Senha alterada' },
       400: { description: 'VALIDATION_ERROR (senha fora da regra) ou INVALID_RESET_TOKEN' },
+      429: { description: 'TOO_MANY_REQUESTS: passou de 10 tentativas em 15 minutos' },
+    },
+  },
+  {
+    method: 'get',
+    path: '/auth/password',
+    tags,
+    security: [{ bearerAuth: [] }],
+    summary: 'Diz se a conta tem senha: a conta só Google não tem (CCD051, L7)',
+    responses: {
+      200: { description: '{ data: { hasPassword } }' },
+      401: { description: 'Autenticação necessária' },
+      403: { description: 'Só clientes e vendedores' },
+    },
+  },
+  {
+    method: 'post',
+    path: '/auth/password/change',
+    tags,
+    security: [{ bearerAuth: [] }],
+    summary: 'Troca a senha do usuário logado e encerra as outras sessões (CCD051)',
+    request: jsonBody(changePasswordSchema),
+    responses: {
+      204: { description: 'Senha alterada; a sessão atual continua' },
+      400: { description: 'VALIDATION_ERROR: nova senha fora da regra ou confirmação diferente' },
+      401: { description: 'Autenticação necessária' },
+      403: { description: 'Só clientes e vendedores' },
+      422: {
+        description:
+          'CURRENT_PASSWORD_INCORRECT, NEW_PASSWORD_SAME_AS_CURRENT ou PASSWORD_NOT_SET (conta só Google)',
+      },
       429: { description: 'TOO_MANY_REQUESTS: passou de 10 tentativas em 15 minutos' },
     },
   },

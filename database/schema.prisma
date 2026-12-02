@@ -67,6 +67,8 @@ model User {
   profile                         Profile?
   createdGroups                   Group[]
   groupMemberships                GroupMember[]
+  groupJoinRequests               GroupJoinRequest[]        @relation("GroupJoinRequestRequester")
+  reviewedGroupJoinRequests       GroupJoinRequest[]        @relation("GroupJoinRequestReviewer")
   authoredGroupMessages           GroupMessage[]
   reportsFiled                    Report[]                  @relation("ReportReporter")
   reportsModerated                Report[]                  @relation("ReportModerator")
@@ -98,6 +100,7 @@ model User {
   sales                           Order[]                   @relation("OrderSeller")
   favorites                       Favorite[]
   collection                      Collection?
+  achievements                    UserAchievement[]
 
   @@unique([oauthProvider, oauthId], map: "users_oauth_provider_oauth_id_key")
   @@map("users")
@@ -140,6 +143,35 @@ model Address {
   orders              Order[]
 
   @@map("addresses")
+}
+
+model Achievement {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name        String    @unique @db.VarChar(90)
+  description String    @db.VarChar(255)
+  iconUrl     String?   @map("icon_url") @db.VarChar(255)
+  criteria    String    @db.VarChar(255)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  userAchievements UserAchievement[]
+
+  @@map("achievements")
+}
+
+model UserAchievement {
+  userId        String    @map("user_id") @db.Uuid
+  achievementId String    @map("achievement_id") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_user_achievements_user_id")
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_user_achievements_achievement_id")
+
+  @@id([userId, achievementId])
+  @@map("user_achievements")
 }
 
 model PasswordResetToken {
@@ -336,10 +368,11 @@ model Group {
   updatedAt     DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt     DateTime?       @map("deleted_at") @db.Timestamptz(6)
 
-  creator   User           @relation(fields: [creatorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_groups_creator_id")
-  members   GroupMember[]
-  messages  GroupMessage[]
-  favorites Favorite[]
+  creator      User               @relation(fields: [creatorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_groups_creator_id")
+  members      GroupMember[]
+  messages     GroupMessage[]
+  favorites    Favorite[]
+  joinRequests GroupJoinRequest[]
 
   @@map("groups")
 }
@@ -366,6 +399,24 @@ model GroupMember {
 
   @@unique([groupId, userId])
   @@map("group_members")
+}
+
+model GroupJoinRequest {
+  id           String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  groupId      String        @map("group_id") @db.Uuid
+  userId       String        @map("user_id") @db.Uuid
+  reviewedById String?       @map("reviewed_by_id") @db.Uuid
+  status       RequestStatus @default(PENDING)
+  reviewedAt   DateTime?     @map("reviewed_at") @db.Timestamptz(6)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime?     @map("deleted_at") @db.Timestamptz(6)
+
+  group      Group @relation(fields: [groupId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_group_join_requests_group_id")
+  user       User  @relation("GroupJoinRequestRequester", fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_group_join_requests_user_id")
+  reviewedBy User? @relation("GroupJoinRequestReviewer", fields: [reviewedById], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_group_join_requests_reviewed_by_id")
+
+  @@map("group_join_requests")
 }
 
 enum MessageContentType {
@@ -551,11 +602,14 @@ model AuditLog {
   entityType String    @map("entity_type") @db.VarChar(60)
   entityId   String?   @map("entity_id") @db.Uuid
   details    Json?     @db.JsonB
+  ipAddress  String?   @map("ip_address") @db.VarChar(45)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(6)
 
   admin User @relation(fields: [adminId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_audit_logs_admin_id")
+
+  @@index([ipAddress], map: "idx_audit_logs_ip_address")
 
   @@map("audit_logs")
 }
@@ -956,6 +1010,7 @@ model UserAlbum {
   albumId            String    @map("album_id") @db.Uuid
   isFavorite         Boolean   @default(false) @map("is_favorite")
   progressPercentage Decimal   @default(0) @map("progress_percentage") @db.Decimal(5, 2)
+  showMissingOnShare Boolean   @default(true) @map("show_missing_on_share")
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(6)

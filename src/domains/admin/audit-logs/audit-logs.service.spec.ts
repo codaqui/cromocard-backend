@@ -1,21 +1,45 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { runWithIpAddress } from '@/shared/middlewares/request-context';
 import { DAY_IN_MS } from '@/shared/utils/time-zone';
 
-import { AuditLogNotFoundError, InvalidAuditLogError } from './audit-logs.errors';
+import {
+  AuditLogNotFoundError,
+  InvalidAuditLogError,
+  NoAuditLogsToExportError,
+  TooManyAuditLogsToExportError,
+} from './audit-logs.errors';
 import {
   type AuditLogEntry,
   type AuditLogListResult,
+  type AuditLogPeriod,
   type AuditLogRepository,
   type NewAuditLog,
 } from './audit-logs.repository';
-import { AuditLogService } from './audit-logs.service';
+import { AuditLogService, EXPORT_LIMIT } from './audit-logs.service';
 import {
+  AUDIT_LOG_PRESETS,
+  type AuditLogFilters,
   type ListAuditLogsQuery,
   type RecordAuditLogInput,
   parseAuditLogFromDate,
   parseAuditLogToDate,
 } from './audit-logs.validator';
+
+function matchesFilters(log: AuditLogEntry, filters: AuditLogFilters): boolean {
+  const presetActions: readonly string[] = filters.preset ? AUDIT_LOG_PRESETS[filters.preset] : [];
+  const checks = [
+    !filters.adminId || log.adminId === filters.adminId,
+    !filters.action || log.action === filters.action,
+    !filters.preset || presetActions.includes(log.action),
+    !filters.entityType || log.entityType === filters.entityType,
+    !filters.entityId || log.entityId === filters.entityId,
+    !filters.ip || log.ipAddress === filters.ip,
+    !filters.from || log.createdAt >= parseAuditLogFromDate(filters.from),
+    !filters.to || log.createdAt <= parseAuditLogToDate(filters.to),
+  ];
+  return checks.every(Boolean);
+}
 
 class InMemoryAuditLogRepository implements AuditLogRepository {
   auditLogs: AuditLogEntry[] = [];
@@ -34,33 +58,42 @@ class InMemoryAuditLogRepository implements AuditLogRepository {
       ...auditLog,
       admin,
       details: auditLog.details ?? null,
+      ipAddress: auditLog.ipAddress ?? null,
     };
     this.auditLogs.push(entry);
     return Promise.resolve(entry);
   }
 
-  findMany(filters: ListAuditLogsQuery): Promise<AuditLogListResult> {
-    const filtered = this.auditLogs
-      .filter((log) => {
-        if (filters.adminId && log.adminId !== filters.adminId) return false;
-        if (filters.action && log.action !== filters.action) return false;
-        if (filters.entityType && log.entityType !== filters.entityType) return false;
-        if (filters.entityId && log.entityId !== filters.entityId) return false;
-        if (filters.from && log.createdAt < parseAuditLogFromDate(filters.from)) return false;
-        if (filters.to && log.createdAt > parseAuditLogToDate(filters.to)) return false;
-        return true;
-      })
+  private filtered(filters: AuditLogFilters): AuditLogEntry[] {
+    return this.auditLogs
+      .filter((log) => matchesFilters(log, filters))
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
 
+  findMany(filters: ListAuditLogsQuery): Promise<AuditLogListResult> {
+    const filtered = this.filtered(filters);
     const start = (filters.page - 1) * filters.pageSize;
     const items = filtered.slice(start, start + filters.pageSize);
 
     return Promise.resolve({ items, total: filtered.length });
   }
 
+  count(filters: AuditLogFilters): Promise<number> {
+    return Promise.resolve(this.filtered(filters).length);
+  }
+
+  findAll(filters: AuditLogFilters): Promise<AuditLogEntry[]> {
+    return Promise.resolve(this.filtered(filters));
+  }
+
   countSince(since: Date): Promise<number> {
     const count = this.auditLogs.filter((log) => log.createdAt >= since).length;
     return Promise.resolve(count);
+  }
+
+  countBetween({ from, to }: AuditLogPeriod): Promise<number> {
+    const inPeriod = this.auditLogs.filter((log) => log.createdAt >= from && log.createdAt < to);
+    return Promise.resolve(inPeriod.length);
   }
 
   findById(id: string): Promise<AuditLogEntry | null> {
@@ -331,6 +364,111 @@ describe('AuditLogService', () => {
 
       expect(afterEighteen.items.map((item) => item.id)).toEqual([second.id]);
       expect(beforeSixteen.items.map((item) => item.id)).toEqual([first.id]);
+    });
+  });
+
+  describe('CCD102 — exportação, resumo, filtros rápidos e IP', () => {
+    const adminId = crypto.randomUUID();
+
+    it('CA1: exporta em CSV só os registros filtrados e registra a exportação no log', async () => {
+      await service.record(buildInput({ action: 'USER_SUSPENDED', reason: 'Fraude no anúncio' }));
+      await service.record(buildInput({ action: 'ALBUM_CREATED', reason: undefined }));
+
+      const file = await service.export({ action: 'USER_SUSPENDED' }, adminId);
+      const csv = file.content.toString('utf8');
+
+      expect(file.total).toBe(1);
+      expect(file.contentType).toContain('text/csv');
+      expect(file.fileName).toMatch(/^log-de-auditoria-\d{4}-\d{2}-\d{2}\.csv$/);
+      expect(csv).toContain('Data e hora;Responsável;Ação;Alvo;Justificativa\r\n');
+      expect(csv).toContain('USER_SUSPENDED');
+      expect(csv).toContain('Fraude no anúncio');
+      expect(csv).not.toContain('ALBUM_CREATED');
+      expect(repository.auditLogs.at(-1)).toMatchObject({
+        adminId,
+        action: 'AUDIT_LOGS_EXPORTED',
+        details: { filters: { action: 'USER_SUSPENDED' }, total: 1 },
+      });
+    });
+
+    it('CA2: recusa exportar quando os filtros não têm registros e não grava nada', async () => {
+      await service.record(buildInput({ action: 'USER_SUSPENDED' }));
+
+      await expect(service.export({ action: 'GROUP_DELETED' }, adminId)).rejects.toThrow(
+        NoAuditLogsToExportError,
+      );
+      expect(repository.auditLogs).toHaveLength(1);
+    });
+
+    it('recusa exportar mais de 10.000 registros e pede para refinar os filtros', async () => {
+      repository.count = () => Promise.resolve(EXPORT_LIMIT + 1);
+
+      await expect(service.export({}, adminId)).rejects.toThrow(TooManyAuditLogsToExportError);
+    });
+
+    it('exporta quando o total é exatamente 10.000', async () => {
+      await service.record(buildInput());
+      repository.count = () => Promise.resolve(EXPORT_LIMIT);
+
+      await expect(service.export({}, adminId)).resolves.toMatchObject({ total: 1 });
+    });
+
+    it('CA3: resume os últimos 30 dias com total, variação e média diária', async () => {
+      const now = new Date('2026-12-01T12:00:00Z');
+      for (const days of [1, 2, 3, 40, 45]) {
+        const entry = await service.record(buildInput());
+        entry.createdAt = new Date(now.getTime() - days * DAY_IN_MS);
+      }
+
+      const summary = await service.summary(now);
+
+      expect(summary).toEqual({ total30d: 3, variation: 50, dailyAverage: 0.1 });
+    });
+
+    it('CA3: sem ações nos 30 dias anteriores, a variação é nula', async () => {
+      const summary = await service.summary(new Date());
+
+      expect(summary).toEqual({ total30d: 0, variation: null, dailyAverage: 0 });
+    });
+
+    it('CA4: o filtro rápido Banimentos traz só suspensões e bloqueios', async () => {
+      const suspended = await service.record(buildInput({ action: 'USER_SUSPENDED' }));
+      const blocked = await service.record(buildInput({ action: 'USER_BLOCKED' }));
+      await service.record(buildInput({ action: 'GROUP_DELETED', reason: 'Grupo inativo' }));
+
+      const result = await service.list({ page: 1, pageSize: 10, preset: 'BANS' });
+
+      expect(result.items.map((item) => item.id).sort()).toEqual([suspended.id, blocked.id].sort());
+    });
+
+    it('CA4: Remoção de grupos e Mudança de papel trazem só as ações deles', async () => {
+      const removed = await service.record(buildInput({ action: 'GROUP_DELETED' }));
+      const role = await service.record(
+        buildInput({ action: 'USER_ROLE_UPDATED', reason: undefined }),
+      );
+
+      const groups = await service.list({ page: 1, pageSize: 10, preset: 'GROUP_REMOVALS' });
+      const roles = await service.list({ page: 1, pageSize: 10, preset: 'ROLE_CHANGES' });
+
+      expect(groups.items.map((item) => item.id)).toEqual([removed.id]);
+      expect(roles.items.map((item) => item.id)).toEqual([role.id]);
+    });
+
+    it('CA5: grava o IP do request e encontra a ação pela busca por IP', async () => {
+      const known = await runWithIpAddress('203.0.113.7', () => service.record(buildInput()));
+      await runWithIpAddress('198.51.100.2', () => service.record(buildInput()));
+
+      const result = await service.list({ page: 1, pageSize: 10, ip: '203.0.113.7' });
+
+      expect(known.ipAddress).toBe('203.0.113.7');
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0]).toMatchObject({ id: known.id, ipAddress: '203.0.113.7' });
+    });
+
+    it('fora de um request, grava a ação sem IP', async () => {
+      const entry = await service.record(buildInput());
+
+      expect(entry.ipAddress).toBeNull();
     });
   });
 });

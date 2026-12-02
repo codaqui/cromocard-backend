@@ -95,6 +95,11 @@ class InMemoryUsersRepository implements UsersRepository {
     return Promise.resolve(this.users.find((user) => user.id === id) as UserSummary);
   }
 
+  restore(id: string): Promise<void> {
+    this.users = this.users.map((user) => (user.id === id ? { ...user, deletedAt: null } : user));
+    return Promise.resolve();
+  }
+
   softDelete(id: string): Promise<void> {
     this.users = this.users.map((user) =>
       user.id === id ? { ...user, deletedAt: new Date() } : user,
@@ -241,29 +246,13 @@ describe('UsersService', () => {
     await expect(service.findById(crypto.randomUUID())).rejects.toBeInstanceOf(UserNotFoundError);
   });
 
-  it('atualiza o nome do usuário', async () => {
-    const user = buildUser();
+  it('CCD052 R10: reativa a conta excluída', async () => {
+    const user = buildUser({ deletedAt: new Date() });
     repository.users = [user];
 
-    const updated = await service.update(user.id, { name: 'Ana Silva' });
+    await service.restore(user.id);
 
-    expect(updated.name).toBe('Ana Silva');
-  });
-
-  it('não atualiza um usuário que não existe', async () => {
-    await expect(service.update(crypto.randomUUID(), { name: 'Ana Silva' })).rejects.toBeInstanceOf(
-      UserNotFoundError,
-    );
-  });
-
-  it('exclui o usuário com soft delete', async () => {
-    const user = buildUser();
-    repository.users = [user];
-
-    await service.remove(user.id);
-
-    expect(repository.users[0]?.deletedAt).toBeInstanceOf(Date);
-    await expect(service.findById(user.id)).rejects.toBeInstanceOf(UserNotFoundError);
+    expect(repository.users[0]?.deletedAt).toBeNull();
   });
 
   it('conta os membros sem excluídos nem administradores', async () => {

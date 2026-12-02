@@ -6,9 +6,11 @@ import { PrismaCollectionAlbumDetailRepository } from './collection-album-detail
 import { createCollectionAlbumDetailRoutes } from './collection-album-detail.routes';
 import { CollectionAlbumDetailService } from './collection-album-detail.service';
 import { registerCollectionAlbumDetailDocs } from './collection-album-detail.swagger';
+import { PrismaCollectionPrices } from './collection-prices.repository';
 
 const collectionAlbumDetailService = new CollectionAlbumDetailService({
   albums: new PrismaCollectionAlbumDetailRepository(prisma),
+  prices: new PrismaCollectionPrices(prisma),
   now: () => new Date(),
 });
 

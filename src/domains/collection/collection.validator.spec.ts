@@ -7,7 +7,7 @@ import {
   sharedAlbumCardsParamsSchema,
   sharedAlbumCardsQuerySchema,
   sharedCollectionParamsSchema,
-  updateCollectionSchema,
+  updateCollectionPrivacySchema,
 } from './collection.validator';
 
 const parse = (query: Record<string, string>) => listCollectionCardsQuerySchema.safeParse(query);
@@ -72,14 +72,14 @@ describe('listCollectionAlbumsQuerySchema', () => {
   });
 });
 
-describe('updateCollectionSchema', () => {
+describe('updateCollectionPrivacySchema', () => {
   it('R8: aceita ligar e desligar a coleção pública', () => {
-    expect(updateCollectionSchema.parse({ isPublic: true })).toEqual({ isPublic: true });
-    expect(updateCollectionSchema.parse({ isPublic: false })).toEqual({ isPublic: false });
+    expect(updateCollectionPrivacySchema.parse({ isPublic: true })).toEqual({ isPublic: true });
+    expect(updateCollectionPrivacySchema.parse({ isPublic: false })).toEqual({ isPublic: false });
   });
 
   it.each([{}, { isPublic: 'sim' }])('VALIDATION_ERROR: recusa %o', (body) => {
-    expect(updateCollectionSchema.safeParse(body).error?.issues[0]?.message).toBe(
+    expect(updateCollectionPrivacySchema.safeParse(body).error?.issues[0]?.message).toBe(
       'Informe se a coleção é pública.',
     );
   });
