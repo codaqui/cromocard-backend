@@ -80,7 +80,7 @@ beforeAll(async () => {
   collectionId = (await collections.findOrCreateByUserId(userId)).id;
   await prisma.userAlbum.createMany({
     data: [
-      { collectionId, albumId: activeAlbumId, isFavorite: true, progressPercentage: 50 },
+      { collectionId, albumId: activeAlbumId, isFavorite: true },
       { collectionId, albumId: removedFromCollection, ...removed },
       { collectionId, albumId: deletedAlbum },
     ],
@@ -159,8 +159,14 @@ describe('PrismaCollectionRepository', () => {
   it('R3: só o álbum ativo da coleção, de álbum não excluído', async () => {
     const albums = await collections.findActiveAlbums(collectionId);
 
-    expect(albums.map(({ albumId }) => albumId)).toEqual([activeAlbumId]);
-    expect(albums[0]).toMatchObject({ isFavorite: true, album: { totalCards: 4 } });
+    expect(albums).toEqual([
+      {
+        albumId: activeAlbumId,
+        isFavorite: true,
+        createdAt: expect.any(Date) as Date,
+        album: { title: `${MARKER} Destinos`, coverUrl: null, totalCards: 4 },
+      },
+    ]);
   });
 
   it('R4: conta possuo e repetidas por álbum, sem marcação nem carta excluída', async () => {

@@ -222,7 +222,7 @@ export class CatalogService {
     const card = await this.deps
       .runInTransaction((tx) => this.publishDraft(adminId, { id, changes }, tx))
       .catch(rejectDuplicateCard(keepOrReplace(input.number, draft.number)));
-    this.deps.cardCountsCache.clear();
+    this.deps.cardCountsCache.invalidate();
     return card;
   }
 
@@ -461,7 +461,7 @@ export class CatalogService {
 
   // Toda mudança auditada do catálogo pode mudar a contagem de cartas por categoria (ADR-083).
   private async recordChange(adminId: string, change: AuditedChange): Promise<void> {
-    this.deps.cardCountsCache.clear();
+    this.deps.cardCountsCache.invalidate();
     await this.deps.auditLog.record({ adminId, ...change });
   }
 }

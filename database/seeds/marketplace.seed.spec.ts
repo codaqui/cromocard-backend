@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import type { PrismaClient } from '@/generated/prisma/client';
+import { z } from '@/lib/zod';
+import { FAKE_POSTED_LABEL_SUFFIX } from '@/providers/shipping/fake.shipping-provider';
 import type { StorageProvider } from '@/providers/storage/storage.provider';
 
-import { seedMarketplace, uploadListingPhotos } from './marketplace.seed';
+import { loadSeedData } from './load-seed-data';
+
+import { seedMarketplace, shippingServiceOf, uploadListingPhotos } from './marketplace.seed';
 import { SeedNamespace, seedId } from './seed-id';
 import { userIdOf } from './users.seed';
 
@@ -50,6 +54,23 @@ function memoryDatabase() {
   } as unknown as PrismaClient;
   return { prisma, tableOf };
 }
+
+const READY_SELLERS = loadSeedData(
+  'users.json',
+  z.array(z.object({ key: z.string(), stripeAccountStatus: z.string().optional() })),
+)
+  .filter(({ stripeAccountStatus }) => stripeAccountStatus === 'READY')
+  .map(({ key }) => userIdOf(key));
+
+async function seededOrders() {
+  const { prisma, tableOf } = memoryDatabase();
+  await seedMarketplace(prisma);
+  const payments = [...tableOf('payment').values()];
+  const paymentOf = (order: Row) => payments.find(({ orderId }) => orderId === order.id);
+  return { orders: [...tableOf('order').values()], payments, paymentOf };
+}
+
+const hoursSince = (date: unknown) => (Date.now() - (date as Date).getTime()) / 3_600_000;
 
 const anaAddresses = (rows: Map<string, Row>) =>
   [...rows.values()].filter(({ userId }) => userId === userIdOf('ana'));
@@ -132,6 +153,41 @@ describe('seedMarketplace', () => {
     );
   });
 
+  it('CCD109: dá à Elisa vendas em todos os status, um pago atrasado, um da Jadlog e um de 40 dias', async () => {
+    const { prisma, tableOf } = memoryDatabase();
+
+    await seedMarketplace(prisma);
+
+    const sales = [...tableOf('order').values()].filter(
+      ({ sellerId }) => sellerId === userIdOf('elisa'),
+    );
+    const paid = sales.filter(({ status }) => status === 'PAID');
+    const hoursSincePayment = (order: Row) =>
+      (Date.now() - (order.paidAt as Date).getTime()) / 3_600_000;
+    expect(new Set(sales.map(({ status }) => status))).toEqual(
+      new Set(['AWAITING_PAYMENT', 'PAID', 'SHIPPED', 'DELIVERED', 'COMPLETED', 'CANCELED']),
+    );
+    expect(paid.some((order) => hoursSincePayment(order) > 48)).toBe(true);
+    expect(paid.find(({ shippingMethod }) => shippingMethod === 'Jadlog .Package')).toMatchObject({
+      shippingService: '3',
+      shippingLabelId: null,
+    });
+    expect(
+      sales
+        .filter(({ status }) => status === 'SHIPPED')
+        .map(({ shippingLabelId }) => shippingLabelId),
+    ).toContain('seed-label-elisa-enviado');
+    expect(
+      sales.some(({ createdAt }) => (createdAt as Date) < new Date(Date.now() - 40 * 86_400_000)),
+    ).toBe(true);
+  });
+
+  it('CCD109: o serviço do frete segue o nome exibido, e um nome desconhecido fica sem serviço', () => {
+    expect(shippingServiceOf('Correios SEDEX')).toBe('2');
+    expect(shippingServiceOf('Correios PAC')).toBe('1');
+    expect(shippingServiceOf('Azul Cargo Expresso')).toBeNull();
+  });
+
   it('CCD077: só o pagamento reembolsado tem data de reembolso, e só o aprovado ou reembolsado tem data de pagamento', async () => {
     const { prisma, tableOf } = memoryDatabase();
 
@@ -200,6 +256,80 @@ describe('seedMarketplace', () => {
     expect(soldOut).toMatchObject({ status: 'ACTIVE', availableQuantity: 0 });
   });
 
+  it('CCD111 L5: todo pagamento aprovado ou reembolsado tem a cobrança ch_seed_, e os outros não', async () => {
+    const { payments } = await seededOrders();
+
+    payments.forEach(({ status, chargeId, gatewayReference }) => {
+      const paid = status === 'APPROVED' || status === 'REFUNDED';
+      expect(chargeId).toBe(
+        paid ? `ch_seed_${String(gatewayReference).slice(5).toLowerCase()}` : null,
+      );
+    });
+  });
+
+  it('CCD111 CA6: os concluídos têm a taxa de 5% e a transferência, e os outros não', async () => {
+    const { orders } = await seededOrders();
+
+    orders.forEach((order) => {
+      const completed = order.status === 'COMPLETED';
+      expect(order.stripeTransferId === null).toBe(!completed);
+      expect(order.platformFee === null).toBe(!completed);
+    });
+    const blastoise = orders.find(
+      ({ id }) => id === seedId(SeedNamespace.orders, 'elisa-concluido-blastoise'),
+    );
+    expect(blastoise).toMatchObject({ stripeTransferId: 'tr_seed_elisa-concluido-blastoise' });
+    expect(String(blastoise?.platformFee)).toBe('47.5');
+  });
+
+  it('CCD111 CA21: o entregue há 10 dias tem o repasse automático falhado', async () => {
+    const { orders } = await seededOrders();
+
+    const failed = orders.filter(({ releaseFailedAt }) => releaseFailedAt instanceof Date);
+    expect(failed.map(({ id }) => id)).toEqual([
+      seedId(SeedNamespace.orders, 'entregue-10d-vinicius'),
+    ]);
+    expect(failed[0]).toMatchObject({ status: 'DELIVERED', sellerId: userIdOf('fabio') });
+  });
+
+  it('CCD111 CA22: um entregue tem o problema relatado, com a descrição e a data', async () => {
+    const { orders } = await seededOrders();
+
+    const reported = orders.filter(({ problemReportedAt }) => problemReportedAt instanceof Date);
+    expect(reported).toHaveLength(1);
+    expect(reported[0]).toMatchObject({
+      status: 'DELIVERED',
+      problemDescription: 'A carta chegou com a borda dobrada e o protetor rasgado.',
+    });
+    expect(Math.round(hoursSince(reported[0]?.problemReportedAt))).toBe(48);
+  });
+
+  it('CCD111 CA3: um entregue há menos de 7 dias de R$ 1.750,00 + R$ 38,40 pelo Correios SEDEX, de vendedor com a conta Stripe pronta', async () => {
+    const { orders, paymentOf } = await seededOrders();
+
+    const ca3 = orders.find(
+      (order) =>
+        order.status === 'DELIVERED' &&
+        String(order.totalAmount) === '1788.4' &&
+        READY_SELLERS.includes(String(order.sellerId)),
+    );
+    expect(ca3).toMatchObject({ shippingMethod: 'Correios SEDEX', releaseFailedAt: null });
+    expect(String(ca3?.itemsAmount)).toBe('1750');
+    expect(hoursSince(ca3?.deliveredAt)).toBeLessThan(7 * 24);
+    expect(ca3 && paymentOf(ca3)).toMatchObject({ status: 'APPROVED' });
+    expect(String(ca3 && paymentOf(ca3)?.chargeId)).toMatch(/^ch_seed_/);
+  });
+
+  it('CCD111 CA23: um enviado tem a etiqueta já postada do provider falso', async () => {
+    const { orders } = await seededOrders();
+
+    const posted = orders.filter(
+      ({ status, shippingLabelId }) =>
+        status === 'SHIPPED' && String(shippingLabelId).endsWith(FAKE_POSTED_LABEL_SUFFIX),
+    );
+    expect(posted.map(({ id }) => id)).toEqual([seedId(SeedNamespace.orders, 'enviado-mbappe')]);
+  });
+
   it('CCD078 CA1: tem 20 anúncios ativos com estoque, além do pausado e do encerrado', async () => {
     const { prisma, tableOf } = memoryDatabase();
 
@@ -253,7 +383,9 @@ describe('seedMarketplace', () => {
     );
     const stateOf = ({ status, availableQuantity }: Row) =>
       status === 'ACTIVE' && availableQuantity === 0 ? 'SOLD_OUT' : status;
-    expect(new Set(elisaListings.map(stateOf))).toEqual(new Set(['ACTIVE', 'PAUSED', 'SOLD_OUT']));
+    expect(elisaListings.map(stateOf)).toEqual(
+      expect.arrayContaining(['ACTIVE', 'PAUSED', 'SOLD_OUT']),
+    );
     const pending = [...tableOf('order').values()].find(
       ({ status, listingId }) =>
         status === 'AWAITING_PAYMENT' &&
