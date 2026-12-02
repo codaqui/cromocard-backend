@@ -2,9 +2,12 @@ import { Router } from 'express';
 
 import { authenticate } from '@/shared/middlewares/authenticate';
 import { authorize } from '@/shared/middlewares/authorize';
+import { rateLimitRequests } from '@/shared/middlewares/rate-limit';
 
 import type { AccountDeletionController } from './account-deletion.controller';
 import type { UsersController } from './users.controller';
+
+const ownAccountDeletion = [authorize('CUSTOMER', 'SELLER'), rateLimitRequests({ limit: 5 })];
 
 export function createUsersRoutes(
   controller: UsersController,
@@ -15,7 +18,7 @@ export function createUsersRoutes(
   router.use(authenticate);
   router.get('/me', controller.getMe);
   router.patch('/me', controller.updateMe);
-  router.delete('/me', authorize('CUSTOMER', 'SELLER'), accountDeletion.deleteMe);
+  router.delete('/me', ...ownAccountDeletion, accountDeletion.deleteMe);
 
   router.use(authorize('ADMIN'));
   router.get('/', controller.list);
