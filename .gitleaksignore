@@ -34,3 +34,5 @@ b80fe836ebe4b6ffe0c751c6bfff7eb4fc6b8146:database/seeds/data/marketplace.json:ge
 6cb6ec14765d33fe437653a3adc1b39d160a0561:database/seeds/data/marketplace.json:generic-api-key:398
 # src/providers/shipping/melhor-envio.labels.spec.ts (#64, squash na develop): generate_key fictício da resposta do /shipment/generate do Melhor Envio no teste, não é credencial
 ab4fed2fe72a3e73b573ca41f278996805ba80e2:src/providers/shipping/melhor-envio.labels.spec.ts:generic-api-key:46
+# src/providers/shipping/melhor-envio.labels.spec.ts (#70, squash na develop): key fictícia da resposta do /shipment/cancel do Melhor Envio no teste, não é credencial
+fbb8ffd01880d5a6bb3cf8cb3e17e48cad653193:src/providers/shipping/melhor-envio.labels.spec.ts:generic-api-key:360
