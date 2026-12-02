@@ -5,10 +5,11 @@
     "category": "selecao-brasil",
     "number": "10",
     "name": "Neymar Jr.",
-    "description": "Brasil • Meia (MEI)",
+    "description": "Brasil • Meia (MEI) · Foto: Bryan Berlin (CC BY-SA 4.0)",
     "variants": "BASE FOIL",
     "rarity": "comum",
-    "language": "pt-BR"
+    "language": "pt-BR",
+    "frontImageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c0/Neymar_Junior_Brazil_V_Morocco_13_June_2026-40.jpg/500px-Neymar_Junior_Brazil_V_Morocco_13_June_2026-40.jpg"
   },
   {
     "key": "vinicius",
@@ -16,10 +17,11 @@
     "category": "selecao-brasil",
     "number": "7",
     "name": "Vinícius Jr.",
-    "description": "Brasil • Ponta (PE)",
+    "description": "Brasil • Ponta (PE) · Foto: Bryan Berlin (CC BY-SA 4.0)",
     "variants": "HOLO PRIZM",
     "rarity": "comum",
-    "language": "pt-BR"
+    "language": "pt-BR",
+    "frontImageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/10/Vin%C3%ADcius_J%C3%BAnior_Brazil_V_Morocco_13_June_2026-207_%28cropped%29.jpg/500px-Vin%C3%ADcius_J%C3%BAnior_Brazil_V_Morocco_13_June_2026-207_%28cropped%29.jpg"
   },
   {
     "key": "alisson",
@@ -27,10 +29,11 @@
     "category": "selecao-brasil",
     "number": "1",
     "name": "Alisson",
-    "description": "Brasil • Goleiro (GK)",
+    "description": "Brasil • Goleiro (GK) · Foto: Bryan Berlin (CC BY-SA 4.0)",
     "variants": "BASE FOIL",
     "rarity": "comum",
-    "language": "pt-BR"
+    "language": "pt-BR",
+    "frontImageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4f/Alisson_Becker_Brazil_V_Morocco_13_June_2026-117_%28cropped%29.jpg/500px-Alisson_Becker_Brazil_V_Morocco_13_June_2026-117_%28cropped%29.jpg"
   },
   {
     "key": "mbappe",
@@ -38,10 +41,11 @@
     "category": "selecao-franca",
     "number": "9",
     "name": "Kylian Mbappé",
-    "description": "França • Atacante (ATK)",
+    "description": "França • Atacante (ATK) · Foto: Bryan Berlin (CC BY-SA 4.0)",
     "variants": "REFRACTOR SILVERY",
     "rarity": "comum",
-    "language": "pt-BR"
+    "language": "pt-BR",
+    "frontImageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a3/Kylian_Mbappe_France_v_Senegal_16_June_2026-354_%28cropped%29.jpg/500px-Kylian_Mbappe_France_v_Senegal_16_June_2026-354_%28cropped%29.jpg"
   },
   {
     "key": "escudo-selecao",
@@ -52,7 +56,8 @@
     "description": "Brasil • Escudo",
     "variants": "BASE FOIL",
     "rarity": "comum",
-    "language": "pt-BR"
+    "language": "pt-BR",
+    "frontImageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/32/Confedera%C3%A7%C3%A3o_Brasileira_de_Futebol_logo_%282020%29.svg/500px-Confedera%C3%A7%C3%A3o_Brasileira_de_Futebol_logo_%282020%29.svg.png"
   },
   {
     "key": "pikachu",
@@ -61,7 +66,8 @@
     "number": "58",
     "name": "Pikachu",
     "rarity": "comum",
-    "language": "pt-BR"
+    "language": "pt-BR",
+    "frontImageUrl": "https://images.pokemontcg.io/base1/58_hires.png"
   },
   {
     "key": "charizard",
@@ -70,7 +76,8 @@
     "number": "4",
     "name": "Charizard",
     "rarity": "lendaria",
-    "language": "en"
+    "language": "en",
+    "frontImageUrl": "https://images.pokemontcg.io/base1/4_hires.png"
   },
   {
     "key": "blastoise",
@@ -79,7 +86,8 @@
     "number": "2",
     "name": "Blastoise",
     "rarity": "comum",
-    "language": "pt-BR"
+    "language": "pt-BR",
+    "frontImageUrl": "https://images.pokemontcg.io/base1/2_hires.png"
   },
   {
     "key": "escudo-flamengo",
@@ -88,7 +96,8 @@
     "number": "1",
     "name": "Escudo do Flamengo",
     "rarity": "comum",
-    "language": "pt-BR"
+    "language": "pt-BR",
+    "frontImageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Clube_de_Regatas_do_Flamengo_logo.svg/500px-Clube_de_Regatas_do_Flamengo_logo.svg.png"
   },
   {
     "key": "escudo-palmeiras",
@@ -97,21 +106,28 @@
     "number": "2",
     "name": "Escudo do Palmeiras",
     "rarity": "comum",
-    "language": "pt-BR"
+    "language": "pt-BR",
+    "frontImageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/68/Sociedade_Esportiva_Palmeiras_logo_%281_red_star%29.svg/500px-Sociedade_Esportiva_Palmeiras_logo_%281_red_star%29.svg.png"
   },
   {
     "key": "black-lotus",
     "category": "magic",
     "name": "Black Lotus",
     "rarity": "lendaria",
-    "language": "pt-BR"
+    "language": "pt-BR",
+    "album": "magic-vintage",
+    "number": "232",
+    "frontImageUrl": "https://cards.scryfall.io/large/front/b/0/b0faa7f2-b547-42c4-a810-839da50dadfe.jpg?1783948669"
   },
   {
     "key": "dragao-branco",
     "category": "yugioh",
     "name": "Dragão Branco de Olhos Azuis",
     "rarity": "epica",
-    "language": "ja"
+    "language": "ja",
+    "album": "yugioh-classico",
+    "number": "LOB-001",
+    "frontImageUrl": "https://images.ygoprodeck.com/images/cards/89631139.jpg"
   },
   {
     "key": "messi",
@@ -119,10 +135,11 @@
     "category": "selecao-argentina",
     "number": "20",
     "name": "Lionel Messi",
-    "description": "Argentina • Atacante (ATK)",
+    "description": "Argentina • Atacante (ATK) · Foto: Bryan Berlin (CC BY-SA 4.0)",
     "variants": "PRIZM OURO 1/10",
     "rarity": "comum",
-    "language": "pt-BR"
+    "language": "pt-BR",
+    "frontImageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b2/Lionel_Messi_Argentina_v_Egypt_7_July_2026-112%28cropped%29.jpg/500px-Lionel_Messi_Argentina_v_Egypt_7_July_2026-112%28cropped%29.jpg"
   },
   {
     "key": "charizard-vmax-sv107",
@@ -131,16 +148,18 @@
     "number": "SV107",
     "name": "Charizard VMAX #SV107",
     "rarity": "comum",
-    "language": "pt-BR"
+    "language": "pt-BR",
+    "frontImageUrl": "https://images.pokemontcg.io/swsh45sv/SV107_hires.png"
   },
   {
     "key": "charizard-vmax-shiny",
     "album": "destinos-brilhantes",
     "category": "pokemon",
-    "number": "SV106",
-    "name": "Charizard VMAX Shiny",
+    "number": "SV122",
+    "name": "Eternatus VMAX",
     "rarity": "comum",
-    "language": "pt-BR"
+    "language": "pt-BR",
+    "frontImageUrl": "https://images.pokemontcg.io/swsh45sv/SV122_hires.png"
   },
   {
     "key": "mox-diamond",
@@ -149,7 +168,8 @@
     "number": "138",
     "name": "Mox Diamond",
     "rarity": "comum",
-    "language": "pt-BR"
+    "language": "pt-BR",
+    "frontImageUrl": "https://cards.scryfall.io/large/front/2/8/28028830-83ed-45e2-b495-3b9ad9d3e988.jpg?1783946538"
   },
   {
     "key": "mago-negro",
@@ -158,6 +178,437 @@
     "number": "LOB-005",
     "name": "Mago Negro 1ª Edição",
     "rarity": "comum",
-    "language": "pt-BR"
+    "language": "pt-BR",
+    "frontImageUrl": "https://images.ygoprodeck.com/images/cards/36996508.jpg"
+  },
+  {
+    "key": "alakazam",
+    "album": "pokemon-base-set",
+    "category": "pokemon",
+    "number": "1",
+    "name": "Alakazam",
+    "rarity": "epica",
+    "language": "en",
+    "frontImageUrl": "https://images.pokemontcg.io/base1/1_hires.png"
+  },
+  {
+    "key": "chansey",
+    "album": "pokemon-base-set",
+    "category": "pokemon",
+    "number": "3",
+    "name": "Chansey",
+    "rarity": "epica",
+    "language": "en",
+    "frontImageUrl": "https://images.pokemontcg.io/base1/3_hires.png"
+  },
+  {
+    "key": "gyarados",
+    "album": "pokemon-base-set",
+    "category": "pokemon",
+    "number": "6",
+    "name": "Gyarados",
+    "rarity": "epica",
+    "language": "en",
+    "frontImageUrl": "https://images.pokemontcg.io/base1/6_hires.png"
+  },
+  {
+    "key": "machamp",
+    "album": "pokemon-base-set",
+    "category": "pokemon",
+    "number": "8",
+    "name": "Machamp",
+    "rarity": "epica",
+    "language": "en",
+    "frontImageUrl": "https://images.pokemontcg.io/base1/8_hires.png"
+  },
+  {
+    "key": "mewtwo",
+    "album": "pokemon-base-set",
+    "category": "pokemon",
+    "number": "10",
+    "name": "Mewtwo",
+    "rarity": "epica",
+    "language": "en",
+    "frontImageUrl": "https://images.pokemontcg.io/base1/10_hires.png"
+  },
+  {
+    "key": "ninetales",
+    "album": "pokemon-base-set",
+    "category": "pokemon",
+    "number": "12",
+    "name": "Ninetales",
+    "rarity": "epica",
+    "language": "en",
+    "frontImageUrl": "https://images.pokemontcg.io/base1/12_hires.png"
+  },
+  {
+    "key": "raichu",
+    "album": "pokemon-base-set",
+    "category": "pokemon",
+    "number": "14",
+    "name": "Raichu",
+    "rarity": "epica",
+    "language": "en",
+    "frontImageUrl": "https://images.pokemontcg.io/base1/14_hires.png"
+  },
+  {
+    "key": "venusaur",
+    "album": "pokemon-base-set",
+    "category": "pokemon",
+    "number": "15",
+    "name": "Venusaur",
+    "rarity": "epica",
+    "language": "en",
+    "frontImageUrl": "https://images.pokemontcg.io/base1/15_hires.png"
+  },
+  {
+    "key": "zapdos",
+    "album": "pokemon-base-set",
+    "category": "pokemon",
+    "number": "16",
+    "name": "Zapdos",
+    "rarity": "epica",
+    "language": "en",
+    "frontImageUrl": "https://images.pokemontcg.io/base1/16_hires.png"
+  },
+  {
+    "key": "bulbasaur",
+    "album": "pokemon-base-set",
+    "category": "pokemon",
+    "number": "44",
+    "name": "Bulbasaur",
+    "rarity": "comum",
+    "language": "en",
+    "frontImageUrl": "https://images.pokemontcg.io/base1/44_hires.png"
+  },
+  {
+    "key": "charmander",
+    "album": "pokemon-base-set",
+    "category": "pokemon",
+    "number": "46",
+    "name": "Charmander",
+    "rarity": "comum",
+    "language": "en",
+    "frontImageUrl": "https://images.pokemontcg.io/base1/46_hires.png"
+  },
+  {
+    "key": "squirtle",
+    "album": "pokemon-base-set",
+    "category": "pokemon",
+    "number": "63",
+    "name": "Squirtle",
+    "rarity": "comum",
+    "language": "en",
+    "frontImageUrl": "https://images.pokemontcg.io/base1/63_hires.png"
+  },
+  {
+    "key": "lapras-vmax",
+    "album": "destinos-brilhantes",
+    "category": "pokemon",
+    "number": "SV111",
+    "name": "Lapras VMAX",
+    "rarity": "epica",
+    "language": "pt-BR",
+    "frontImageUrl": "https://images.pokemontcg.io/swsh45sv/SV111_hires.png"
+  },
+  {
+    "key": "ditto-vmax",
+    "album": "destinos-brilhantes",
+    "category": "pokemon",
+    "number": "SV119",
+    "name": "Ditto VMAX",
+    "rarity": "epica",
+    "language": "pt-BR",
+    "frontImageUrl": "https://images.pokemontcg.io/swsh45sv/SV119_hires.png"
+  },
+  {
+    "key": "dragapult-shiny",
+    "album": "destinos-brilhantes",
+    "category": "pokemon",
+    "number": "SV062",
+    "name": "Dragapult Shiny",
+    "rarity": "rara",
+    "language": "pt-BR",
+    "frontImageUrl": "https://images.pokemontcg.io/swsh45sv/SV062_hires.png"
+  },
+  {
+    "key": "cinderace-shiny",
+    "album": "destinos-brilhantes",
+    "category": "pokemon",
+    "number": "SV017",
+    "name": "Cinderace Shiny",
+    "rarity": "rara",
+    "language": "pt-BR",
+    "frontImageUrl": "https://images.pokemontcg.io/swsh45sv/SV017_hires.png"
+  },
+  {
+    "key": "inteleon-shiny",
+    "album": "destinos-brilhantes",
+    "category": "pokemon",
+    "number": "SV027",
+    "name": "Inteleon Shiny",
+    "rarity": "rara",
+    "language": "pt-BR",
+    "frontImageUrl": "https://images.pokemontcg.io/swsh45sv/SV027_hires.png"
+  },
+  {
+    "key": "cinderace-vmax",
+    "album": "destinos-brilhantes",
+    "category": "pokemon",
+    "number": "19",
+    "name": "Cinderace VMAX",
+    "rarity": "epica",
+    "language": "pt-BR",
+    "frontImageUrl": "https://images.pokemontcg.io/swsh45/19_hires.png"
+  },
+  {
+    "key": "morpeko-vmax",
+    "album": "destinos-brilhantes",
+    "category": "pokemon",
+    "number": "38",
+    "name": "Morpeko VMAX",
+    "rarity": "epica",
+    "language": "pt-BR",
+    "frontImageUrl": "https://images.pokemontcg.io/swsh45/38_hires.png"
+  },
+  {
+    "key": "crobat-vmax",
+    "album": "destinos-brilhantes",
+    "category": "pokemon",
+    "number": "45",
+    "name": "Crobat VMAX",
+    "rarity": "epica",
+    "language": "pt-BR",
+    "frontImageUrl": "https://images.pokemontcg.io/swsh45/45_hires.png"
+  },
+  {
+    "key": "eevee-destinos",
+    "album": "destinos-brilhantes",
+    "category": "pokemon",
+    "number": "52",
+    "name": "Eevee",
+    "rarity": "comum",
+    "language": "pt-BR",
+    "frontImageUrl": "https://images.pokemontcg.io/swsh45/52_hires.png"
+  },
+  {
+    "key": "cramorant-vmax",
+    "album": "destinos-brilhantes",
+    "category": "pokemon",
+    "number": "55",
+    "name": "Cramorant VMAX",
+    "rarity": "epica",
+    "language": "pt-BR",
+    "frontImageUrl": "https://images.pokemontcg.io/swsh45/55_hires.png"
+  },
+  {
+    "key": "ancestral-recall",
+    "album": "magic-vintage",
+    "category": "magic",
+    "number": "47",
+    "name": "Ancestral Recall",
+    "rarity": "lendaria",
+    "language": "en",
+    "frontImageUrl": "https://cards.scryfall.io/large/front/7/0/70e7ddf2-5604-41e7-bb9d-ddd03d3e9d0b.jpg?1783948708"
+  },
+  {
+    "key": "time-walk",
+    "album": "magic-vintage",
+    "category": "magic",
+    "number": "83",
+    "name": "Time Walk",
+    "rarity": "lendaria",
+    "language": "en",
+    "frontImageUrl": "https://cards.scryfall.io/large/front/e/0/e0139f60-d48e-46fb-9f5a-1e3d7558c834.jpg?1783948701"
+  },
+  {
+    "key": "mox-sapphire",
+    "album": "magic-vintage",
+    "category": "magic",
+    "number": "265",
+    "name": "Mox Sapphire",
+    "rarity": "lendaria",
+    "language": "en",
+    "frontImageUrl": "https://cards.scryfall.io/large/front/8/2/82da0972-b17b-4600-9efd-e9430a0db04b.jpg?1783948662"
+  },
+  {
+    "key": "shivan-dragon",
+    "album": "magic-vintage",
+    "category": "magic",
+    "number": "174",
+    "name": "Shivan Dragon",
+    "rarity": "epica",
+    "language": "en",
+    "frontImageUrl": "https://cards.scryfall.io/large/front/f/e/fefbf149-f988-4f8b-9f53-56f5878116a6.jpg?1783948681"
+  },
+  {
+    "key": "serra-angel",
+    "album": "magic-vintage",
+    "category": "magic",
+    "number": "39",
+    "name": "Serra Angel",
+    "rarity": "rara",
+    "language": "en",
+    "frontImageUrl": "https://cards.scryfall.io/large/front/f/8/f8ac5006-91bd-4803-93da-f87cf196dd2f.jpg?1783948710"
+  },
+  {
+    "key": "lightning-bolt",
+    "album": "magic-vintage",
+    "category": "magic",
+    "number": "161",
+    "name": "Lightning Bolt",
+    "rarity": "rara",
+    "language": "en",
+    "frontImageUrl": "https://cards.scryfall.io/large/front/d/5/d573ef03-4730-45aa-93dd-e45ac1dbaf4a.jpg?1783948684"
+  },
+  {
+    "key": "counterspell",
+    "album": "magic-vintage",
+    "category": "magic",
+    "number": "54",
+    "name": "Counterspell",
+    "rarity": "rara",
+    "language": "en",
+    "frontImageUrl": "https://cards.scryfall.io/large/front/0/d/0df55e3f-14de-46ef-b6b1-616618724d9e.jpg?1783948707"
+  },
+  {
+    "key": "birds-of-paradise",
+    "album": "magic-vintage",
+    "category": "magic",
+    "number": "186",
+    "name": "Birds of Paradise",
+    "rarity": "epica",
+    "language": "en",
+    "frontImageUrl": "https://cards.scryfall.io/large/front/5/5/55fe6449-1f23-43dc-adee-d144cd505b5c.jpg?1783948679"
+  },
+  {
+    "key": "sol-ring",
+    "album": "magic-vintage",
+    "category": "magic",
+    "number": "269",
+    "name": "Sol Ring",
+    "rarity": "epica",
+    "language": "en",
+    "frontImageUrl": "https://cards.scryfall.io/large/front/c/4/c4300d24-1cae-4dd5-be7e-38cc677cf5bd.jpg?1783948661"
+  },
+  {
+    "key": "wrath-of-god",
+    "album": "magic-vintage",
+    "category": "magic",
+    "number": "45",
+    "name": "Wrath of God",
+    "rarity": "epica",
+    "language": "en",
+    "frontImageUrl": "https://cards.scryfall.io/large/front/a/2/a2788d69-6a3a-42f0-8736-cc6b57755ecd.jpg?1783948708"
+  },
+  {
+    "key": "force-of-will",
+    "album": "magic-vintage",
+    "category": "magic",
+    "number": "28",
+    "name": "Force of Will",
+    "rarity": "epica",
+    "language": "en",
+    "frontImageUrl": "https://cards.scryfall.io/large/front/9/a/9a879b60-4381-447d-8a5a-8e0b6a1d49ca.jpg?1783947196"
+  },
+  {
+    "key": "red-eyes",
+    "album": "yugioh-classico",
+    "category": "yugioh",
+    "number": "LOB-070",
+    "name": "Red-Eyes Black Dragon",
+    "rarity": "epica",
+    "language": "en",
+    "frontImageUrl": "https://images.ygoprodeck.com/images/cards/74677422.jpg"
+  },
+  {
+    "key": "gaia",
+    "album": "yugioh-classico",
+    "category": "yugioh",
+    "number": "LOB-006",
+    "name": "Gaia The Fierce Knight",
+    "rarity": "rara",
+    "language": "en",
+    "frontImageUrl": "https://images.ygoprodeck.com/images/cards/6368038.jpg"
+  },
+  {
+    "key": "celtic-guardian",
+    "album": "yugioh-classico",
+    "category": "yugioh",
+    "number": "LOB-007",
+    "name": "Celtic Guardian",
+    "rarity": "rara",
+    "language": "en",
+    "frontImageUrl": "https://images.ygoprodeck.com/images/cards/91152256.jpg"
+  },
+  {
+    "key": "mystical-elf",
+    "album": "yugioh-classico",
+    "category": "yugioh",
+    "number": "LOB-062",
+    "name": "Mystical Elf",
+    "rarity": "rara",
+    "language": "en",
+    "frontImageUrl": "https://images.ygoprodeck.com/images/cards/15025844.jpg"
+  },
+  {
+    "key": "raigeki",
+    "album": "yugioh-classico",
+    "category": "yugioh",
+    "number": "LOB-053",
+    "name": "Raigeki",
+    "rarity": "rara",
+    "language": "en",
+    "frontImageUrl": "https://images.ygoprodeck.com/images/cards/12580477.jpg"
+  },
+  {
+    "key": "dark-hole",
+    "album": "yugioh-classico",
+    "category": "yugioh",
+    "number": "LOB-052",
+    "name": "Dark Hole",
+    "rarity": "rara",
+    "language": "en",
+    "frontImageUrl": "https://images.ygoprodeck.com/images/cards/53129443.jpg"
+  },
+  {
+    "key": "monster-reborn",
+    "album": "yugioh-classico",
+    "category": "yugioh",
+    "number": "LOB-118",
+    "name": "Monster Reborn",
+    "rarity": "epica",
+    "language": "en",
+    "frontImageUrl": "https://images.ygoprodeck.com/images/cards/83764718.jpg"
+  },
+  {
+    "key": "pot-of-greed",
+    "album": "yugioh-classico",
+    "category": "yugioh",
+    "number": "LOB-119",
+    "name": "Pot of Greed",
+    "rarity": "incomum",
+    "language": "en",
+    "frontImageUrl": "https://images.ygoprodeck.com/images/cards/55144522.jpg"
+  },
+  {
+    "key": "exodia",
+    "album": "yugioh-classico",
+    "category": "yugioh",
+    "number": "LOB-124",
+    "name": "Exodia the Forbidden One",
+    "rarity": "lendaria",
+    "language": "en",
+    "frontImageUrl": "https://images.ygoprodeck.com/images/cards/33396948.jpg"
+  },
+  {
+    "key": "hitotsu-me-giant",
+    "album": "yugioh-classico",
+    "category": "yugioh",
+    "number": "LOB-002",
+    "name": "Hitotsu-Me Giant",
+    "rarity": "comum",
+    "language": "en",
+    "frontImageUrl": "https://images.ygoprodeck.com/images/cards/76184692.jpg"
   }
 ]

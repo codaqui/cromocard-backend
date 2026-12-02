@@ -1,0 +1,103 @@
+name: seed
+
+# Carga dos dados de demonstração (database/seeds) no banco de um ambiente.
+#
+# Por que existe:
+#   - O banco de produção não tem acesso de fora (ADR-055, sem sidecar do Tailscale): a carga roda no
+#     próprio servidor, pelo runner self-hosted, num container descartável na rede "data" do ambiente.
+#   - O seed recusa NODE_ENV=production. Aqui ele roda com NODE_ENV=development de propósito, só para a
+#     carga, com o .env que o deploy gravou em /srv/cromocard/<env>.
+#
+# Regras:
+#   - Só workflow_dispatch, por quem tem escrita no repositório. Em prod, o Environment exige um revisor,
+#     que não pode ser quem disparou. Este arquivo não pode ter gatilho pull_request: o repositório é público.
+#   - O seed grava por upsert, com ids fixos pelas chaves dos JSON: rodar de novo atualiza os dados do seed
+#     (e a senha dos usuários do seed) sem apagar nada. Ele para, sem gravar, se um e-mail do seed já for
+#     de outra conta (assertSeedEmailsAvailable).
+#   - A senha dos usuários do seed vem do secret SEED_USER_PASSWORD do Environment e não pode ser a do README.
+#   - Os logs são públicos: nunca imprimir o .env, a DATABASE_URL nem a SEED_USER_PASSWORD.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Ambiente"
+        type: choice
+        options: [hml, prod]
+        required: true
+      confirmacao:
+        description: 'Digite "carregar seed" para confirmar'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seed-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    name: Seed em ${{ inputs.environment }}
+    runs-on: [self-hosted, cromocard-deploy]
+    environment: ${{ inputs.environment }}
+    timeout-minutes: 20
+    env:
+      ENV_NAME: ${{ inputs.environment }}
+      DIR: /srv/cromocard/${{ inputs.environment }}
+      NODE_IMAGE: node:24-alpine
+    steps:
+      - name: Conferir a confirmação
+        env:
+          CONFIRMACAO: ${{ inputs.confirmacao }}
+        run: |
+          if [ "$CONFIRMACAO" != "carregar seed" ]; then
+            echo "::error::Digite \"carregar seed\" no campo de confirmação."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      # Rede padrão do Docker (com internet) só para instalar as dependências; o seed roda depois na rede
+      # "data", que é interna e não tem saída.
+      - name: Instalar as dependências do seed
+        run: |
+          set -euo pipefail
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$PWD":/app -w /app "$NODE_IMAGE" \
+            sh -c 'npm ci --no-audit --no-fund && npx prisma generate'
+
+      - name: Rodar o seed
+        env:
+          SEED_USER_PASSWORD: ${{ secrets.SEED_USER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SEED_USER_PASSWORD" ]; then
+            echo "::error::Cadastre o secret SEED_USER_PASSWORD no Environment $ENV_NAME."
+            exit 1
+          fi
+          if [ ! -f "$DIR/.env" ]; then
+            echo "::error::$DIR/.env não existe: o ambiente ainda não teve deploy."
+            exit 1
+          fi
+
+          value() { grep -m1 "^$1=" "$DIR/.env" | cut -d= -f2-; }
+          POSTGRES_USER=$(value POSTGRES_USER)
+          POSTGRES_PASSWORD=$(value POSTGRES_PASSWORD)
+          POSTGRES_DB=$(value POSTGRES_DB)
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          DATABASE_URL="postgresql://$POSTGRES_USER:$POSTGRES_PASSWORD@postgres:5432/$POSTGRES_DB"
+          echo "::add-mask::$DATABASE_URL"
+          export DATABASE_URL
+
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            --network "cromocard-${ENV_NAME}_data" \
+            --env-file "$DIR/.env" \
+            -e NODE_ENV=development \
+            -e DATABASE_URL \
+            -e SEED_USER_PASSWORD \
+            -e JWT_ACCESS_TTL=900 -e REFRESH_TTL=604800 -e REFRESH_TTL_REMEMBER=2592000 \
+            -v "$PWD":/app -w /app "$NODE_IMAGE" \
+            npx tsx database/seeds/index.ts

@@ -4,6 +4,7 @@
     "creator": "ana",
     "name": "Trocas da Copa 2026",
     "description": "Grupo para completar o álbum da Copa trocando repetidas.",
+    "coverImageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/32/Confedera%C3%A7%C3%A3o_Brasileira_de_Futebol_logo_%282020%29.svg/500px-Confedera%C3%A7%C3%A3o_Brasileira_de_Futebol_logo_%282020%29.svg.png",
     "accessType": "OPEN",
     "members": [
       {
@@ -26,6 +27,7 @@
     "creator": "bruno",
     "name": "Mestres Pokémon",
     "description": "Colecionadores de cartas Pokémon antigas.",
+    "coverImageUrl": "https://images.pokemontcg.io/base1/4_hires.png",
     "accessType": "CLOSED",
     "members": [
       {
@@ -66,6 +68,7 @@
     "key": "veteranos-magic",
     "creator": "diego",
     "name": "Veteranos do Magic",
+    "coverImageUrl": "https://cards.scryfall.io/large/front/b/0/b0faa7f2-b547-42c4-a810-839da50dadfe.jpg?1783948669",
     "accessType": "OPEN",
     "status": "SUSPENDED",
     "members": [
@@ -75,6 +78,29 @@
       },
       {
         "user": "ana"
+      }
+    ]
+  },
+  {
+    "key": "duelistas-yugioh",
+    "creator": "carla",
+    "name": "Duelistas de Yu-Gi-Oh!",
+    "description": "Para quem coleciona Yu-Gi-Oh! desde a Legend of Blue Eyes: trocas, dúvidas e raridades.",
+    "coverImageUrl": "https://images.ygoprodeck.com/images/cards/89631139.jpg",
+    "accessType": "OPEN",
+    "members": [
+      {
+        "user": "carla",
+        "role": "ADMIN"
+      },
+      {
+        "user": "bruno"
+      },
+      {
+        "user": "fabio"
+      },
+      {
+        "user": "gabriela"
       }
     ]
   }

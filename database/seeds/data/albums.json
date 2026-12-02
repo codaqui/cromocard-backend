@@ -6,7 +6,8 @@
     "publisher": "Panini",
     "year": 2026,
     "description": "Álbum oficial da Copa do Mundo de 2026.",
-    "totalCards": 54
+    "totalCards": 54,
+    "coverUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c0/Neymar_Junior_Brazil_V_Morocco_13_June_2026-40.jpg/500px-Neymar_Junior_Brazil_V_Morocco_13_June_2026-40.jpg"
   },
   {
     "key": "brasileirao-2026",
@@ -14,7 +15,8 @@
     "title": "Campeonato Brasileiro 2026",
     "publisher": "Panini",
     "year": 2026,
-    "totalCards": 2
+    "totalCards": 2,
+    "coverUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Clube_de_Regatas_do_Flamengo_logo.svg/500px-Clube_de_Regatas_do_Flamengo_logo.svg.png"
   },
   {
     "key": "pokemon-base-set",
@@ -22,8 +24,10 @@
     "title": "Pokémon Base Set",
     "publisher": "Wizards of the Coast",
     "year": 1999,
-    "totalCards": 3,
-    "status": "INACTIVE"
+    "totalCards": 15,
+    "status": "ACTIVE",
+    "coverUrl": "https://images.pokemontcg.io/base1/4_hires.png",
+    "description": "A primeira coleção do Pokémon TCG, com os holográficos clássicos."
   },
   {
     "key": "destinos-brilhantes",
@@ -32,7 +36,8 @@
     "publisher": "Copag",
     "year": 2021,
     "description": "Edição Especial de Expansão",
-    "totalCards": 73
+    "totalCards": 73,
+    "coverUrl": "https://images.pokemontcg.io/swsh45sv/SV107_hires.png"
   },
   {
     "key": "magic-vintage",
@@ -41,7 +46,8 @@
     "publisher": "Wizards of the Coast",
     "year": 1998,
     "description": "Clássicos da década de 1990",
-    "totalCards": 60
+    "totalCards": 60,
+    "coverUrl": "https://cards.scryfall.io/large/front/b/0/b0faa7f2-b547-42c4-a810-839da50dadfe.jpg?1783948669"
   },
   {
     "key": "yugioh-classico",
@@ -50,6 +56,7 @@
     "publisher": "Konami",
     "year": 2002,
     "description": "Edição 1ª Impressão Clássica",
-    "totalCards": 77
+    "totalCards": 77,
+    "coverUrl": "https://images.ygoprodeck.com/images/cards/89631139.jpg"
   }
 ]

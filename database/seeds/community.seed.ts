@@ -20,6 +20,7 @@ const groupsSchema = z.array(
     creator: seedKey,
     name: z.string().max(120),
     description: z.string().optional(),
+    coverImageUrl: z.url().max(255).optional(),
     accessType: z.enum(GroupAccessType),
     status: z.enum(GroupStatus).optional(),
     members: z.array(
@@ -91,6 +92,7 @@ const toGroupData = ({
   creator,
   name,
   description,
+  coverImageUrl,
   accessType,
   status,
 }: (typeof groups)[number]) => ({
@@ -98,6 +100,7 @@ const toGroupData = ({
   creatorId: userIdOf(creator),
   name,
   description,
+  coverImageUrl,
   accessType,
   status,
 });

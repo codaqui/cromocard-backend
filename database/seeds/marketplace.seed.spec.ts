@@ -330,7 +330,7 @@ describe('seedMarketplace', () => {
     expect(posted.map(({ id }) => id)).toEqual([seedId(SeedNamespace.orders, 'enviado-mbappe')]);
   });
 
-  it('CCD078 CA1: tem 20 anúncios ativos com estoque, além do pausado e do encerrado', async () => {
+  it('CCD078 CA1: tem 32 anúncios ativos com estoque, além do pausado e do encerrado', async () => {
     const { prisma, tableOf } = memoryDatabase();
 
     await seedMarketplace(prisma);
@@ -339,7 +339,7 @@ describe('seedMarketplace', () => {
     const available = listings.filter(
       ({ status, availableQuantity }) => status === 'ACTIVE' && Number(availableQuantity) > 0,
     );
-    expect(available).toHaveLength(20);
+    expect(available).toHaveLength(32);
     expect(listings.map(({ status }) => status)).toEqual(
       expect.arrayContaining(['PAUSED', 'CLOSED']),
     );

@@ -6,7 +6,7 @@
     "entityType": "CATALOG_REQUEST",
     "entity": "neymar-repetida",
     "reason": "A carta já existe no álbum.",
-    "createdAt": "2026-10-02T15:00:00Z"
+    "createdAt": "2026-12-01T15:00:00Z"
   },
   {
     "key": "dispensa-charizard",
@@ -15,6 +15,6 @@
     "entityType": "REPORT",
     "entity": "charizard-dispensada",
     "reason": "A mensagem não viola as regras do grupo.",
-    "createdAt": "2026-10-01T12:00:00Z"
+    "createdAt": "2026-11-30T12:00:00Z"
   }
 ]
