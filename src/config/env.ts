@@ -48,6 +48,7 @@ const envSchema = z.object({
   MELHOR_ENVIO_BASE_URL: z.url().default('https://sandbox.melhorenvio.com.br'),
   MELHOR_ENVIO_WEBHOOK_SECRET: optionalText,
   PAYMENT_RELEASE_DAYS: z.coerce.number().int().min(0).default(7),
+  ZIP_CODE_DRIVER: z.enum(['fake', 'viacep']).default('viacep'),
 });
 
 const DEVELOPMENT_API_PUBLIC_URL = 'http://localhost:3000';
@@ -101,6 +102,9 @@ const requireRealPaymentWhenPublic = ({ APP_ENV, PAYMENT_DRIVER }: EnvInput) =>
 const requireRealShippingWhenPublic = ({ APP_ENV, SHIPPING_DRIVER }: EnvInput) =>
   !isPublicEnvironment(APP_ENV) || SHIPPING_DRIVER === 'melhor-envio';
 
+const requireRealZipCodeWhenPublic = ({ APP_ENV, ZIP_CODE_DRIVER }: EnvInput) =>
+  !isPublicEnvironment(APP_ENV) || ZIP_CODE_DRIVER === 'viacep';
+
 const envWithPublicUrlSchema = envSchema
   .refine(requirePublicUrlInProduction, {
     path: ['API_PUBLIC_URL'],
@@ -134,6 +138,10 @@ const envWithPublicUrlSchema = envSchema
   .refine(requireRealShippingWhenPublic, {
     path: ['SHIPPING_DRIVER'],
     message: 'Em homologação e produção só melhor-envio: o fake inventa o frete (ADR-067)',
+  })
+  .refine(requireRealZipCodeWhenPublic, {
+    path: ['ZIP_CODE_DRIVER'],
+    message: 'Em homologação e produção só viacep: o fake só conhece alguns CEPs (ADR-009)',
   })
   .transform(({ API_PUBLIC_URL = DEVELOPMENT_API_PUBLIC_URL, FRONTEND_URL, ...rest }) => ({
     ...rest,
