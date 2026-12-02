@@ -380,7 +380,7 @@ describe('AuditLogService', () => {
       expect(file.total).toBe(1);
       expect(file.contentType).toContain('text/csv');
       expect(file.fileName).toMatch(/^log-de-auditoria-\d{4}-\d{2}-\d{2}\.csv$/);
-      expect(csv).toContain('Data e hora;Responsável;Ação;Alvo;Justificativa;IP');
+      expect(csv).toContain('Data e hora;Responsável;Ação;Alvo;Justificativa\r\n');
       expect(csv).toContain('USER_SUSPENDED');
       expect(csv).toContain('Fraude no anúncio');
       expect(csv).not.toContain('ALBUM_CREATED');

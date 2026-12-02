@@ -4,7 +4,7 @@ import { BRASILIA_TIME_ZONE } from '@/shared/utils/time-zone';
 
 import type { AuditLogListItem } from './audit-logs.service';
 
-const HEADERS = ['Data e hora', 'Responsável', 'Ação', 'Alvo', 'Justificativa', 'IP'];
+const HEADERS = ['Data e hora', 'Responsável', 'Ação', 'Alvo', 'Justificativa'];
 
 const dateTimeFormat = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short',
@@ -20,7 +20,6 @@ function toRow(item: AuditLogListItem): string[] {
     item.action,
     target,
     item.reason ?? '',
-    item.ipAddress ?? '',
   ];
 }
 
