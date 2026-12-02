@@ -1,6 +1,7 @@
 import { visibleCardSql } from '@/domains/catalog/card-options/card-options.module';
 import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 import type { CollectionCardStatus } from '@/generated/prisma/enums';
+import type { Transaction } from '@/lib/transaction';
 import { notDeleted } from '@/shared/utils/soft-delete';
 import type { DateRange } from '@/shared/utils/time-zone';
 
@@ -33,6 +34,8 @@ export interface AlbumCardCounts {
   owned: number;
   missing: number;
   duplicateCards: number;
+  /** Cópias além da primeira das repetidas: o "REPETIDAS <n> a mais" do cabeçalho (CCD019 R10). */
+  extraCopies: number;
 }
 
 export interface CollectionAlbumOption {
@@ -71,6 +74,7 @@ export interface AlbumCardsPage {
 export interface CollectionAlbumDetailRepository {
   findAlbum(userId: string, albumId: string): Promise<CollectionAlbumRecord | null>;
   countByStatus(scope: AlbumScope): Promise<AlbumCardCounts>;
+  findOwnedCardIds(scope: AlbumScope): Promise<string[]>;
   findCollectionAlbums(collectionId: string): Promise<CollectionAlbumOption[]>;
   findCardsPage(
     scope: AlbumScope,
@@ -172,6 +176,24 @@ const toCardRow = ({ averageCents, ...row }: RawCardRow): AlbumCardRow => ({
   averageCents: averageCents === null ? null : Number(averageCents),
 });
 
+type RawQueryClient = Pick<Transaction, '$queryRaw'>;
+
+/** A mesma contagem das abas serve ao cabeçalho e, dentro da transação, ao recálculo do progresso (CCD014). */
+export async function countAlbumCards(
+  client: RawQueryClient,
+  { collectionId, albumId }: AlbumScope,
+): Promise<AlbumCardCounts> {
+  const [counts] = await client.$queryRaw<[Omit<AlbumCardCounts, 'missing'>]>`
+      SELECT count(*)::int AS "all",
+             count(*) FILTER (WHERE m.status = ANY(${ownedStatuses}))::int AS owned,
+             count(*) FILTER (WHERE m.status = 'DUPLICATE')::int AS "duplicateCards",
+             coalesce(sum(m.quantity - 1) FILTER (WHERE m.status = 'DUPLICATE'), 0)::int
+               AS "extraCopies"
+        ${markingJoin(collectionId)}
+        ${cardsWhere(albumId)}`;
+  return { ...counts, missing: counts.all - counts.owned };
+}
+
 export class PrismaCollectionAlbumDetailRepository implements CollectionAlbumDetailRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -183,14 +205,15 @@ export class PrismaCollectionAlbumDetailRepository implements CollectionAlbumDet
     return found && toAlbumRecord(found);
   }
 
-  async countByStatus({ collectionId, albumId }: AlbumScope): Promise<AlbumCardCounts> {
-    const [counts] = await this.prisma.$queryRaw<[Omit<AlbumCardCounts, 'missing'>]>`
-      SELECT count(*)::int AS "all",
-             count(*) FILTER (WHERE m.status = ANY(${ownedStatuses}))::int AS owned,
-             count(*) FILTER (WHERE m.status = 'DUPLICATE')::int AS "duplicateCards"
-        ${markingJoin(collectionId)}
-        ${cardsWhere(albumId)}`;
-    return { ...counts, missing: counts.all - counts.owned };
+  countByStatus(scope: AlbumScope): Promise<AlbumCardCounts> {
+    return countAlbumCards(this.prisma, scope);
+  }
+
+  /** As cartas possuídas (e as repetidas) do álbum, cada uma uma vez, para o valor estimado (CCD019 L10). */
+  async findOwnedCardIds({ collectionId, albumId }: AlbumScope): Promise<string[]> {
+    const rows = await this.prisma.$queryRaw<{ cardId: string }[]>`
+      SELECT c.id::text AS "cardId" ${markingJoin(collectionId)} ${cardsWhere(albumId, 'OWNED')}`;
+    return rows.map(({ cardId }) => cardId);
   }
 
   async findCollectionAlbums(collectionId: string): Promise<CollectionAlbumOption[]> {

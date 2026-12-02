@@ -16,6 +16,10 @@ import { listingDetailModule } from '@/domains/marketplace/listings/listing-deta
 import { publicListingsModule } from '@/domains/marketplace/listings/public-listings.module';
 import { publicSellersModule } from '@/domains/marketplace/listings/public-sellers.module';
 import { addressesModule } from '@/domains/users/addresses/addresses.module';
+import { publicProfileModule } from '@/domains/users/public-profile/public-profile.module';
+import { profileReportsModule } from '@/domains/users/profile-reports/profile-reports.module';
+import { sellerProfileModule } from '@/domains/users/seller-profile.module';
+import { zipCodesModule } from '@/domains/zip-codes/zip-codes.module';
 import { checkoutModule, ordersModule } from '@/domains/marketplace/orders/orders.module';
 import { catalogModule } from '@/domains/catalog/catalog.module';
 import { publicCategoriesModule } from '@/domains/catalog/public-categories.module';
@@ -31,12 +35,20 @@ import {
 } from '@/domains/catalog/requests/customer-catalog-requests.module';
 import { collectionModule } from '@/domains/collection/collection.module';
 import { collectionAlbumDetailModule } from '@/domains/collection/collection-album-detail.module';
+import { collectionAlbumResetModule } from '@/domains/collection/collection-album-reset.module';
+import {
+  collectionAlbumShareModule,
+  sharedAlbumsModule,
+} from '@/domains/collection/collection-album-share.module';
+import { collectionCardMarkingModule } from '@/domains/collection/collection-card-marking.module';
+import { collectionCardAddingModule } from '@/domains/collection/collection-card-adding.module';
 import { dashboardModule } from '@/domains/admin/dashboard/dashboard.module';
 import { financeModule } from '@/domains/admin/finance/finance.module';
 import { adminOrdersModule } from '@/domains/admin/orders/admin-orders.module';
 import { reportsModule } from '@/domains/admin/reports/reports.module';
 import { publicSettingsModule, settingsModule } from '@/domains/admin/settings/settings.module';
 import { communityAdminModule } from '@/domains/community/community.module';
+import { groupsModule } from '@/domains/community/groups/groups.module';
 import { sellerListingsModule } from '@/domains/marketplace/listings/seller-listings.module';
 import { salesModule, shippingWebhookModule } from '@/domains/marketplace/sales/sales.module';
 import { sellerMetricsModule } from '@/domains/marketplace/seller-metrics/seller-metrics.module';
@@ -79,21 +91,31 @@ const sharedModules: DomainModule[] = [
   languagesModule,
   listingDetailModule,
   addressesModule,
+  publicProfileModule,
+  profileReportsModule,
+  sellerProfileModule,
+  zipCodesModule,
   checkoutModule,
   ordersModule,
   sellerMetricsModule,
   sellerSalesModule,
   catalogRequestsModule,
   catalogRequestVotesModule,
+  sharedAlbumsModule,
   customerCatalogRequestsModule,
   myCatalogRequestsModule,
   collectionModule,
   collectionAlbumDetailModule,
+  collectionAlbumResetModule,
+  collectionAlbumShareModule,
+  collectionCardMarkingModule,
+  collectionCardAddingModule,
   reportsModule,
   settingsModule,
   publicSettingsModule,
   auditLogsModule,
   communityAdminModule,
+  groupsModule,
   globalNotificationsModule,
   notificationsModule,
   notificationPreferencesModule,

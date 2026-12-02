@@ -23,9 +23,13 @@ const sharing = new PrismaCollectionSharingRepository(prisma);
 const prices = new PrismaCollectionPrices(prisma);
 const now = () => new Date();
 
-const categories = new PrismaCollectionCategoriesRepository(prisma);
-
-const collectionService = new CollectionService({ collections, cards, categories, prices, now });
+const collectionService = new CollectionService({
+  collections,
+  cards,
+  categories: new PrismaCollectionCategoriesRepository(prisma),
+  prices,
+  now,
+});
 
 const collectionAlbumsService = new CollectionAlbumsService({ collections, albums, prices, now });
 

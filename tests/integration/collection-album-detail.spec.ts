@@ -221,6 +221,7 @@ describe('GET /api/v1/collections/me/albums/:albumId', () => {
       owned: 0,
       missing: 54,
       duplicateCards: 0,
+      extraCopies: 0,
     });
   });
 

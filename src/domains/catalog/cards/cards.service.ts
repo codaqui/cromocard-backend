@@ -11,6 +11,7 @@ import { daysBefore } from '@/shared/utils/time-zone';
 import type { CardsRepository } from './cards.repository';
 import type { SearchCardsQuery } from './cards.validator';
 import {
+  type CardInCollection,
   type CardProfile,
   type CardSearchResult,
   toCardProfile,
@@ -20,10 +21,20 @@ import {
 export const MARKET_PRICE_WINDOW_DAYS = 30;
 export const CARD_SEARCH_LIMIT = 20;
 
+/** As cartas de uma lista que o cliente tem na coleção (CCD022), lidas pela service exportada da coleção. */
+export interface CardCollectionReader {
+  heldCards(userId: string, cardIds: string[]): Promise<Map<string, CardInCollection>>;
+}
+
+export interface CardsServiceReaders {
+  listings: CardListingsReader;
+  collection: CardCollectionReader;
+}
+
 export class CardsService {
   constructor(
     private readonly repository: CardsRepository,
-    private readonly listings: CardListingsReader,
+    private readonly readers: CardsServiceReaders,
     private readonly now: Clock = () => new Date(),
   ) {}
 
@@ -33,7 +44,7 @@ export class CardsService {
 
     const [averagePrice, listings] = await Promise.all([
       this.repository.averageSalePriceSince(id, this.marketWindowStart()),
-      this.listings.summarizeByCard(id),
+      this.readers.listings.summarizeByCard(id),
     ]);
     return toCardProfile(card, averagePrice, listings);
   }
@@ -43,12 +54,16 @@ export class CardsService {
     query: ListCardListingsQuery,
   ): Promise<Paginated<ListingSummary>> {
     if (!(await this.repository.existsPublic(cardId))) throw new CardNotFoundError();
-    return this.listings.listAvailableByCard(cardId, query);
+    return this.readers.listings.listAvailableByCard(cardId, query);
   }
 
-  async search(query: SearchCardsQuery): Promise<CardSearchResult[]> {
+  async search(userId: string, query: SearchCardsQuery): Promise<CardSearchResult[]> {
     const cards = await this.repository.searchActive({ ...query, limit: CARD_SEARCH_LIMIT });
-    return cards.map(toCardSearchResult);
+    const held = await this.readers.collection.heldCards(
+      userId,
+      cards.map(({ id }) => id),
+    );
+    return cards.map((card) => toCardSearchResult(card, held.get(card.id) ?? null));
   }
 
   private marketWindowStart(): Date {
