@@ -9,7 +9,7 @@
   },
   {
     "key": "ana",
-    "name": "Ana Colecionadora",
+    "name": "Ana Beatriz Souza",
     "email": "ana@cromocard.dev",
     "role": "CUSTOMER",
     "username": "ana.colecionadora",
@@ -24,7 +24,7 @@
   },
   {
     "key": "bruno",
-    "name": "Bruno Figurinhas",
+    "name": "Bruno Almeida",
     "email": "bruno@cromocard.dev",
     "role": "CUSTOMER",
     "createdDaysAgo": 120,
@@ -33,14 +33,14 @@
   },
   {
     "key": "carla",
-    "name": "Carla Trocas",
+    "name": "Carla Mendes",
     "email": "carla@cromocard.dev",
     "role": "CUSTOMER",
     "createdDaysAgo": 90
   },
   {
     "key": "diego",
-    "name": "Diego Suspenso",
+    "name": "Diego Ferreira",
     "email": "diego@cromocard.dev",
     "role": "CUSTOMER",
     "status": "SUSPENDED",
@@ -48,7 +48,7 @@
   },
   {
     "key": "elisa",
-    "name": "Elisa Cartas Raras",
+    "name": "Elisa Martins",
     "email": "elisa@cromocard.dev",
     "role": "SELLER",
     "username": "elisa.raras",
@@ -65,7 +65,7 @@
   },
   {
     "key": "fabio",
-    "name": "Fábio TCG Store",
+    "name": "Fábio Rocha",
     "email": "fabio@cromocard.dev",
     "role": "SELLER",
     "username": "fabio.tcg",
@@ -76,7 +76,7 @@
   },
   {
     "key": "helena",
-    "name": "Helena Card Shop",
+    "name": "Helena Costa",
     "email": "helena@cromocard.dev",
     "role": "SELLER",
     "username": "helena.cardshop",
@@ -87,7 +87,7 @@
   },
   {
     "key": "igor",
-    "name": "Igor Colecionáveis",
+    "name": "Igor Nogueira",
     "email": "igor@cromocard.dev",
     "role": "SELLER",
     "createdDaysAgo": 45,
@@ -105,7 +105,7 @@
   },
   {
     "key": "gabriela",
-    "name": "Gabriela Iniciante",
+    "name": "Gabriela Lima",
     "email": "gabriela@cromocard.dev",
     "role": "CUSTOMER",
     "emailVerified": false,

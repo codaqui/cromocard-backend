@@ -6,6 +6,8 @@ import { z } from '@/lib/zod';
 import { loadSeedData, seedKey } from './load-seed-data';
 import { keyResolver, optional, SeedNamespace } from './seed-id';
 
+const imageUrl = z.url().max(255);
+
 const rankedNamesSchema = z.array(
   z.object({ key: seedKey, name: z.string().max(60), sortOrder: z.number().int() }),
 );
@@ -34,6 +36,7 @@ const albumsSchema = z.array(
     description: z.string().optional(),
     totalCards: z.number().int().min(0).default(0),
     status: z.enum(AlbumStatus).optional(),
+    coverUrl: imageUrl.optional(),
   }),
 );
 
@@ -48,6 +51,8 @@ const cardsSchema = z.array(
     variants: z.string().max(120).optional(),
     rarity: seedKey.optional(),
     language: seedKey.optional(),
+    frontImageUrl: imageUrl.optional(),
+    backImageUrl: imageUrl.optional(),
   }),
 );
 

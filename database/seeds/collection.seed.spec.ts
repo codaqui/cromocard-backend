@@ -54,8 +54,23 @@ const collectionValueIn = (window: [number, number]) =>
 
 const catalogCards = loadSeedData(
   'cards.json',
-  z.array(z.object({ album: z.string().optional(), number: z.string().optional() })),
+  z.array(
+    z.object({ key: z.string(), album: z.string().optional(), number: z.string().optional() }),
+  ),
 );
+
+const collectionAlbums = loadSeedData(
+  'collection.json',
+  z.object({
+    albums: z.array(
+      z.object({
+        album: z.string(),
+        cards: z.array(z.object({ card: z.string() })),
+        unmarked: z.array(z.string()).default([]),
+      }),
+    ),
+  }),
+).albums;
 
 const catalogNumbers = catalogCards.flatMap(({ album, number }) =>
   album && number ? [`${albumIdOf(album)}-${number}`] : [],
@@ -94,6 +109,24 @@ describe('collectionSeed', () => {
 
     expect(new Set(numbers).size).toBe(numbers.length);
     expect(new Set(collectionCards.map(({ cardId }) => cardId)).size).toBe(collectionCards.length);
+  });
+
+  it('conta no total do álbum toda carta do catálogo dele, marcada ou não, só uma vez', () => {
+    for (const { album, cards, unmarked } of collectionAlbums) {
+      const listed = [...cards.map(({ card }) => card), ...unmarked];
+      const inCatalog = catalogCards.filter((card) => card.album === album).map(({ key }) => key);
+
+      expect(new Set(listed).size).toBe(listed.length);
+      expect([...listed].sort()).toEqual([...inCatalog].sort());
+    }
+  });
+
+  it('troca as cartas geradas pelas reais do set, sem passar do total de geradas do álbum', () => {
+    const withPhoto = generatedCards.filter((card) => 'frontImageUrl' in card);
+    const placeholders = generatedCards.filter(({ name }) => name.startsWith('Carta '));
+
+    expect(withPhoto).toHaveLength(221);
+    expect(withPhoto.length + placeholders.length).toBe(generatedCards.length);
   });
 
   it('CA8: o valor estimado é R$ 34.250 e a variação em 30 dias é +14,2%, como no frame', () => {

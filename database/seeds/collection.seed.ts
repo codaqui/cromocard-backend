@@ -2,14 +2,28 @@ import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 import { CollectionCardStatus, PriceSource } from '@/generated/prisma/enums';
 import { z } from '@/lib/zod';
 
-import { albumIdOf, cardIdOf, categoryIdOf } from './catalog.seed';
+import { albumIdOf, cardIdOf, categoryIdOf, rarityIdOf } from './catalog.seed';
 import { daysAgo, loadSeedData, seedKey } from './load-seed-data';
-import { SeedNamespace, seedId } from './seed-id';
+import { optional, SeedNamespace, seedId } from './seed-id';
 import { userIdOf } from './users.seed';
 
 const count = z.number().int().min(0);
 const money = z.string().regex(/^[0-9]+[.][0-9]{2}$/);
 const cardPrices = z.object({ current: money, previous: money });
+
+const realCardsSchema = z.record(
+  seedKey,
+  z.array(
+    z.object({
+      number: z.string().max(20),
+      name: z.string().max(160),
+      description: z.string().optional(),
+      category: seedKey.optional(),
+      rarity: seedKey.optional(),
+      frontImageUrl: z.url().max(255),
+    }),
+  ),
+);
 
 const collectionSchema = z.object({
   owner: seedKey,
@@ -20,6 +34,7 @@ const collectionSchema = z.object({
       category: seedKey,
       isFavorite: z.boolean().default(false),
       cards: z.array(z.object({ card: seedKey, status: z.enum(CollectionCardStatus) })),
+      unmarked: z.array(seedKey).default([]),
       generated: z.object({ total: count, single: count, duplicates: count, missing: count }),
     }),
   ),
@@ -50,6 +65,7 @@ const CURRENT_PRICE_DAYS_AGO = 10;
 const PREVIOUS_PRICE_DAYS_AGO = 45;
 
 const collection = loadSeedData('collection.json', collectionSchema);
+const realCards = loadSeedData('generated-cards.json', realCardsSchema);
 const collectionId = seedId(SeedNamespace.collections, collection.owner);
 
 const range = (length: number) => Array.from({ length }, (_, index) => index);
@@ -57,13 +73,28 @@ const range = (length: number) => Array.from({ length }, (_, index) => index);
 const generatedCardIdOf = (album: string, index: number) =>
   seedId(SeedNamespace.cards, `${album}-gerada-${String(index)}`);
 
-const toGeneratedCard = ({ album, category }: SeedCollectionAlbum, index: number) => ({
-  id: generatedCardIdOf(album, index),
-  albumId: albumIdOf(album),
-  categoryId: categoryIdOf(category),
+type SeedRealCard = NonNullable<(typeof realCards)[string]>[number];
+
+const placeholderOf = (index: number) => ({
   number: `G${String(FIRST_GENERATED_NUMBER + index)}`,
   name: `Carta ${String(FIRST_GENERATED_NUMBER + index)}`,
 });
+
+const realFieldsOf = ({ category, rarity, ...card }: SeedRealCard, albumCategory: string) => ({
+  ...card,
+  categoryId: categoryIdOf(category ?? albumCategory),
+  rarityId: optional(rarityIdOf)(rarity),
+});
+
+const toGeneratedCard = ({ album, category }: SeedCollectionAlbum, index: number) => {
+  const real = realCards[album]?.[index];
+  return {
+    id: generatedCardIdOf(album, index),
+    albumId: albumIdOf(album),
+    categoryId: categoryIdOf(category),
+    ...(real ? realFieldsOf(real, category) : placeholderOf(index)),
+  };
+};
 
 const generatedCardsOf = (album: SeedCollectionAlbum) =>
   range(album.generated.total).map((index) => toGeneratedCard(album, index));
@@ -85,7 +116,8 @@ function markingsOf(album: SeedCollectionAlbum): SeedMarking[] {
   return [...listed, ...generated];
 }
 
-const totalCardsOf = ({ cards, generated }: SeedCollectionAlbum) => cards.length + generated.total;
+const totalCardsOf = ({ cards, unmarked, generated }: SeedCollectionAlbum) =>
+  cards.length + unmarked.length + generated.total;
 
 const isOwned = ({ status }: SeedMarking) => status !== CollectionCardStatus.MISSING;
 

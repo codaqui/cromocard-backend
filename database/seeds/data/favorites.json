@@ -8,7 +8,8 @@
     { "user": "elisa", "album": "copa-2026", "daysAgo": 6 },
     { "user": "elisa", "album": "brasileirao-2026", "daysAgo": 2 },
     { "user": "ana", "album": "destinos-brilhantes", "daysAgo": 4 },
-    { "user": "ana", "album": "copa-2026", "daysAgo": 1 }
+    { "user": "ana", "album": "copa-2026", "daysAgo": 1 },
+    { "user": "ana", "album": "pokemon-base-set", "daysAgo": 0 }
   ],
   "groups": [
     { "user": "ana", "group": "trocas-copa-2026", "daysAgo": 5 },

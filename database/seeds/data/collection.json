@@ -50,12 +50,36 @@
         {
           "card": "charizard-vmax-shiny",
           "status": "DUPLICATE"
+        },
+        {
+          "card": "lapras-vmax",
+          "status": "OWNED"
+        },
+        {
+          "card": "crobat-vmax",
+          "status": "OWNED"
+        },
+        {
+          "card": "cinderace-vmax",
+          "status": "OWNED"
+        },
+        {
+          "card": "ditto-vmax",
+          "status": "DUPLICATE"
         }
       ],
+      "unmarked": [
+        "dragapult-shiny",
+        "cinderace-shiny",
+        "inteleon-shiny",
+        "morpeko-vmax",
+        "eevee-destinos",
+        "cramorant-vmax"
+      ],
       "generated": {
-        "total": 71,
-        "single": 43,
-        "duplicates": 6,
+        "total": 61,
+        "single": 40,
+        "duplicates": 5,
         "missing": 1
       }
     },
@@ -68,8 +92,22 @@
           "status": "OWNED"
         }
       ],
+      "unmarked": [
+        "black-lotus",
+        "ancestral-recall",
+        "time-walk",
+        "mox-sapphire",
+        "shivan-dragon",
+        "serra-angel",
+        "lightning-bolt",
+        "counterspell",
+        "birds-of-paradise",
+        "sol-ring",
+        "wrath-of-god",
+        "force-of-will"
+      ],
       "generated": {
-        "total": 59,
+        "total": 47,
         "single": 34,
         "duplicates": 7,
         "missing": 2
@@ -82,12 +120,37 @@
         {
           "card": "mago-negro",
           "status": "DUPLICATE"
+        },
+        {
+          "card": "celtic-guardian",
+          "status": "OWNED"
+        },
+        {
+          "card": "mystical-elf",
+          "status": "OWNED"
+        },
+        {
+          "card": "hitotsu-me-giant",
+          "status": "OWNED"
+        },
+        {
+          "card": "pot-of-greed",
+          "status": "DUPLICATE"
         }
       ],
+      "unmarked": [
+        "dragao-branco",
+        "red-eyes",
+        "gaia",
+        "raigeki",
+        "monster-reborn",
+        "dark-hole",
+        "exodia"
+      ],
       "generated": {
-        "total": 76,
-        "single": 41,
-        "duplicates": 6,
+        "total": 65,
+        "single": 38,
+        "duplicates": 5,
         "missing": 2
       }
     }
@@ -137,6 +200,46 @@
         "card": "mago-negro",
         "current": "120.00",
         "previous": "100.00"
+      },
+      {
+        "card": "lapras-vmax",
+        "current": "160.00",
+        "previous": "140.00"
+      },
+      {
+        "card": "crobat-vmax",
+        "current": "150.00",
+        "previous": "130.00"
+      },
+      {
+        "card": "cinderace-vmax",
+        "current": "142.00",
+        "previous": "125.00"
+      },
+      {
+        "card": "ditto-vmax",
+        "current": "140.00",
+        "previous": "125.00"
+      },
+      {
+        "card": "celtic-guardian",
+        "current": "140.00",
+        "previous": "120.00"
+      },
+      {
+        "card": "mystical-elf",
+        "current": "160.00",
+        "previous": "140.00"
+      },
+      {
+        "card": "hitotsu-me-giant",
+        "current": "60.00",
+        "previous": "55.00"
+      },
+      {
+        "card": "pot-of-greed",
+        "current": "232.00",
+        "previous": "205.00"
       }
     ]
   }
