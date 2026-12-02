@@ -52,6 +52,7 @@ function bearer(user: { id: string; role: UserRole }): string {
 }
 
 afterAll(async () => {
+  await prisma.auditLog.deleteMany({ where: { adminId: { in: createdUserIds } } });
   await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
 });
 
@@ -108,7 +109,10 @@ describe('DELETE /api/v1/users/me', () => {
   it('apaga a própria conta (soft delete)', async () => {
     const user = await createUser();
 
-    const res = await request(app).delete('/api/v1/users/me').set('Authorization', bearer(user));
+    const res = await request(app)
+      .delete('/api/v1/users/me')
+      .set('Authorization', bearer(user))
+      .send({ confirmation: 'EXCLUIR' });
 
     expect(res.status).toBe(204);
     const stored = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
