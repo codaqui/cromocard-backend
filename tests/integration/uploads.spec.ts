@@ -174,7 +174,15 @@ describe('POST /api/v1/uploads', () => {
     expect(res.status).toBe(403);
   });
 
-  it('recusa o cliente fora da pasta requests com 403', async () => {
+  it('CCD043 CA1: aceita a capa do grupo do cliente', async () => {
+    const res = await postUpload(customerToken)
+      .field('folder', 'groups')
+      .attach('file', pngImage(), 'capa.png');
+
+    expect(res.status).toBe(201);
+  });
+
+  it('recusa o cliente fora das pastas groups e requests com 403', async () => {
     const res = await postUpload(customerToken)
       .field('folder', 'cards')
       .attach('file', pngImage(), 'c.png');
