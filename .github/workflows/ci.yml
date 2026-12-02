@@ -200,7 +200,7 @@ jobs:
       - name: Login no GHCR
         # PRs vindos de forks não recebem permissão de escrita, então não fazem push.
         if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
