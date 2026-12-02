@@ -13,6 +13,8 @@ export function createCollectionRoutes(controller: CollectionController): Router
   router.get('/me/cards', controller.listCards);
   router.get('/me/albums', controller.listAlbums);
   router.get('/me/categories', controller.listAlbumCategories);
+  router.get('/me/privacy', controller.getPrivacy);
+  router.patch('/me/privacy', controller.updatePrivacy);
 
   return router;
 }
