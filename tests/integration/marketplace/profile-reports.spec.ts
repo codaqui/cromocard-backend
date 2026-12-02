@@ -16,6 +16,7 @@ let admin: TestUser;
 let excluido: TestUser;
 let suspenso: TestUser;
 let bloqueado: TestUser;
+let alvoSimultaneo: TestUser;
 
 beforeAll(async () => {
   await fixtures.setup();
@@ -26,6 +27,7 @@ beforeAll(async () => {
   excluido = await fixtures.createUser('excluido', 'CUSTOMER', { deletedAt: new Date() });
   suspenso = await fixtures.createUser('suspenso', 'CUSTOMER', { status: 'SUSPENDED' });
   bloqueado = await fixtures.createUser('bloqueado', 'CUSTOMER', { status: 'BLOCKED' });
+  alvoSimultaneo = await fixtures.createUser('alvo-simultaneo');
 });
 
 afterAll(async () => {
@@ -107,6 +109,17 @@ describe('POST /api/v1/profiles/:userId/reports (PostgreSQL real)', () => {
     const res = await reportProfile(tiago.id, { reason: 'Outro motivo' }, gabriel);
     expect(res.status).toBe(409);
     expect(await reportsAgainst(tiago.id)).toHaveLength(1);
+  });
+
+  it('R11: duas denúncias iguais ao mesmo tempo gravam uma só e a outra responde 409', async () => {
+    const body = { reason: 'Perfil falso ou bot' };
+    const responses = await Promise.all([
+      reportProfile(alvoSimultaneo.id, body, gabriel),
+      reportProfile(alvoSimultaneo.id, body, gabriel),
+    ]);
+
+    expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
+    expect(await reportsAgainst(alvoSimultaneo.id)).toHaveLength(1);
   });
 
   it('L9: o vendedor também denuncia', async () => {

@@ -12,6 +12,7 @@ const fixtures = new MarketplaceFixtures(marker);
 let seller: TestUser;
 let customer: TestUser;
 let suspended: TestUser;
+let blocked: TestUser;
 let deleted: TestUser;
 const listingIds = {} as Record<'active' | 'paused', string>;
 
@@ -42,6 +43,7 @@ beforeAll(async () => {
   await fixtures.createAddress(seller);
   customer = await fixtures.createUser('cliente');
   suspended = await fixtures.createUser('suspenso', 'SELLER', { status: 'SUSPENDED' });
+  blocked = await fixtures.createUser('bloqueado', 'SELLER', { status: 'BLOCKED' });
   deleted = await fixtures.createUser('excluido', 'SELLER', { deletedAt: new Date() });
   listingIds.active = await fixtures.createListing(seller);
   listingIds.paused = await fixtures.createListing(seller, { status: 'PAUSED' });
@@ -83,6 +85,18 @@ describe('GET /api/v1/profiles/:userId (PostgreSQL real)', () => {
     const res = await profileOf(seller.id);
     const body = JSON.stringify(res.body);
 
+    expect(res.status).toBe(200);
+    expect(Object.keys(dataOf(res.body)).sort()).toEqual([
+      'activeListings',
+      'completedSales',
+      'id',
+      'isSeller',
+      'location',
+      'memberSince',
+      'payoutVerified',
+      'username',
+    ]);
+    expect(dataOf(res.body).location).toEqual({ city: 'São Paulo', state: 'SP' });
     expect(body).not.toContain(fixtures.emailOf('vendedor'));
     expect(body).not.toContain('52998224725');
     expect(body).not.toContain('Avenida Paulista');
@@ -102,12 +116,12 @@ describe('GET /api/v1/profiles/:userId (PostgreSQL real)', () => {
     });
   });
 
-  it('L10: suspenso, excluído e inexistente respondem 404 PROFILE_NOT_FOUND', async () => {
+  it('L10: suspenso, bloqueado, excluído e inexistente respondem 404 PROFILE_NOT_FOUND', async () => {
     const responses = await Promise.all(
-      [suspended.id, deleted.id, crypto.randomUUID()].map((id) => profileOf(id)),
+      [suspended.id, blocked.id, deleted.id, crypto.randomUUID()].map((id) => profileOf(id)),
     );
 
-    expect(responses.map(({ status }) => status)).toEqual([404, 404, 404]);
+    expect(responses.map(({ status }) => status)).toEqual([404, 404, 404, 404]);
     expect(responses[0]?.body).toMatchObject({ error: 'PROFILE_NOT_FOUND' });
   });
 
