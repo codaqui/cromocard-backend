@@ -7,7 +7,7 @@
 # por isso a CLI do Prisma, o prisma.config.ts e a pasta database/ ficam na imagem final.
 
 # ---- Estágio 1: dependências completas + build (tsup) ----
-FROM node:24-alpine AS build
+FROM node:25-alpine AS build
 WORKDIR /app
 # O schema e o prisma.config.ts entram antes do npm ci: o postinstall roda "prisma generate"
 COPY package.json package-lock.json prisma.config.ts ./
@@ -18,7 +18,7 @@ COPY src ./src
 RUN npm run build
 
 # ---- Estágio 2: só as dependências de produção ----
-FROM node:24-alpine AS prod-deps
+FROM node:25-alpine AS prod-deps
 WORKDIR /app
 COPY package.json package-lock.json prisma.config.ts ./
 COPY database ./database
@@ -27,7 +27,7 @@ COPY database ./database
 RUN npm ci --omit=dev && npm cache clean --force
 
 # ---- Estágio 3: base comum das imagens finais ----
-FROM node:24-alpine AS runtime
+FROM node:25-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production \
     PATH=/app/node_modules/.bin:$PATH
