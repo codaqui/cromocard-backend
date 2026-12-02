@@ -10,7 +10,7 @@ import type {
   MarkingScope,
 } from './collection-card-marking.repository';
 import { CollectionCardMarkingService } from './collection-card-marking.service';
-import type { CardHolding, StoredMarking } from './collection-card-state';
+import { type CardHolding, NOT_HELD, type StoredMarking } from './collection-card-state';
 
 const TX = {} as Transaction;
 const ANA = 'ana';
@@ -57,17 +57,18 @@ class InMemoryMarkings implements CollectionCardMarkingRepository {
   }
 
   countAlbumCards({ collectionId, albumId }: AlbumScope): Promise<AlbumCardCounts> {
-    const statuses = this.cards
+    const holdings = this.cards
       .filter((card) => card.albumId === albumId)
       .map(({ id }) => this.markings.get(`${collectionId}:${id}`))
-      .map((marking) => (marking && !marking.deletedAt ? marking.status : 'MISSING'));
-    const owned = statuses.filter((status) => status !== 'MISSING').length;
-    const duplicateCards = statuses.filter((status) => status === 'DUPLICATE').length;
+      .map((marking) => (marking && !marking.deletedAt ? marking : NOT_HELD));
+    const owned = holdings.filter(({ status }) => status !== 'MISSING').length;
+    const duplicates = holdings.filter(({ status }) => status === 'DUPLICATE');
     return Promise.resolve({
-      all: statuses.length,
+      all: holdings.length,
       owned,
-      missing: statuses.length - owned,
-      duplicateCards,
+      missing: holdings.length - owned,
+      duplicateCards: duplicates.length,
+      extraCopies: duplicates.reduce((total, { quantity }) => total + quantity - 1, 0),
     });
   }
 
@@ -114,7 +115,7 @@ describe('CollectionCardMarkingService.mark', () => {
       album: {
         albumId: COPA,
         progressPercentage: 81.48,
-        counts: { all: 54, owned: 44, missing: 10, duplicateCards: 1 },
+        counts: { all: 54, owned: 44, missing: 10, duplicateCards: 1, extraCopies: 2 },
       },
     });
     expect(repository.markings.get('colecao-ana:carta-9')).toMatchObject({
@@ -192,7 +193,13 @@ describe('CollectionCardMarkingService.mark', () => {
     await service.mark({ userId: ANA, cardId: cardId(9) }, 'OWNED');
     const result = await service.mark({ userId: BRUNO, cardId: cardId(9) }, 'DUPLICATE');
 
-    expect(result.album.counts).toEqual({ all: 54, owned: 1, missing: 53, duplicateCards: 1 });
+    expect(result.album.counts).toEqual({
+      all: 54,
+      owned: 1,
+      missing: 53,
+      duplicateCards: 1,
+      extraCopies: 1,
+    });
     expect(repository.markings.get('colecao-ana:carta-9')).toMatchObject({ status: 'OWNED' });
   });
 });

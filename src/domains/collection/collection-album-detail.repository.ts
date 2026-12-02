@@ -33,6 +33,8 @@ export interface AlbumCardCounts {
   owned: number;
   missing: number;
   duplicateCards: number;
+  /** Cópias além da primeira das repetidas: o "REPETIDAS <n> a mais" do cabeçalho (CCD019 R10). */
+  extraCopies: number;
 }
 
 export interface CollectionAlbumOption {
@@ -66,6 +68,7 @@ export interface AlbumCardsPage {
 export interface CollectionAlbumDetailRepository {
   findAlbum(userId: string, albumId: string): Promise<CollectionAlbumRecord | null>;
   countByStatus(scope: AlbumScope): Promise<AlbumCardCounts>;
+  findOwnedCardIds(scope: AlbumScope): Promise<string[]>;
   findCollectionAlbums(collectionId: string): Promise<CollectionAlbumOption[]>;
   findCardsPage(
     scope: AlbumScope,
@@ -172,7 +175,9 @@ export async function countAlbumCards(
   const [counts] = await client.$queryRaw<[Omit<AlbumCardCounts, 'missing'>]>`
       SELECT count(*)::int AS "all",
              count(*) FILTER (WHERE m.status = ANY(${ownedStatuses}))::int AS owned,
-             count(*) FILTER (WHERE m.status = 'DUPLICATE')::int AS "duplicateCards"
+             count(*) FILTER (WHERE m.status = 'DUPLICATE')::int AS "duplicateCards",
+             coalesce(sum(m.quantity - 1) FILTER (WHERE m.status = 'DUPLICATE'), 0)::int
+               AS "extraCopies"
         ${markingJoin(collectionId)}
         ${cardsWhere(albumId)}`;
   return { ...counts, missing: counts.all - counts.owned };
@@ -191,6 +196,13 @@ export class PrismaCollectionAlbumDetailRepository implements CollectionAlbumDet
 
   countByStatus(scope: AlbumScope): Promise<AlbumCardCounts> {
     return countAlbumCards(this.prisma, scope);
+  }
+
+  /** As cartas possuídas (e as repetidas) do álbum, cada uma uma vez, para o valor estimado (CCD019 L10). */
+  async findOwnedCardIds({ collectionId, albumId }: AlbumScope): Promise<string[]> {
+    const rows = await this.prisma.$queryRaw<{ cardId: string }[]>`
+      SELECT c.id::text AS "cardId" ${markingJoin(collectionId)} ${cardsWhere(albumId, 'OWNED')}`;
+    return rows.map(({ cardId }) => cardId);
   }
 
   async findCollectionAlbums(collectionId: string): Promise<CollectionAlbumOption[]> {
