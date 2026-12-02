@@ -283,6 +283,7 @@ describe('AdminUsersService', () => {
           entityType: 'user',
           entityId: user.id,
           reason: null,
+          ipAddress: null,
           admin: { id: adminId, name: 'Arthur Valadares' },
           createdAt: new Date(),
         },
