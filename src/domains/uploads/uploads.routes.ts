@@ -12,7 +12,7 @@ export function createUploadsRoutes(controller: UploadsController): Router {
   router.post(
     '/',
     authenticate,
-    authorize('ADMIN', 'SELLER'),
+    authorize('ADMIN', 'SELLER', 'CUSTOMER'),
     parseSingleFile,
     controller.uploadImage,
   );
