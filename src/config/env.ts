@@ -46,6 +46,7 @@ const envSchema = z.object({
   SHIPPING_DRIVER: z.enum(['fake', 'melhor-envio']).default('fake'),
   MELHOR_ENVIO_TOKEN: optionalText,
   MELHOR_ENVIO_BASE_URL: z.url().default('https://sandbox.melhorenvio.com.br'),
+  MELHOR_ENVIO_WEBHOOK_SECRET: optionalText,
   PAYMENT_RELEASE_DAYS: z.coerce.number().int().min(0).default(7),
 });
 
@@ -86,6 +87,11 @@ const requireStripeKeys = ({
 const requireMelhorEnvioToken = ({ SHIPPING_DRIVER, MELHOR_ENVIO_TOKEN }: EnvInput) =>
   SHIPPING_DRIVER !== 'melhor-envio' || Boolean(MELHOR_ENVIO_TOKEN);
 
+const requireMelhorEnvioWebhookSecret = ({
+  SHIPPING_DRIVER,
+  MELHOR_ENVIO_WEBHOOK_SECRET,
+}: EnvInput) => SHIPPING_DRIVER !== 'melhor-envio' || Boolean(MELHOR_ENVIO_WEBHOOK_SECRET);
+
 const isPublicEnvironment = (appEnv: EnvInput['APP_ENV']) =>
   appEnv === 'homolog' || appEnv === 'production';
 
@@ -115,6 +121,10 @@ const envWithPublicUrlSchema = envSchema
   })
   .refine(requireMelhorEnvioToken, {
     path: ['MELHOR_ENVIO_TOKEN'],
+    message: 'Obrigatório com SHIPPING_DRIVER=melhor-envio',
+  })
+  .refine(requireMelhorEnvioWebhookSecret, {
+    path: ['MELHOR_ENVIO_WEBHOOK_SECRET'],
     message: 'Obrigatório com SHIPPING_DRIVER=melhor-envio',
   })
   .refine(requireRealPaymentWhenPublic, {

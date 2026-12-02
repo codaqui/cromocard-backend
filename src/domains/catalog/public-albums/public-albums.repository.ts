@@ -1,11 +1,10 @@
 import { visibleCardWhere } from '@/domains/catalog/card-options/visible-card';
 import type { Prisma, PrismaClient } from '@/generated/prisma/client';
-import { AlbumStatus } from '@/generated/prisma/enums';
 import { type PaginationQuery, toSkipTake } from '@/shared/utils/pagination';
-import { notDeleted } from '@/shared/utils/soft-delete';
 import { containsInsensitive } from '@/shared/utils/text-search';
 
 import type { ListAlbumCardsQuery } from './public-albums.validator';
+import { visibleAlbumWhere } from './visible-album';
 
 const publishedCards = { cards: { where: visibleCardWhere } } as const;
 
@@ -51,11 +50,6 @@ export interface PublicAlbumsRepository {
   findCards(albumId: string, query: ListAlbumCardsQuery): Promise<Page<AlbumCard>>;
 }
 
-export const publicAlbumWhere = {
-  ...notDeleted,
-  status: AlbumStatus.ACTIVE,
-} satisfies Prisma.AlbumWhereInput;
-
 const albumCardsWhere = (albumId: string, q?: string): Prisma.CardWhereInput => ({
   ...visibleCardWhere,
   albumId,
@@ -66,7 +60,7 @@ export class PrismaPublicAlbumsRepository implements PublicAlbumsRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async findPage(criteria: AlbumSearchCriteria) {
-    const where = { ...publicAlbumWhere, title: containsInsensitive(criteria.q) };
+    const where = { ...visibleAlbumWhere, title: containsInsensitive(criteria.q) };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.album.findMany({
         where,
@@ -82,19 +76,19 @@ export class PrismaPublicAlbumsRepository implements PublicAlbumsRepository {
   async findOptions(query: PaginationQuery) {
     const [items, total] = await this.prisma.$transaction([
       this.prisma.album.findMany({
-        where: publicAlbumWhere,
+        where: visibleAlbumWhere,
         select: { id: true, title: true },
         orderBy: [{ title: 'asc' }, { id: 'asc' }],
         ...toSkipTake(query),
       }),
-      this.prisma.album.count({ where: publicAlbumWhere }),
+      this.prisma.album.count({ where: visibleAlbumWhere }),
     ]);
     return { items, total };
   }
 
   findById(id: string) {
     return this.prisma.album.findFirst({
-      where: { ...publicAlbumWhere, id },
+      where: { ...visibleAlbumWhere, id },
       select: albumDetailSelect,
     });
   }
