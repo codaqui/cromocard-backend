@@ -24,6 +24,8 @@ export function createCollectionRoutes(
   router.post('/me/share-link', sharing.generateShareLink);
   router.delete('/me/albums/:albumId', controller.removeAlbum);
   router.get('/me/categories', controller.listAlbumCategories);
+  router.get('/me/privacy', controller.getPrivacy);
+  router.patch('/me/privacy', controller.updatePrivacy);
 
   return router;
 }
