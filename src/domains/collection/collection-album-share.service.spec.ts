@@ -123,7 +123,7 @@ function setup({
     albums: {
       countByStatus: () => Promise.resolve(counts),
       findOwnedCardIds: () => Promise.resolve(owned),
-      findCardsPage: (scope, status, page) => {
+      findCardsPage: (scope, { status }, page) => {
         pages.push({ scope, status, page });
         return Promise.resolve({ rows: MISSING_ROWS, total: MISSING_ROWS.length });
       },

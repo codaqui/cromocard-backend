@@ -10,6 +10,7 @@ const app = createApp();
 const MARKER = `selecao-${crypto.randomUUID().slice(0, 8)}`;
 const CARDS = '/api/v1/collections/me/cards';
 const CATEGORIES = '/api/v1/collections/me/categories';
+const albumCards = (query: string) => `/api/v1/collections/me/albums/${ids.album}/cards?${query}`;
 
 interface TestUser {
   id: string;
@@ -160,6 +161,44 @@ describe('GET /api/v1/collections/me/cards com categoryId', () => {
     const response = await get(`${CARDS}?albumId=${crypto.randomUUID()}`, collector);
 
     expect((response.body as CardsBody).meta.total).toBe(0);
+  });
+});
+
+describe('GET /api/v1/collections/me/albums/:albumId/cards com categoryId', () => {
+  it('CA1: no detalhe do álbum, a Argentina traz só as cartas dela, faltantes inclusive', async () => {
+    const response = await get(albumCards(`categoryId=${ids.argentina}`), collector);
+
+    expect(response.status).toBe(200);
+    expect(names(response.body as CardsBody).sort()).toEqual(['Di Maria', 'Messi']);
+  });
+
+  it('R3: a seleção Brasil inclui o time Flamengo, com a aba Repetidas', async () => {
+    const all = await get(albumCards(`categoryId=${ids.brasil}`), collector);
+    const duplicates = await get(
+      albumCards(`categoryId=${ids.brasil}&status=DUPLICATE`),
+      collector,
+    );
+
+    expect(names(all.body as CardsBody).sort()).toEqual(['Gabigol', 'Neymar']);
+    expect(names(duplicates.body as CardsBody)).toEqual(['Gabigol']);
+  });
+
+  it('CA2: a franquia do álbum traz as cartas sem seleção e as das subcategorias', async () => {
+    const response = await get(albumCards(`categoryId=${ids.futebol}`), collector);
+
+    expect((response.body as CardsBody).meta.total).toBe(5);
+  });
+
+  it('CA3: o time sem cartas no álbum devolve a lista vazia', async () => {
+    const response = await get(albumCards(`categoryId=${ids.uruguai}`), collector);
+
+    expect([response.status, (response.body as CardsBody).meta.total]).toEqual([200, 0]);
+  });
+
+  it('VALIDATION_ERROR: categoryId inválido responde 400', async () => {
+    const response = await get(albumCards('categoryId=brasil'), collector);
+
+    expect(response.status).toBe(400);
   });
 });
 

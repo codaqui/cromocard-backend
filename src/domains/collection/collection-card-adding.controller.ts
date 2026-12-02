@@ -11,8 +11,8 @@ export class CollectionCardAddingController {
   constructor(private readonly service: CollectionCardAddingService) {}
 
   add = async (req: Request, res: Response): Promise<void> => {
-    const { cardId } = addCardBodySchema.parse(req.body);
-    created(res, await this.service.add({ userId: getAuthenticatedUser(req).id, cardId }));
+    const addition = addCardBodySchema.parse(req.body);
+    created(res, await this.service.add({ userId: getAuthenticatedUser(req).id, ...addition }));
   };
 
   holding = async (req: Request, res: Response): Promise<void> => {

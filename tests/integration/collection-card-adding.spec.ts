@@ -50,11 +50,11 @@ const cardOf = (key: number | string) => cards.get(String(key))!;
 const range = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, index) => from + index);
 
-async function addCard(user: TestUser, cardId: string) {
+async function addCard(user: TestUser, cardId: string, quantity?: unknown) {
   const response = await request(app)
     .post(BASE)
     .set('Authorization', bearer(user))
-    .send({ cardId });
+    .send({ cardId, quantity });
   return { status: response.status, body: response.body as AddedBody };
 }
 
@@ -289,6 +289,46 @@ describe('POST /collections/me/cards', () => {
 
     expect([anonymous.status, admin.status, invalid.status]).toEqual([401, 403, 400]);
   });
+});
+
+describe('POST /collections/me/cards com a quantidade (CCD036)', () => {
+  it('CA1: com 2 unidades a carta entra como DUPLICATE com 2', async () => {
+    const { status, body } = await addCard(users.collector, cardOf(46), 2);
+
+    expect(status).toBe(201);
+    expect(body.data.card).toEqual({ cardId: cardOf(46), status: 'DUPLICATE', quantity: 2 });
+    expect(await rowsOf(collectorCollectionId, cardOf(46))).toMatchObject([
+      { status: 'DUPLICATE', quantity: 2, deletedAt: null },
+    ]);
+  });
+
+  it('CA9: com 3 unidades a carta entra como DUPLICATE com 3 e conta como repetida no álbum', async () => {
+    const { body } = await addCard(users.collector, cardOf(47), 3);
+
+    expect(body.data.card).toEqual({ cardId: cardOf(47), status: 'DUPLICATE', quantity: 3 });
+    expect(body.data.album?.counts.duplicateCards).toBe(2);
+  });
+
+  it('R10: a linha excluída volta com o status e a quantidade novos', async () => {
+    const { status, body } = await addCard(users.collector, cardOf('removida-2'), 3);
+
+    expect(status).toBe(201);
+    expect(body.data.card).toEqual({
+      cardId: cardOf('removida-2'),
+      status: 'DUPLICATE',
+      quantity: 3,
+    });
+  });
+
+  it.each([0, -2, 1.5, 1000])(
+    'CA5: a quantidade %o responde 400 VALIDATION_ERROR e nada é gravado',
+    async (quantity) => {
+      const { status, body } = await addCard(users.collector, cardOf(48), quantity);
+
+      expect([status, body.error]).toEqual([400, 'VALIDATION_ERROR']);
+      expect(await rowsOf(collectorCollectionId, cardOf(48))).toEqual([]);
+    },
+  );
 });
 
 describe('GET /collections/me/cards/:cardId', () => {

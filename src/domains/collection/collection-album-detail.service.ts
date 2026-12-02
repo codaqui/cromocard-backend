@@ -5,6 +5,7 @@ import type {
   AlbumScope,
   AlbumCardCounts,
   AlbumCardRow,
+  AlbumCardsFilter,
   CollectionAlbumDetailRepository,
   CollectionAlbumOption,
   CollectionAlbumRecord,
@@ -37,6 +38,22 @@ export interface AlbumCardItem extends Omit<AlbumCardRow, 'averageCents'> {
 
 const toReais = (cents: number | null) => (cents === null ? null : formatCents(cents));
 
+const filterOf = ({
+  status,
+  categoryId,
+  q,
+  number,
+  rarityId,
+  languageId,
+}: ListAlbumCardsQuery): AlbumCardsFilter => ({
+  status,
+  categoryId,
+  q,
+  number,
+  rarityId,
+  languageId,
+});
+
 const toItem = ({ averageCents, ...row }: AlbumCardRow): AlbumCardItem => ({
   ...row,
   averagePrice: toReais(averageCents),
@@ -63,7 +80,8 @@ export class CollectionAlbumDetailService {
     query: ListAlbumCardsQuery,
   ): Promise<Paginated<AlbumCardItem>> {
     const { collectionId } = await this.albumInCollection(userId, albumId);
-    const page = await this.deps.albums.findCardsPage({ collectionId, albumId }, query.status, {
+    const filter = filterOf(query);
+    const page = await this.deps.albums.findCardsPage({ collectionId, albumId }, filter, {
       ...toSkipTake(query),
       priceWindow: averagePriceWindow(this.deps.now()),
     });

@@ -137,7 +137,11 @@ export class CollectionAlbumShareService {
   ): Promise<HighlightCandidate[]> {
     const priceWindow = averagePriceWindow(this.deps.now());
     const page = { skip: 0, take: missing, priceWindow };
-    const { rows } = await this.deps.albums.findCardsPage(scopeOf(album), 'MISSING', page);
+    const { rows } = await this.deps.albums.findCardsPage(
+      scopeOf(album),
+      { status: 'MISSING' },
+      page,
+    );
     return rows.map(toSummary);
   }
 }
