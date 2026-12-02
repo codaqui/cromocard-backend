@@ -31,6 +31,7 @@
     "title": "Destinos Brilhantes",
     "publisher": "Copag",
     "year": 2021,
+    "description": "Edição Especial de Expansão",
     "totalCards": 73
   },
   {
@@ -39,6 +40,7 @@
     "title": "Vintage",
     "publisher": "Wizards of the Coast",
     "year": 1998,
+    "description": "Clássicos da década de 1990",
     "totalCards": 60
   },
   {
@@ -47,6 +49,7 @@
     "title": "Clássico",
     "publisher": "Konami",
     "year": 2002,
+    "description": "Edição 1ª Impressão Clássica",
     "totalCards": 77
   }
 ]

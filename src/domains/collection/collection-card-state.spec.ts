@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 import type { CollectionCardStatus } from '@/generated/prisma/enums';
 
-import { type CardHolding, holdingOf, markAs, NOT_HELD } from './collection-card-state';
+import {
+  type CardHolding,
+  decrement,
+  holdingOf,
+  markAs,
+  NOT_HELD,
+  removeAll,
+  withQuantity,
+} from './collection-card-state';
 
 const MISSING: CardHolding = { status: 'MISSING', quantity: 0 };
 const OWNED: CardHolding = { status: 'OWNED', quantity: 1 };
@@ -83,6 +91,60 @@ describe('markAs', () => {
   ])('%s responde 422 CARD_STATUS_UNCHANGED', (_name, current, status) => {
     expect(() => markAs(current, status)).toThrow(
       expect.objectContaining({ statusCode: 422, code: 'CARD_STATUS_UNCHANGED' }),
+    );
+  });
+});
+
+describe('withQuantity', () => {
+  it('CCD017 CA1 e CA6: de 1 para 2 unidades, a possuída vira repetida', () => {
+    expect(withQuantity(OWNED, 2)).toEqual({ status: 'DUPLICATE', quantity: 2 });
+  });
+
+  it('CCD017 R3: a repetida volta a possuída com 1 unidade e guarda o valor digitado', () => {
+    expect(withQuantity(DUPLICATE, 1)).toEqual(OWNED);
+    expect(withQuantity(DUPLICATE, 999)).toEqual({ status: 'DUPLICATE', quantity: 999 });
+  });
+
+  it('CCD017 R3: a mesma quantidade grava de novo, sem erro', () => {
+    expect(withQuantity(OWNED, 1)).toEqual(OWNED);
+  });
+
+  it('CCD017 CA7: na carta faltante responde 422 CARD_NOT_OWNED', () => {
+    expect(() => withQuantity(MISSING, 2)).toThrow(
+      expect.objectContaining({ statusCode: 422, code: 'CARD_NOT_OWNED' }),
+    );
+  });
+});
+
+describe('decrement (CCD018)', () => {
+  it('CA1: o "−" em "Qtd: 3" deixa 2 unidades, ainda repetida', () => {
+    expect(decrement(DUPLICATE)).toEqual({ status: 'DUPLICATE', quantity: 2 });
+  });
+
+  it('CA9: o "−" na repetida de 2 volta a possuída com 1 unidade', () => {
+    expect(decrement({ status: 'DUPLICATE', quantity: 2 })).toEqual(OWNED);
+  });
+
+  it('CA2: o "−" na possuída com 1 deixa a carta faltante com 0', () => {
+    expect(decrement(OWNED)).toEqual(MISSING);
+  });
+
+  it('CA4: o "−" na carta já com 0 responde 422 QUANTITY_ALREADY_ZERO', () => {
+    expect(() => decrement(MISSING)).toThrow(
+      expect.objectContaining({ statusCode: 422, code: 'QUANTITY_ALREADY_ZERO' }),
+    );
+  });
+});
+
+describe('removeAll (CCD018)', () => {
+  it('CA3: a lixeira em "Qtd: 3" deixa a carta faltante com 0', () => {
+    expect(removeAll(DUPLICATE)).toEqual(MISSING);
+    expect(removeAll(OWNED)).toEqual(MISSING);
+  });
+
+  it('CA4: a lixeira na carta já com 0 responde 422 QUANTITY_ALREADY_ZERO', () => {
+    expect(() => removeAll(MISSING)).toThrow(
+      expect.objectContaining({ statusCode: 422, code: 'QUANTITY_ALREADY_ZERO' }),
     );
   });
 });

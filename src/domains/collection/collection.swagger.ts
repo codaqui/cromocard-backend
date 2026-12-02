@@ -3,7 +3,12 @@ import type { OpenAPIRegistry, RouteConfig } from '@asteasolutions/zod-to-openap
 import { CollectionCardStatus } from '@/generated/prisma/enums';
 import { z } from '@/lib/zod';
 
-import { listCollectionCardsQuerySchema } from './collection.validator';
+import { collectionSharingPaths } from './collection-sharing.swagger';
+import {
+  collectionAlbumParamsSchema,
+  listCollectionAlbumsQuerySchema,
+  listCollectionCardsQuerySchema,
+} from './collection.validator';
 
 const tags = ['Coleção'];
 const security = [{ bearerAuth: [] }];
@@ -19,7 +24,7 @@ const positive = z.number().int().min(1);
 const money = z
   .string()
   .openapi({ example: '1234.50', description: 'Valor em reais, com 2 casas' });
-const percent = z.number().openapi({ example: 70.58 });
+const percent = z.number().min(0).max(100).openapi({ example: 70.58 });
 const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
 
 const cardTotals = z.object({
@@ -35,8 +40,13 @@ const summary = z.object({
     memberSince: z.iso.date().openapi({ description: 'Data de cadastro no horário de Brasília' }),
   }),
   activeAlbums: count,
-  averageProgress: percent.openapi({ description: 'Média do progresso dos álbuns ativos (L4)' }),
+  averageProgress: percent.openapi({
+    description: 'Média da porcentagem de cartas possuídas dos álbuns ativos, com 2 casas (L4)',
+  }),
   cards: cardTotals,
+  ownedLast7Days: count.openapi({
+    description: 'Cartas possuídas marcadas nos últimos 7 dias ("+n esta semana", CCD008 R10)',
+  }),
   estimatedValue: z.object({
     amount: money.openapi({ description: 'Soma do preço médio de 30 dias das cartas possuídas' }),
     variationPercent: z.number().nullable().openapi({
@@ -51,7 +61,10 @@ const summary = z.object({
       coverUrl: z.string().nullable(),
       ownedCards: count,
       totalCards: count,
-      progressPercentage: percent,
+      progressPercentage: percent.openapi({
+        description:
+          'Possuídas ÷ total × 100 (CCD014 R9), com 2 casas; 0 sem total e no máximo 100',
+      }),
     })
     .nullable()
     .openapi({
@@ -85,6 +98,24 @@ const cardsMeta = z.object({
       'Cartas que cada aba lista (L13). Podem diferir dos cards do resumo, que somam o total dos álbuns e as cópias extras',
   }),
   categories: z.array(reference).openapi({ description: 'Categorias dos álbuns ativos' }),
+});
+
+const album = z.object({
+  albumId: z.uuid(),
+  title: z.string(),
+  coverUrl: z.string().nullable(),
+  publisher: z.string().nullable(),
+  description: z.string().nullable(),
+  year: z.number().int().nullable(),
+  category: reference.nullable(),
+  totalCards: count,
+  ownedCards: count.openapi({ description: 'Cartas possuídas ou repetidas, uma vez cada' }),
+  missingCards: count.openapi({ description: 'Total do álbum menos as possuídas' }),
+  extraCopies: count.openapi({ description: 'Cópias além da primeira ("a mais")' }),
+  progressPercentage: percent,
+  estimatedValue: money.openapi({
+    description: 'Soma do preço médio de 30 dias (vendas) das possuídas',
+  }),
 });
 
 const paths: RouteConfig[] = [
@@ -122,6 +153,44 @@ const paths: RouteConfig[] = [
   },
 ];
 
+const albumsPath: RouteConfig = {
+  method: 'get',
+  path: '/collections/me/albums',
+  tags,
+  security,
+  summary: 'Álbuns da coleção do cliente para Meus álbuns (CCD008)',
+  description: 'Lista inteira, sem paginação, com os contadores e o valor estimado de cada álbum.',
+  request: { query: listCollectionAlbumsQuerySchema },
+  responses: {
+    200: { description: 'Álbuns na ordem pedida', ...json(z.object({ data: z.array(album) })) },
+    400: { description: 'VALIDATION_ERROR: ordem fora de recent, progress ou name' },
+    ...accessErrors,
+    404: notFound,
+  },
+};
+
+const removeAlbumPath: RouteConfig = {
+  method: 'delete',
+  path: '/collections/me/albums/{albumId}',
+  tags,
+  security,
+  summary: 'Remove o álbum da coleção do cliente, com as marcações das cartas (CCD011)',
+  description:
+    'Exclusão lógica do vínculo (progresso zerado) e das marcações das cartas do álbum, numa transação. O álbum continua no catálogo.',
+  request: { params: collectionAlbumParamsSchema },
+  responses: {
+    204: { description: 'Álbum removido da coleção' },
+    400: { description: 'VALIDATION_ERROR: o id do álbum não é uuid' },
+    ...accessErrors,
+    404: {
+      description:
+        'COLLECTION_ALBUM_NOT_FOUND: o álbum não está na coleção ou já foi removido; COLLECTION_NOT_FOUND: a coleção foi excluída',
+    },
+  },
+};
+
 export function registerCollectionDocs(registry: OpenAPIRegistry): void {
-  paths.forEach((path) => registry.registerPath(path));
+  [...paths, albumsPath, removeAlbumPath, ...collectionSharingPaths].forEach((path) =>
+    registry.registerPath(path),
+  );
 }

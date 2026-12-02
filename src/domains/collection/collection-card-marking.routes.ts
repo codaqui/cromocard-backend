@@ -12,6 +12,8 @@ export function createCollectionCardMarkingRoutes(
 
   router.use(authenticate, authorize('CUSTOMER', 'SELLER'));
   router.patch('/:cardId', controller.update);
+  router.post('/:cardId/decrement', controller.decrement);
+  router.post('/:cardId/remove', controller.remove);
 
   return router;
 }

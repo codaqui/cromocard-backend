@@ -1,5 +1,5 @@
 import type { Prisma } from '@/generated/prisma/client';
-import type { ShippingProvider } from '@/providers/shipping/shipping.provider';
+import type { ShippingQuoteProvider } from '@/providers/shipping/shipping.provider';
 
 import { centsToDecimal, decimalToCents } from './money';
 import { NoShippingAvailableError, SellerWithoutAddressError } from './orders.errors';
@@ -19,7 +19,7 @@ export interface ShippingQuote {
 }
 
 export class ShippingQuoter {
-  constructor(private readonly provider: ShippingProvider) {}
+  constructor(private readonly provider: ShippingQuoteProvider) {}
 
   async quote(listing: QuotableListing, toZipCode: string): Promise<ShippingQuote[]> {
     const origin = listing.seller.addresses[0];
