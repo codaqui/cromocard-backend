@@ -1,0 +1,121 @@
+[
+  {
+    "key": "admin",
+    "name": "Admin CromoCard",
+    "email": "admin@cromocard.dev",
+    "role": "ADMIN",
+    "username": "admin",
+    "createdDaysAgo": 200
+  },
+  {
+    "key": "ana",
+    "name": "Ana Colecionadora",
+    "email": "ana@cromocard.dev",
+    "role": "CUSTOMER",
+    "username": "ana.colecionadora",
+    "cpf": "94670928244",
+    "phone": "11912345678",
+    "createdDaysAgo": 150,
+    "profile": {
+      "bio": "Colecionadora de Pokémon TCG desde 1999. Foco em cartas holográficas da primeira edição e álbuns completos da Copa.",
+      "city": "São Paulo",
+      "withAvatar": true
+    }
+  },
+  {
+    "key": "bruno",
+    "name": "Bruno Figurinhas",
+    "email": "bruno@cromocard.dev",
+    "role": "CUSTOMER",
+    "createdDaysAgo": 120,
+    "cpf": "52998224725",
+    "phone": "11976543210"
+  },
+  {
+    "key": "carla",
+    "name": "Carla Trocas",
+    "email": "carla@cromocard.dev",
+    "role": "CUSTOMER",
+    "createdDaysAgo": 90
+  },
+  {
+    "key": "diego",
+    "name": "Diego Suspenso",
+    "email": "diego@cromocard.dev",
+    "role": "CUSTOMER",
+    "status": "SUSPENDED",
+    "createdDaysAgo": 60
+  },
+  {
+    "key": "elisa",
+    "name": "Elisa Cartas Raras",
+    "email": "elisa@cromocard.dev",
+    "role": "SELLER",
+    "username": "elisa.raras",
+    "cpf": "37723614209",
+    "phone": "21987654321",
+    "createdDaysAgo": 35,
+    "profile": {
+      "bio": "Vendo cartas raras com envio rápido e embalagem com sleeve e toploader.",
+      "city": "Rio de Janeiro",
+      "withAvatar": true
+    },
+    "stripeAccountId": "acct_seed_elisa",
+    "stripeAccountStatus": "READY"
+  },
+  {
+    "key": "fabio",
+    "name": "Fábio TCG Store",
+    "email": "fabio@cromocard.dev",
+    "role": "SELLER",
+    "username": "fabio.tcg",
+    "phone": "31976543210",
+    "createdDaysAgo": 10,
+    "stripeAccountId": "acct_seed_fabio",
+    "stripeAccountStatus": "READY"
+  },
+  {
+    "key": "helena",
+    "name": "Helena Card Shop",
+    "email": "helena@cromocard.dev",
+    "role": "SELLER",
+    "username": "helena.cardshop",
+    "phone": "41998765432",
+    "createdDaysAgo": 20,
+    "stripeAccountId": "acct_seed_helena",
+    "stripeAccountStatus": "VERIFYING"
+  },
+  {
+    "key": "igor",
+    "name": "Igor Colecionáveis",
+    "email": "igor@cromocard.dev",
+    "role": "SELLER",
+    "createdDaysAgo": 45,
+    "stripeAccountId": "acct_seed_igor",
+    "stripeAccountStatus": "PENDING"
+  },
+  {
+    "key": "rodrigo",
+    "name": "Rodrigo Silva",
+    "email": "rodrigo@cromocard.dev",
+    "role": "SELLER",
+    "username": "rodrigo.silva",
+    "phone": "11965432109",
+    "createdDaysAgo": 1
+  },
+  {
+    "key": "gabriela",
+    "name": "Gabriela Iniciante",
+    "email": "gabriela@cromocard.dev",
+    "role": "CUSTOMER",
+    "emailVerified": false,
+    "createdDaysAgo": 2,
+    "profile": {
+      "bio": "Monto álbuns de figurinhas com a família. Portfólio só para mim.",
+      "city": "Curitiba",
+      "portfolioPrivacy": "PRIVATE"
+    },
+    "cpf": "15350946056",
+    "phone": "31988776655"
+  }
+]

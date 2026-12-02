@@ -1,0 +1,55 @@
+[
+  {
+    "key": "copa-2026",
+    "category": "copa-do-mundo",
+    "title": "Copa do Mundo 2026",
+    "publisher": "Panini",
+    "year": 2026,
+    "description": "Álbum oficial da Copa do Mundo de 2026.",
+    "totalCards": 54
+  },
+  {
+    "key": "brasileirao-2026",
+    "category": "brasileirao",
+    "title": "Campeonato Brasileiro 2026",
+    "publisher": "Panini",
+    "year": 2026,
+    "totalCards": 2
+  },
+  {
+    "key": "pokemon-base-set",
+    "category": "pokemon",
+    "title": "Pokémon Base Set",
+    "publisher": "Wizards of the Coast",
+    "year": 1999,
+    "totalCards": 3,
+    "status": "INACTIVE"
+  },
+  {
+    "key": "destinos-brilhantes",
+    "category": "pokemon",
+    "title": "Destinos Brilhantes",
+    "publisher": "Copag",
+    "year": 2021,
+    "description": "Edição Especial de Expansão",
+    "totalCards": 73
+  },
+  {
+    "key": "magic-vintage",
+    "category": "magic",
+    "title": "Vintage",
+    "publisher": "Wizards of the Coast",
+    "year": 1998,
+    "description": "Clássicos da década de 1990",
+    "totalCards": 60
+  },
+  {
+    "key": "yugioh-classico",
+    "category": "yugioh",
+    "title": "Clássico",
+    "publisher": "Konami",
+    "year": 2002,
+    "description": "Edição 1ª Impressão Clássica",
+    "totalCards": 77
+  }
+]

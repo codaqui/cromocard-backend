@@ -1,0 +1,19 @@
+node_modules/
+dist/
+coverage/
+src/generated/
+*.log
+
+# Variáveis de ambiente: nunca versionar valores reais.
+# O .env.example (valores fictícios) é a única exceção.
+.env
+.env.*
+*.env
+!.env.example
+
+# Arquivos enviados pelo storage local (ADR-009)
+/uploads/
+/storage-private/
+
+# Teste de carga: resultados e o .env da réplica ficam fora do git
+/tests/load/results/
