@@ -10,6 +10,7 @@ import type {
   ReportedMessage,
 } from './group-message-reports.repository';
 import type { GroupMessageReportInput } from './group-message-reports.validator';
+
 export interface GroupMessageReportsServiceDeps {
   repository: GroupMessageReportsRepository;
   access: GroupAccess;
@@ -67,7 +68,7 @@ export class GroupMessageReportsService {
   }
 
   private async notifyAdmins(message: ReportedMessage, tx: Transaction): Promise<void> {
-    for (const adminId of await this.deps.repository.findAdminIds(message.group.id, tx)) {
+    for (const adminId of await this.deps.access.adminIdsOf(message.group.id, tx)) {
       await this.deps.notifier.notify(messageReportedNotification(message, adminId), tx);
     }
   }

@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@/generated/prisma/client';
-import { MemberRole, ReportTargetType } from '@/generated/prisma/enums';
+import { ReportTargetType } from '@/generated/prisma/enums';
 import type { Transaction } from '@/lib/transaction';
 import { notDeleted } from '@/shared/utils/soft-delete';
 
@@ -21,7 +21,6 @@ export interface GroupMessageReportsRepository {
   lockMessage(messageId: string, tx: Transaction): Promise<void>;
   hasReported(reporterId: string, messageId: string, tx: Transaction): Promise<boolean>;
   create(report: NewGroupMessageReport, tx: Transaction): Promise<string>;
-  findAdminIds(groupId: string, tx: Transaction): Promise<string[]>;
 }
 
 export class PrismaGroupMessageReportsRepository implements GroupMessageReportsRepository {
@@ -58,13 +57,5 @@ export class PrismaGroupMessageReportsRepository implements GroupMessageReportsR
       select: { id: true },
     });
     return report.id;
-  }
-
-  async findAdminIds(groupId: string, tx: Transaction) {
-    const admins = await tx.groupMember.findMany({
-      where: { groupId, role: MemberRole.ADMIN, ...notDeleted },
-      select: { userId: true },
-    });
-    return admins.map(({ userId }) => userId);
   }
 }
