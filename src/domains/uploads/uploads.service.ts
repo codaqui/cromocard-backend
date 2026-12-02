@@ -13,6 +13,7 @@ import {
 import {
   AVATAR_FOLDER,
   CARD_IMAGE_MIN_SIZE,
+  CUSTOMER_UPLOAD_FOLDERS,
   OWNER_SCOPED_FOLDERS,
   SELLER_UPLOAD_FOLDERS,
   type UploadFolder,
@@ -39,6 +40,11 @@ function ensureMinimumSize(folder: UploadFolder, content: Buffer, { mimeType }: 
   if (!size || !meetsMinimum(size, minimum)) throw new ImageTooSmallError(minimum);
 }
 
+const FOLDERS_BY_ROLE: Record<Exclude<UserRole, 'ADMIN'>, readonly UploadFolder[]> = {
+  SELLER: SELLER_UPLOAD_FOLDERS,
+  CUSTOMER: CUSTOMER_UPLOAD_FOLDERS,
+};
+
 function imageTypeOf(content: Buffer): ImageType {
   const imageType = detectImageType(content);
   if (!imageType) throw new InvalidImageTypeError();
@@ -46,7 +52,7 @@ function imageTypeOf(content: Buffer): ImageType {
 }
 
 const canUploadTo = (role: UserRole, folder: UploadFolder) =>
-  role === 'ADMIN' || SELLER_UPLOAD_FOLDERS.includes(folder);
+  role === 'ADMIN' || FOLDERS_BY_ROLE[role].includes(folder);
 
 export class UploadsService {
   constructor(private readonly storageProvider: StorageProvider) {}
