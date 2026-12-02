@@ -6,10 +6,18 @@ export const ALLOWED_IMAGE_TYPES_LABEL = 'PNG, JPG ou WEBP';
 
 export const CARD_IMAGE_MIN_SIZE = { width: 1200, height: 1600 } as const;
 
-export const UPLOAD_FOLDERS = ['cards', 'albums', 'banners', 'listings', 'avatars'] as const;
+export const UPLOAD_FOLDERS = [
+  'cards',
+  'albums',
+  'banners',
+  'listings',
+  'avatars',
+  'groups',
+] as const;
 
-export const SELLER_UPLOAD_FOLDERS: readonly UploadFolder[] = ['listings', 'avatars'];
-export const OWNER_SCOPED_FOLDERS: readonly UploadFolder[] = ['listings', 'avatars'];
+export const CUSTOMER_UPLOAD_FOLDERS: readonly UploadFolder[] = ['groups'];
+export const SELLER_UPLOAD_FOLDERS: readonly UploadFolder[] = ['listings', 'avatars', 'groups'];
+export const OWNER_SCOPED_FOLDERS: readonly UploadFolder[] = ['listings', 'avatars', 'groups'];
 
 export const uploadImageBodySchema = z.object({
   folder: z.enum(UPLOAD_FOLDERS),
