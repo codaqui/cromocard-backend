@@ -1,8 +1,8 @@
 import { buildPaginationMeta, type Paginated, toSkipTake } from '@/shared/utils/pagination';
-import { type DateRange, daysBefore } from '@/shared/utils/time-zone';
 
 import { CollectionAlbumNotFoundError } from './collection.errors';
 import type {
+  AlbumScope,
   AlbumCardCounts,
   AlbumCardRow,
   CollectionAlbumDetailRepository,
@@ -10,17 +10,24 @@ import type {
   CollectionAlbumRecord,
 } from './collection-album-detail.repository';
 import type { ListAlbumCardsQuery } from './collection-album-detail.validator';
-
-export const AVERAGE_PRICE_DAYS = 30;
-const CENTS_PER_REAL = 100;
+import {
+  averagePriceWindow,
+  estimatedValueOf,
+  formatCents,
+  ownedCardPrices,
+} from './collection-album-prices';
+import type { CollectionPrices } from './collection-prices';
 
 export interface CollectionAlbumDetailServiceDeps {
   albums: CollectionAlbumDetailRepository;
+  prices: Pick<CollectionPrices, 'averagePrices'>;
   now: () => Date;
 }
 
 export interface CollectionAlbumDetail extends Omit<CollectionAlbumRecord, 'collectionId'> {
   counts: AlbumCardCounts;
+  /** Soma da média de venda das cartas possuídas, em reais, pela regra da CCD007 (CCD019 L10). */
+  estimatedValue: string;
   collectionAlbums: CollectionAlbumOption[];
 }
 
@@ -28,8 +35,7 @@ export interface AlbumCardItem extends Omit<AlbumCardRow, 'averageCents'> {
   averagePrice: string | null;
 }
 
-const toReais = (cents: number | null) =>
-  cents === null ? null : (cents / CENTS_PER_REAL).toFixed(2);
+const toReais = (cents: number | null) => (cents === null ? null : formatCents(cents));
 
 const toItem = ({ averageCents, ...row }: AlbumCardRow): AlbumCardItem => ({
   ...row,
@@ -42,11 +48,13 @@ export class CollectionAlbumDetailService {
   async getAlbum(userId: string, albumId: string): Promise<CollectionAlbumDetail> {
     const { collectionId, ...album } = await this.albumInCollection(userId, albumId);
     const { albums } = this.deps;
-    const [counts, collectionAlbums] = await Promise.all([
-      albums.countByStatus({ collectionId, albumId }),
+    const scope = { collectionId, albumId };
+    const [counts, estimatedValue, collectionAlbums] = await Promise.all([
+      albums.countByStatus(scope),
+      this.estimateValue(scope),
       albums.findCollectionAlbums(collectionId),
     ]);
-    return { ...album, counts, collectionAlbums };
+    return { ...album, counts, estimatedValue, collectionAlbums };
   }
 
   async listCards(
@@ -57,7 +65,7 @@ export class CollectionAlbumDetailService {
     const { collectionId } = await this.albumInCollection(userId, albumId);
     const page = await this.deps.albums.findCardsPage({ collectionId, albumId }, query.status, {
       ...toSkipTake(query),
-      priceWindow: this.priceWindow(),
+      priceWindow: averagePriceWindow(this.deps.now()),
     });
     return { items: page.rows.map(toItem), meta: buildPaginationMeta(query, page.total) };
   }
@@ -68,8 +76,9 @@ export class CollectionAlbumDetailService {
     return album;
   }
 
-  private priceWindow(): DateRange {
-    const now = this.deps.now();
-    return { from: daysBefore(now, AVERAGE_PRICE_DAYS), to: now };
+  /** A mesma conta do valor da coleção (CCD007): carta sem venda na janela não soma. */
+  private async estimateValue(scope: AlbumScope): Promise<string> {
+    const window = averagePriceWindow(this.deps.now());
+    return estimatedValueOf(await ownedCardPrices(this.deps, scope, window));
   }
 }

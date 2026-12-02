@@ -13,6 +13,7 @@ const cardPrices = z.object({ current: money, previous: money });
 
 const collectionSchema = z.object({
   owner: seedKey,
+  isPublic: z.boolean().default(false),
   albums: z.array(
     z.object({
       album: seedKey,
@@ -165,7 +166,11 @@ async function seedMarkings(prisma: PrismaClient): Promise<void> {
 }
 
 export async function seedCollection(prisma: PrismaClient): Promise<void> {
-  const data = { id: collectionId, userId: userIdOf(collection.owner) };
+  const data = {
+    id: collectionId,
+    userId: userIdOf(collection.owner),
+    isPublic: collection.isPublic,
+  };
   await seedGeneratedCards(prisma);
   await prisma.collection.upsert({ where: { id: data.id }, create: data, update: data });
   await seedMarkings(prisma);

@@ -4,10 +4,8 @@ import type { MailProvider } from '@/providers/mail/mail.provider';
 import { orderPaidSellerMail } from '@/providers/mail/templates/order-paid-seller.mail';
 
 import { formatOrderCode } from './order-code';
+import { shipByOf } from './order-deadlines';
 import type { OrderPaymentsRepository, SaleNotice } from './order-payments.repository';
-
-export const SHIPPING_DEADLINE_DAYS = 2;
-const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
 export interface PaymentLogger {
   info(details: object, message: string): void;
@@ -89,7 +87,7 @@ export class OrderPaymentsService {
       cardName,
       orderCode: formatOrderCode(code),
       itemsAmount,
-      shipBy: new Date(paidAt.getTime() + SHIPPING_DEADLINE_DAYS * DAY_IN_MS),
+      shipBy: shipByOf(paidAt),
       link: this.deps.orderUrl(orderId),
     });
   }
