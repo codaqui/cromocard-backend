@@ -3,7 +3,7 @@ import type { OpenAPIRegistry, RouteConfig } from '@asteasolutions/zod-to-openap
 import { CollectionCardStatus } from '@/generated/prisma/enums';
 import { z } from '@/lib/zod';
 
-import { listCollectionCardsQuerySchema } from './collection.validator';
+import { albumCategoriesQuerySchema, listCollectionCardsQuerySchema } from './collection.validator';
 
 const tags = ['Coleção'];
 const security = [{ bearerAuth: [] }];
@@ -87,6 +87,13 @@ const cardsMeta = z.object({
   categories: z.array(reference).openapi({ description: 'Categorias dos álbuns ativos' }),
 });
 
+const albumCategory = z.object({
+  id: z.uuid(),
+  name: z.string().openapi({ example: 'Brasil' }),
+  parentCategoryId: z.uuid().nullable(),
+  ownedCount: count.openapi({ description: 'Figurinhas possuídas ou repetidas da opção (R7)' }),
+});
+
 const paths: RouteConfig[] = [
   {
     method: 'get',
@@ -115,9 +122,28 @@ const paths: RouteConfig[] = [
         description: 'Cartas da aba, 8 por página',
         ...json(z.object({ data: z.array(card), meta: cardsMeta })),
       },
-      400: { description: 'VALIDATION_ERROR: aba, busca, categoria ou paginação inválida' },
+      400: { description: 'VALIDATION_ERROR: aba, busca, categoria, álbum ou paginação inválida' },
       ...accessErrors,
       404: notFound,
+    },
+  },
+  {
+    method: 'get',
+    path: '/collections/me/categories',
+    tags,
+    security,
+    summary: 'Seleções e times de um álbum da coleção (CCD034)',
+    description:
+      'Subcategorias da franquia do álbum com cartas nele, na ordem da CCD104, com a quantidade possuída de cada uma.',
+    request: { query: albumCategoriesQuerySchema },
+    responses: {
+      200: {
+        description: 'Opções do filtro Seleção',
+        ...json(z.object({ data: z.array(albumCategory) })),
+      },
+      400: { description: 'VALIDATION_ERROR: álbum ausente ou inválido' },
+      ...accessErrors,
+      404: { description: 'ALBUM_NOT_FOUND: o álbum não está na coleção do cliente' },
     },
   },
 ];
