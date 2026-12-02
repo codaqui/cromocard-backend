@@ -18,3 +18,5 @@ export const publicAlbumsModule: DomainModule = {
   router: createPublicAlbumsRoutes(new PublicAlbumsController(publicAlbumsService)),
   registerDocs: registerPublicAlbumsDocs,
 };
+
+export { visibleAlbumSql, visibleAlbumWhere } from './visible-album';
