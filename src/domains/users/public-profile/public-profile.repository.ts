@@ -1,4 +1,9 @@
-import { publicListingWhere } from '@/domains/marketplace/listings/public-listings.module';
+import {
+  locationOf,
+  primaryAddressSelect,
+  publicListingWhere,
+  type SellerLocation,
+} from '@/domains/marketplace/listings/public-listings.module';
 import type { PrismaClient } from '@/generated/prisma/client';
 import {
   OrderStatus,
@@ -8,10 +13,7 @@ import {
 } from '@/generated/prisma/enums';
 import { notDeleted } from '@/shared/utils/soft-delete';
 
-export interface PublicLocation {
-  city: string;
-  state: string;
-}
+export type PublicLocation = SellerLocation;
 
 export interface PublicProfileRecord {
   id: string;
@@ -34,11 +36,7 @@ const publicUserSelect = {
   role: true,
   stripeAccountStatus: true,
   createdAt: true,
-  addresses: {
-    where: { isPrimary: true, ...notDeleted },
-    select: { city: true, state: true },
-    take: 1,
-  },
+  addresses: primaryAddressSelect,
 } as const;
 
 export class PrismaPublicProfileRepository implements PublicProfileRepository {
@@ -52,7 +50,7 @@ export class PrismaPublicProfileRepository implements PublicProfileRepository {
     if (!user) return null;
     const [completedSales, activeListings] = await this.countsOf(userId);
     const { addresses, ...fields } = user;
-    return { ...fields, location: addresses[0] ?? null, completedSales, activeListings };
+    return { ...fields, location: locationOf(addresses), completedSales, activeListings };
   }
 
   private countsOf(sellerId: string): Promise<[number, number]> {
