@@ -42,6 +42,12 @@ export class CardStatusUnchangedError extends BusinessRuleError {
   }
 }
 
+export class AlbumHasNoMarkingsError extends BusinessRuleError {
+  constructor() {
+    super('O álbum não tem nenhuma carta marcada para resetar', 'ALBUM_HAS_NO_MARKINGS');
+  }
+}
+
 export class SharedAlbumNotFoundError extends NotFoundError {
   constructor() {
     super('Álbum não encontrado', 'SHARED_ALBUM_NOT_FOUND');

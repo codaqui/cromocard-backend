@@ -39,6 +39,7 @@ import {
 } from '@/domains/catalog/requests/customer-catalog-requests.module';
 import { collectionModule } from '@/domains/collection/collection.module';
 import { collectionAlbumDetailModule } from '@/domains/collection/collection-album-detail.module';
+import { collectionAlbumResetModule } from '@/domains/collection/collection-album-reset.module';
 import {
   collectionAlbumShareModule,
   sharedAlbumsModule,
@@ -111,6 +112,7 @@ const sharedModules: DomainModule[] = [
   myCatalogRequestsModule,
   collectionModule,
   collectionAlbumDetailModule,
+  collectionAlbumResetModule,
   collectionAlbumShareModule,
   collectionCardMarkingModule,
   reportsModule,
