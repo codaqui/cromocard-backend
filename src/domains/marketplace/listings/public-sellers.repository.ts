@@ -4,7 +4,7 @@ import { toSkipTake } from '@/shared/utils/pagination';
 import { notDeleted } from '@/shared/utils/soft-delete';
 import { containsInsensitive } from '@/shared/utils/text-search';
 
-import { publicListingWhere } from './public-listings.repository';
+import { publicListingWhere } from './public-listing-visibility';
 import { primaryAddressSelect } from './seller-location';
 import type { SearchSellersQuery } from './public-sellers.validator';
 
