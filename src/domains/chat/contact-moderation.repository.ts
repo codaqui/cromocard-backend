@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from '@/generated/prisma/client';
 import { ReportStatus, ReportTargetType } from '@/generated/prisma/enums';
 import type { Transaction } from '@/lib/transaction';
+import { hasPendingReport, lockReportPair } from '@/shared/reports/pending-report';
 
 import type { ContactReportReason } from './contact-moderation.validator';
 
@@ -107,8 +108,7 @@ export class ContactModerationRepository {
   }
 
   async lockReportPair(reporterId: string, targetUserId: string, tx: Transaction): Promise<void> {
-    const pair = `contact-report:${reporterId}:${targetUserId}`;
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${pair}))`;
+    await lockReportPair('contact-report', { reporterId, targetUserId }, tx);
   }
 
   async hasPendingReport(
@@ -116,17 +116,7 @@ export class ContactModerationRepository {
     targetUserId: string,
     tx: Transaction = this.prisma,
   ): Promise<boolean> {
-    const found = await tx.report.findFirst({
-      where: {
-        reporterId,
-        targetUserId,
-        targetType: ReportTargetType.USER,
-        status: ReportStatus.PENDING,
-        ...notDeleted,
-      },
-      select: { id: true },
-    });
-    return found !== null;
+    return hasPendingReport({ reporterId, targetUserId }, ReportTargetType.USER, tx);
   }
 
   async createReport(report: NewContactReport, tx: Transaction = this.prisma): Promise<string> {
