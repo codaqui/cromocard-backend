@@ -7,6 +7,7 @@ import {
 import { shipmentEventFromSignedBody } from './shipping-webhook';
 import type {
   AgencyQuery,
+  LabelCancellation,
   LabelPurchaseInput,
   PurchasedLabel,
   ShipmentEvent,
@@ -27,6 +28,8 @@ export const FAKE_AGENCY_REQUIRED = 'Informe a agência de postagem da Jadlog.';
 export const FAKE_CITY_WITHOUT_AGENCY = 'Boa Vista';
 export const FAKE_JADLOG_SERVICE_ID = '3';
 export const FAKE_WEBHOOK_SECRET = 'fake-shipping-webhook-secret';
+export const FAKE_POSTED_LABEL_SUFFIX = '-postada';
+export const FAKE_OFFLINE_LABEL_SUFFIX = '-fora-do-ar';
 
 const FAKE_OPTIONS: readonly ShippingOption[] = [
   {
@@ -109,6 +112,15 @@ export class FakeShippingProvider implements ShippingProvider {
       rawBody,
       signature,
       this.config.webhookSecret ?? FAKE_WEBHOOK_SECRET,
+    );
+  }
+
+  cancelLabel(labelId: string): Promise<LabelCancellation> {
+    if (labelId.endsWith(FAKE_OFFLINE_LABEL_SUFFIX)) {
+      return Promise.reject(new ShippingProviderError(LABEL_FAILURE_MESSAGE));
+    }
+    return Promise.resolve(
+      labelId.endsWith(FAKE_POSTED_LABEL_SUFFIX) ? 'NOT_CANCELLABLE' : 'CANCELED',
     );
   }
 }
