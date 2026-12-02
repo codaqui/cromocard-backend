@@ -5,3 +5,9 @@ export class CollectionAlbumNotFoundError extends NotFoundError {
     super('Este álbum não está na sua coleção', 'COLLECTION_ALBUM_NOT_FOUND');
   }
 }
+
+export class AlbumNotInCollectionError extends NotFoundError {
+  constructor() {
+    super('Álbum não encontrado na sua coleção', 'ALBUM_NOT_FOUND');
+  }
+}
