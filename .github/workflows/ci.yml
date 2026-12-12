@@ -162,7 +162,7 @@ jobs:
           OWNER="${GITHUB_REPOSITORY_OWNER,,}"
           echo "tag=ghcr.io/${OWNER}/${IMAGE_NAME}:${SHA}" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
       - name: Build da imagem
         uses: docker/build-push-action@v6
