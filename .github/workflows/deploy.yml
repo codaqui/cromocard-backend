@@ -53,7 +53,7 @@ jobs:
       env: ${{ steps.r.outputs.env }}
       tag: ${{ steps.r.outputs.tag }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         if: inputs.environment == ''     # só o push em main precisa do histórico
         with:
           fetch-depth: 2           # o merge commit e os dois pais
@@ -127,7 +127,7 @@ jobs:
     steps:
       # Pega a pasta infra/ do MESMO commit que vai subir, para os arquivos Compose
       # baterem com a versão da imagem (também vale para o rollback manual).
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.resolve.outputs.tag }}
           sparse-checkout: infra

@@ -30,7 +30,7 @@ jobs:
       # O prisma validate só precisa que a variável exista; não conecta no banco.
       DATABASE_URL: postgresql://user:pass@localhost:5432/db
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v5
         with:
@@ -81,7 +81,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cromocard_test
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0   # a cobertura compara o PR com a branch base
 
@@ -119,7 +119,7 @@ jobs:
     name: Scan de segredos (gitleaks)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0   # histórico completo: um segredo apagado num commit novo continua nos antigos
 
@@ -149,7 +149,7 @@ jobs:
       matrix:
         image: [api, ws]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Definir nome e tag da imagem
         id: meta
